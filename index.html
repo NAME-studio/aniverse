@@ -2072,10 +2072,21 @@ function seasonNumberMap(parts) {
   });
   return map;
 }
+function stripFranchiseBase(full, bases) {
+  const list = (Array.isArray(bases) ? bases : [bases]).map(b => String(b || '').trim()).filter(b => b.length > 1);
+  const lowFull = String(full || '').toLowerCase();
+  for (const base of list) {
+    if (!lowFull.startsWith(base.toLowerCase())) continue;
+    const rest = String(full).slice(base.length).replace(/^[\s,:·.\-–—]+/, '').trim();
+    if (rest.length >= 2) return rest;
+  }
+  return '';
+}
 function partsHTMLFor(m) {
   const parts = sortParts(modalGroupMembers());
   if (parts.length < 2) return '';
   const seriesList = sortParts(parts.filter(isSeriesPart));
+  const franchiseBases = [baseTitleOf(seriesList[0] || m), seriesList[0]?.title?.romaji, m.title?.romaji].filter(Boolean);
   const seasonNumbers = seasonNumberMap(parts);
   const seasonBuckets = {};
   seriesList.forEach(x => {
@@ -2100,7 +2111,11 @@ function partsHTMLFor(m) {
     cleanParts.push(x);
     const kind = x.format === 'MOVIE' ? 'Фильм' : x.format === 'OVA' ? 'OVA' : x.format === 'SPECIAL' ? 'Спешл' : x.format === 'ONA' ? 'ONA' : 'Короткометражка';
     counters[kind] = (counters[kind] || 0) + 1;
-    labels.set(x.id, `${kind} ${counters[kind]}`);
+    const n = counters[kind];
+    const full = tidyTitle(titleOf(x));
+    const short = stripFranchiseBase(full, franchiseBases);
+    const name = short || full;
+    labels.set(x.id, name ? `${kind} ${n} · ${name}` : `${kind} ${n}`);
   });
   const partLabel = (x) => labels.get(x.id) || (isSeriesPart(x) ? `Сезон ${seasonNumbers.get(x.id) || 1}` : '');
   const kindRank = { MOVIE:0, OVA:1, SPECIAL:2, ONA:3 };
