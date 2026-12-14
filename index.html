@@ -2076,21 +2076,32 @@ function partsHTMLFor(m) {
     const n = seasonNumbers.get(x.id);
     (seasonBuckets[n] = seasonBuckets[n] || []).push(x);
   });
-  const partLabel = (x) => {
-    if (isFilmPart(x)) return tidyTitle(titleOf(x));
-    if (isSeriesPart(x)) {
-      const n = seasonNumbers.get(x.id) || 1;
-      const bucket = seasonBuckets[n] || [];
-      const idx = bucket.findIndex(y => y.id === x.id);
-      return bucket.length > 1 && idx >= 0 ? `Сезон ${n} · часть ${idx + 1}` : `Сезон ${n}`;
-    }
-    return tidyTitle(titleOf(x));
-  };
+  const seenOther = new Set();
+  const counters = {};
+  const labels = new Map();
+  seriesList.forEach(x => {
+    const n = seasonNumbers.get(x.id) || 1;
+    const bucket = seasonBuckets[n] || [];
+    const idx = bucket.findIndex(y => y.id === x.id);
+    labels.set(x.id, bucket.length > 1 && idx >= 0 ? `Сезон ${n} · часть ${idx + 1}` : `Сезон ${n}`);
+  });
+  const cleanParts = [];
+  parts.forEach(x => {
+    if (isSeriesPart(x)) { cleanParts.push(x); return; }
+    const key = [titleOf(x), x.episodes || '', x.seasonYear || ''].join('|').toLowerCase();
+    if (seenOther.has(key)) return;
+    seenOther.add(key);
+    cleanParts.push(x);
+    const kind = x.format === 'MOVIE' ? 'Фильм' : x.format === 'OVA' ? 'OVA' : x.format === 'SPECIAL' ? 'Спешл' : x.format === 'ONA' ? 'ONA' : 'Короткометражка';
+    counters[kind] = (counters[kind] || 0) + 1;
+    labels.set(x.id, `${kind} ${counters[kind]}`);
+  });
+  const partLabel = (x) => labels.get(x.id) || (isSeriesPart(x) ? `Сезон ${seasonNumbers.get(x.id) || 1}` : '');
   return `<h3 class="parts-title">Сезоны и фильмы</h3>
-        <div class="parts">${parts.map(x => `<button class="part-item${x.id === m.id ? ' is-current' : ''}" type="button" data-mact="member" data-id="${x.id}">
+        <div class="parts">${cleanParts.map(x => `<button class="part-item${x.id === m.id ? ' is-current' : ''}" type="button" data-mact="member" data-id="${x.id}" title="${esc(tidyTitle(titleOf(x)))}">
           <span class="part-year">${esc(String(x.seasonYear || '—'))}</span>
           <span class="part-name">${esc(partLabel(x))}</span>
-          <span class="part-kind">${x.episodes && !isFilmPart(x) ? x.episodes + ' эп.' : ''}</span>
+          <span class="part-kind">${x.episodes > 1 && !isFilmPart(x) ? x.episodes + ' эп.' : ''}</span>
         </button>`).join('')}</div>`;
 }
 
