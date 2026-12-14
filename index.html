@@ -1681,8 +1681,14 @@ function renderViewHead(count) {
 
 function updateCounts() {
   const entries = Object.values(lib);
-  const favs = entries.filter(e => e.fav).length;
-  const watched = entries.filter(e => e.done || Object.keys(e.watched || {}).length).length;
+  const favRoots = new Set();
+  const watchedRoots = new Set();
+  entries.forEach(e => {
+    if (e.fav) favRoots.add(ufFind(e.id));
+    if (e.done || Object.keys(e.watched || {}).length) watchedRoots.add(ufFind(e.id));
+  });
+  const favs = favRoots.size;
+  const watched = watchedRoots.size;
   $('#favCount').textContent = favs;
   $('#watchedCount').textContent = watched;
   const favTab = $('#favCount2');
