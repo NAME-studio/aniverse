@@ -2097,8 +2097,18 @@ function partsHTMLFor(m) {
     labels.set(x.id, `${kind} ${counters[kind]}`);
   });
   const partLabel = (x) => labels.get(x.id) || (isSeriesPart(x) ? `Сезон ${seasonNumbers.get(x.id) || 1}` : '');
+  const kindRank = { MOVIE:0, OVA:1, SPECIAL:2, ONA:3 };
+  const ordered = cleanParts.slice().sort((a, b) => {
+    const sa = isSeriesPart(a) ? 0 : 1;
+    const sb = isSeriesPart(b) ? 0 : 1;
+    if (sa !== sb) return sa - sb;
+    if (!sa) return (seasonNumbers.get(a.id) - seasonNumbers.get(b.id)) || ((a.seasonYear || 9999) - (b.seasonYear || 9999)) || (a.id - b.id);
+    const ka = kindRank[a.format] ?? 4;
+    const kb = kindRank[b.format] ?? 4;
+    return (ka - kb) || ((a.seasonYear || 9999) - (b.seasonYear || 9999)) || (a.id - b.id);
+  });
   return `<h3 class="parts-title">Сезоны и фильмы</h3>
-        <div class="parts">${cleanParts.map(x => `<button class="part-item${x.id === m.id ? ' is-current' : ''}" type="button" data-mact="member" data-id="${x.id}" title="${esc(tidyTitle(titleOf(x)))}">
+        <div class="parts">${ordered.map(x => `<button class="part-item${x.id === m.id ? ' is-current' : ''}" type="button" data-mact="member" data-id="${x.id}" title="${esc(tidyTitle(titleOf(x)))}">
           <span class="part-year">${esc(String(x.seasonYear || '—'))}</span>
           <span class="part-name">${esc(partLabel(x))}</span>
           <span class="part-kind">${x.episodes > 1 && !isFilmPart(x) ? x.episodes + ' эп.' : ''}</span>
