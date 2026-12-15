@@ -1108,7 +1108,7 @@ function needsRussianTitle(m) {
   if (!m || !m.id) return false;
   const id = Number(m.id);
   if (RU[id]?.t) return false;
-  if (locCache[id]?.t && !isGenericSeasonTitle(locCache[id].t)) return false;
+  if (locCache[id]?.t && /[а-яё]/i.test(locCache[id].t) && !isGenericSeasonTitle(locCache[id].t)) return false;
   const src = m.title?.romaji || m.title?.english || m.titleRomaji || '';
   if (!src || /[а-яё]/i.test(src)) return false;
   return true;
@@ -1180,6 +1180,26 @@ async function ensureRussianTitles(list) {
           }
         } catch (e) { ru = ''; }
       }
+      if (!ru) {
+        try {
+          const q = m.title?.romaji || m.title?.english || '';
+          if (q) {
+            const kindMap = { TV:'tv', TV_SHORT:'tv', SPECIAL:'special', OVA:'ova', ONA:'ona', MOVIE:'movie' };
+            const params = new URLSearchParams({ search: q, limit: '10' });
+            if (kindMap[m.format]) params.set('kind', kindMap[m.format]);
+            const sr = await fetch('https://shikimori.co/api/animes?' + params.toString(), { headers:{ Accept:'application/json' } });
+            if (sr.ok) {
+              const list = await sr.json();
+              const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9а-яё]+/gi, ' ').trim();
+              const want = norm(q);
+              const cands = (Array.isArray(list) ? list : [])
+                .filter(x => x && x.russian && (!m.seasonYear || !x.aired_on || String(x.aired_on).startsWith(String(m.seasonYear))))
+                .sort((a, b) => (norm(b.name).startsWith(want) ? 1 : 0) - (norm(a.name).startsWith(want) ? 1 : 0));
+              if (cands[0]) ru = String(cands[0].russian).replace(/\s+/g, ' ').trim();
+            }
+          }
+        } catch (e) { ru = ''; }
+      }
       const src = translationSource(m) || '';
       if (!ru) ru = src ? (TITLE_CACHE[src] || '') : '';
       if (!ru && src) {
@@ -1187,6 +1207,7 @@ async function ensureRussianTitles(list) {
         if (ru && !isGenericSeasonTitle(ru)) { TITLE_CACHE[src] = ru; titleCacheDirty = true; }
       }
       if (isGenericSeasonTitle(ru)) ru = '';
+      if (ru && !/[а-яё]/i.test(ru) && src && !/[а-яё]/i.test(src)) ru = '';
       if (!ru) {
         const base = franchiseBaseName(m);
         if (base) ru = base;
@@ -1477,6 +1498,7 @@ const Q_HERO = `query{Page(page:1,perPage:5){media(type:ANIME,isAdult:false,sort
 const Q_BY_IDS = `query($ids:[Int]){Page(page:1,perPage:60){media(id_in:$ids,type:ANIME){${MEDIA_FIELDS} relations{edges{relationType node{id type format}}}}}}`;
 
 let extrasPending = false; let extrasPendingList = null;
+let hydrateRetries = 0;
 let extrasLoading = false;
 async function hydrateFranchise(list) {
   if (extrasLoading) { extrasPending = true; extrasPendingList = (extrasPendingList || []).concat(list || []); return; }
@@ -1515,7 +1537,7 @@ async function hydrateFranchise(list) {
       if (wrap && state.modal) wrap.innerHTML = partsHTMLFor(state.modal.media);
     }
   } catch (e) {
-    setTimeout(() => { if (!extraMedia.size && state.items.length) hydrateFranchise(state.items); }, 2500);  } finally {
+    if (!state.offline && hydrateRetries < 3) { hydrateRetries++; setTimeout(() => { if (!extraMedia.size && state.items.length && !state.offline) hydrateFranchise(state.items); }, 2500); }  } finally {
     extrasLoading = false;
     if (extrasPending) { const more = extrasPendingList || []; extrasPending = false; extrasPendingList = null; setTimeout(() => hydrateFranchise(more.length ? more : state.items), 400); }
   }
@@ -2527,6 +2549,7 @@ async function mountKinobox() {
           if (await probePlayer(player?.IframeUrl)) { pick = index; break; }
         }
         if (!pick) toast('Источники не ответили — попробуйте «Сменить источник» или открыть в новой вкладке', 'err');
+        if (!el.isConnected || state.modal !== st || playerSource !== 'kinobox' || st.kpMounted !== mode) return;
         inst.selectPlayer(pick || order[0] || 1);
       } else {
         el.innerHTML = '<div class="player-fail-inline">Kinobox не нашёл источник</div>';
@@ -2556,7 +2579,12 @@ async function openModal(id) {
   try {
     const data = await gql(Q_DETAIL, { id:m.id });
     if (!state.modal || state.modal.media.id !== m.id) return;
+    const gotMal = !m.idMal && !!data.Media?.idMal;
     state.modal.media = { ...m, ...data.Media };
+    if (gotMal && playerSource === 'kodik' && !state.modal.editingKp) {
+      state.modal.kpMounted = '';
+      mountPlayer();
+    }
   } catch (e) {}
   if (!state.modal || state.modal.media.id !== m.id) return;
   {
