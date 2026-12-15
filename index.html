@@ -2651,24 +2651,19 @@ async function mountKinobox() {
         inst.buildMenu(players);
         inst.showMenu();
         const savedSource = Number(progress[st.media.id]?.source) || 0;
-        const onWeb = location.protocol === 'http:' || location.protocol === 'https:';
         const isAlloha = (p) => /stravers\.live/i.test(String(p?.IframeUrl || ''));
-        const allohaIndex = players.findIndex(isAlloha);
         const order = [];
-        if (onWeb && allohaIndex >= 0) order.push(allohaIndex + 1);
         if (savedSource >= 1 && savedSource <= players.length && !order.includes(savedSource)) order.push(savedSource);
         if (players.length >= 2 && !order.includes(2)) order.push(2);
         for (let i = 1; i <= players.length; i++) if (!order.includes(i)) order.push(i);
+        const usable = order.filter(i => players[i - 1]?.IframeUrl && !isAlloha(players[i - 1]));
         let pick = 0;
-        for (const index of order) {
-          const player = players[index - 1];
-          if (!onWeb && isAlloha(player)) continue;
-          if (onWeb && isAlloha(player)) { pick = index; break; }
-          if (await probePlayer(player?.IframeUrl)) { pick = index; break; }
+        for (const index of usable) {
+          if (await probePlayer(players[index - 1].IframeUrl)) { pick = index; break; }
         }
-        if (!pick) toast('Источники не ответили — попробуйте «Сменить источник» или открыть в новой вкладке', 'err');
         if (!el.isConnected || state.modal !== st || playerSource !== 'kinobox' || st.kpMounted !== mode) return;
-        inst.selectPlayer(pick || order[0] || 1);
+        if (!pick) toast('Источники не ответили — попробуйте «Сменить источник» или открыть в новой вкладке', 'err');
+        inst.selectPlayer(pick || usable[0] || 1);
       } else {
         el.innerHTML = '<div class="player-fail-inline">Kinobox не нашёл источник</div>';
       }
