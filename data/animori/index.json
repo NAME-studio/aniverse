@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "builtAt": "2026-12-14T21:24:21.420Z",
+  "source": "shikimori",
+  "sourceTag": "id-65758",
+  "license": "CC0-1.0",
+  "names": {
+    "source": "shikimori.rip",
+    "count": 30956,
+    "russian": 26703,
+    "cyrillic": 26689,
+    "known": 1,
+    "mode": "partial",
+    "fullAt": "2026-11-28T19:59:31.107Z",
+    "added": 64,
+    "changed": 61,
+    "gone": null
+  },
+  "map": {
+    "count": 21022,
+    "from": "id-65758",
+    "builtAt": "2026-12-14T21:24:21.420Z",
+    "inherited": false,
+    "rebuilt": false,
+    "added": 25,
+    "changed": 0,
+    "dropped": 0,
+    "kept": 0,
+    "seeded": 20997,
+    "wave": "отработала"
+  },
+  "freshness": {
+    "maxId": 65758,
+    "freshDays": 180,
+    "airedRecent": 486,
+    "released": 29997,
+    "ongoing": 364,
+    "anons": 595
+  },
+  "files": [
+    {
+      "name": "titles-anime.json.gz",
+      "bytes": 1240355,
+      "sha256": "ac495e9daf22f19efb0b179c9a452bc12cd6457d9c9b46ffc81d14e99b6fd8d7"
+    },
+    {
+      "name": "map-mal-anilist.json.gz",
+      "bytes": 120661,
+      "sha256": "c3fa695f711af34b33c1d4ac18b415007383c43a248abac717c8165c4f38d462"
+    }
+  ]
+}
