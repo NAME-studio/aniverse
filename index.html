@@ -2142,7 +2142,7 @@ function partsHTMLFor(m) {
     const idx = bucket.findIndex(y => y.id === x.id);
     const full = tidyTitle(titleOf(x));
     const short = stripFranchiseBase(full, franchiseBases);
-    const generic = !short || /^(?:\d+\s*[-й]?\s*)?сезон\w*$|^(?:season|часть|part)\b/i.test(short);
+    const generic = !short || /сезон|season|часть|part/i.test(short);
     const extra = generic ? '' : ` · ${short}`;
     labels.set(x.id, (bucket.length > 1 && idx >= 0 ? `Сезон ${n} · часть ${idx + 1}` : `Сезон ${n}`) + extra);
   });
