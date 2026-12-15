@@ -350,6 +350,7 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 .p-tab{flex:none;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#bdb4dc;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:7px;padding:4px 9px;cursor:pointer}
 .p-tab.is-on{color:#fff;background:linear-gradient(135deg,var(--violet),var(--pink));border-color:transparent}
 .kodik-frame{display:block;width:100%;height:100%;border:0;background:#000}
+.kinobox-frame{display:block;width:100%;height:100%;border:0;background:#000}
 #player-container .kinobox__menu{display:none!important}#player-container{position:relative;width:100%;aspect-ratio:16/9;min-height:200px;background:#05040a;overflow:hidden}
 #player-container[hidden]{display:none}
 .player-manual{background:#05040a}
@@ -1111,7 +1112,6 @@ function amTitleFor(m) {
   const alId = Number(m.id) || 0;
   let mal = Number(m.idMal) || 0;
   if (!mal && alId) mal = AM_DB.alToMal.get(alId) || 0;
-  if (!mal && alId && AM_DB.byMal.has(alId)) mal = alId;
   return mal ? (AM_DB.byMal.get(mal) || '') : '';
 }
 function applyAnimeTitlesToCache() {
@@ -1119,6 +1119,7 @@ function applyAnimeTitlesToCache() {
   let changed = false;
   const all = new Map();
   state.items.forEach(m => all.set(m.id, m));
+  (state.hero || []).forEach(m => { if (m && m.id) all.set(m.id, m); });
   extraMedia.forEach((m, id) => all.set(id, m));
   if (state.modal) all.set(state.modal.media.id, state.modal.media);
   Object.values(lib).forEach(e => {
@@ -1163,6 +1164,7 @@ async function loadAnimeTitles() {
     AM_DB.ready = true;
     applyAnimeTitlesToCache();
   } catch (e) {
+    if (!AM_DB.ready) setTimeout(() => { if (!AM_DB.ready) loadAnimeTitles(); }, 15000);
   } finally {
     AM_DB.loading = false;
   }
@@ -1503,7 +1505,7 @@ function franchiseKeyOf(raw) {
     .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  const keys = [...new Set([cut(s), cut(s.replace(/[«»"']/g, ' ').replace(/\([^)]*\)/g, ' '))])].filter(k => k.length >= 3);
+  const keys = [...new Set([cut(s), cut(s.replace(/[«»"']/g, ' ').replace(/\([^)]*\)/g, ' '))])].filter(k => k.length >= 3 && (k.split(' ').length >= 2 || k.length >= 8));
   keys.sort((a, b) => a.length - b.length);
   return keys[0] || '';
 }
@@ -2616,90 +2618,52 @@ async function mountKinobox() {
   if (!st) return;
   const el = $('#player-container');
   if (!el) return;
-  const kp = kpFor(st.media.id) || franchiseKpFor(st.media.id);
-  const title = isSeriesPart(st.media) ? baseTitleOf(st.media) : titleOf(st.media);
-  const mode = `kb:${kp ? 'kp:' + kp : 't:' + title}`;
-  if (st.kpMounted === mode && el.childElementCount && el.querySelector('iframe')) return;
+  const m = st.media;
+  const kp = kpFor(m.id) || franchiseKpFor(m.id);
+  const title = isSeriesPart(m) ? baseTitleOf(m) : titleOf(m);
+  const isSeries = isSeriesPart(m);
+  const seasonNo = isSeries ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : 0;
+  const nav = playerNav(m);
+  const ep = nav.explicit ? nav.episode : 1;
+  const mode = `kb:${kp ? 'kp:' + kp : 't:' + title}:${seasonNo}:${ep}`;
+  if (st.kpMounted === mode && el.querySelector('iframe')) return;
   st.kpMounted = mode;
   el.classList.remove('kinobox');
-  const host = await loadKinoboxOnce();
+  el.innerHTML = '<div class="player-fail-inline">Загружаем плеер Kinobox…</div>';
+  let src = '';
+  try {
+    const q = kp ? 'kinopoisk=' + encodeURIComponent(kp) : 'title=' + encodeURIComponent(title);
+    const res = await fetch('https://gimobrimo.lol/kinobox/index.php?' + q, { headers:{ Accept:'application/json' } });
+    if (res.ok) {
+      const j = await res.json();
+      const list = Array.isArray(j && j.data) ? j.data : [];
+      const alive = list.filter(p => p && p.iframeUrl && !/stravers\.live|obrut\.show/i.test(String(p.iframeUrl)));
+      const pick = alive.find(p => p.type === 'COLLAPS') || alive[0];
+      if (pick) src = String(pick.iframeUrl);
+    }
+  } catch (e) {}
   if (!el.isConnected || state.modal !== st || st.kpMounted !== mode) return;
-  if (!host) {
-    el.innerHTML = '<div class="player-fail-inline">Плеер Kinobox не загрузился (оба зеркала недоступны)</div>';
-    toast('Kinobox недоступен — попробуйте Kodik', 'err');
+  if (!src) {
+    el.innerHTML = '<div class="player-fail-inline">Kinobox не нашёл источник для этого тайтла</div>';
+    toast('Kinobox не нашёл источник — попробуйте Kodik', 'err');
     return;
   }
-  el.dataset.kinopoisk = kp || '';
-  el.dataset.title = title;
-  el.dataset.menu = 'list';
-  el.dataset.params = playerParams(st.media);
-  el.innerHTML = '';
-  if (!el.dataset.bound) {
-    el.dataset.bound = '1';
-    el.addEventListener('click', (e) => {
-      const item = e.target.closest('.kinobox__menuItem');
-      if (!item || !el.contains(item) || !state.modal) return;
-      const number = Number(item.dataset.number);
-      if (number) saveProgress({ source:number, sourceLabel:item.textContent.replace(/\s+/g, ' ').trim() });
-    });
-  }
   try {
-    const KbCtor = kinoboxCtor();
-    const inst = new KbCtor(el);
-    inst.options.scriptUrl = new URL('kinobox/index.php', host);
-    inst.options.errorPageUrl = new URL('kinobox/error.html', host);
-    inst.config.fallback = new URL('kinobox/fallback.html', host).toString();
-    if (!inst.config.params) inst.config.params = playerParams(st.media);
-    inst.parseConfig();
-    if (!inst.config.params) inst.config.params = playerParams(st.media);
-    inst.buildElements();
-    inst.showLoader();
-    inst.loadPlayers().then(async players => {
-      if (!el.isConnected) return;
-      if (players.length > 0) {
-        inst.buildMenu(players);
-        inst.showMenu();
-        setTimeout(() => {
-          if (!el.isConnected) return;
-          el.querySelectorAll('.kinobox__menuItem').forEach(item => {
-            const n = Number(item.dataset.number);
-            const pl = players[n - 1];
-            if (!pl || !pl.IframeUrl || isAlloha(pl)) item.style.display = 'none';
-          });
-        }, 60);
-        const savedSource = Number(progress[st.media.id]?.source) || 0;
-        const isAlloha = (p) => /stravers\.live/i.test(String(p?.IframeUrl || ''));
-        const order = [];
-        if (savedSource >= 1 && savedSource <= players.length && !order.includes(savedSource)) order.push(savedSource);
-        if (players.length >= 2 && !order.includes(2)) order.push(2);
-        for (let i = 1; i <= players.length; i++) if (!order.includes(i)) order.push(i);
-        const usable = order.filter(i => players[i - 1]?.IframeUrl && !isAlloha(players[i - 1]));
-        let pick = 0;
-        for (const index of usable) {
-          if (await probePlayer(players[index - 1].IframeUrl)) { pick = index; break; }
-        }
-        if (!el.isConnected || state.modal !== st || playerSource !== 'kinobox' || st.kpMounted !== mode) return;
-        if (!pick) toast('Источники не ответили — попробуйте «Сменить источник» или открыть в новой вкладке', 'err');
-        inst.selectPlayer(pick || usable[0] || 1);
-      } else {
-        el.innerHTML = '<div class="player-fail-inline">Kinobox не нашёл источник</div>';
-      }
-    }).catch(error => {
-      if (!el.isConnected || state.modal !== st || playerSource !== 'kinobox' || st.kpMounted !== mode) return;
-      let code = 0, message = null;
-      if (error instanceof Error) message = error.toString();
-      else { code = error.code; message = error.message; }
-      inst.showIframe(`${inst.options.errorPageUrl}?code=${code}&message=${message}`);
-    });
-  } catch (e) {
-    el.innerHTML = '<div class="player-fail-inline">Не удалось запустить плеер Kinobox</div>';
-  }
+    const u = new URL(src);
+    if (isSeries) { u.searchParams.set('season', String(seasonNo || 1)); u.searchParams.set('episode', String(ep)); }
+    src = u.toString();
+  } catch (e) {}
+  el.innerHTML = `<iframe class="kinobox-frame" src="${esc(src)}" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>`;
+  updatePlayerMeta();
+  const meta = $('.player-meta > span', $('#sheet'));
+  if (meta) meta.innerHTML = 'Плеер Kinobox (datavex) · источник найден' + (kp ? `<br><small>ID Кинопоиска: ${esc(kp)}</small>` : '');
 }
 async function openModal(id) {
   const m = mediaById(id);
   if (!m) return;
   lastFocused = document.activeElement;
   state.modal = { media:m, editingKp:false, kpMounted:'', loading:false };
+  beginWatch(m.id);
   const overlay = $('#overlay');
   overlay.setAttribute('aria-hidden', 'false');
   document.body.classList.add('locked');
@@ -2747,6 +2711,8 @@ async function openModal(id) {
 
 function closeModal() {
   const overlay = $('#overlay');
+  const frame = $('#player-container iframe');
+  if (frame) { try { frame.src = 'about:blank'; } catch (e) {} }
   overlay.setAttribute('aria-hidden', 'true');
   document.body.classList.remove('locked');
   state.modal = null;
@@ -2806,16 +2772,8 @@ function openPlayerTab() {
 
 function nextPlayerSource() {
   if (playerSource === 'kodik') return nextKodikSource();
-  const items = [...document.querySelectorAll('#player-container .kinobox__menuItem')].filter(x => x.style.display !== 'none');
-  if (!items.length) { toast('Источники ещё не загрузились', 'err'); return; }
-  if (items.length < 2) { toast('Других источников Kinobox нет', 'err'); return; }
-  const active = items.find(item => item.classList.contains('kinobox__menuItem--active'));
-  const index = active ? items.indexOf(active) : -1;
-  const next = items[(index + 1) % items.length];
-  next.click();
-  toast('Включён источник ' + (next.dataset.number || ''));
+  toast('В запасном плеере доступен один рабочий источник — datavex', 'err');
 }
-
 function saveKp() {
   const st = state.modal;
   if (!st) return;
@@ -2851,12 +2809,12 @@ function applyPlayerNav() {
     const map = seasonNumberMap(members);
     const target = members.filter(isSeriesPart).find(x => map.get(x.id) === season);
     if (target && target.id !== st.media.id) {
-      progress[target.id] = { ...(progress[target.id] || {}), season: 1, episode, updatedAt: Date.now() };
+      progress[target.id] = { ...(progress[target.id] || {}), season: (map.get(target.id) || season || 1), episode, updatedAt: Date.now() };
       store.write(K.progress, progress);
       switchPart(target.id);
       return;
     }
-    saveProgress({ season: 1, episode });
+    saveProgress({ season, episode });
     renderRecent();
     st.kpMounted = '';
     mountKodik();
@@ -2991,9 +2949,10 @@ function renderModal() {
   if (keepPlayerNode) {
     const fresh = $('.player', sheetEl);
     if (fresh) fresh.replaceWith(keepPlayerNode);
+    updatePlayerMeta();
   }
-sheetEl.scrollTop = keepScroll;
-if (keepPlayerNode) return;
+  sheetEl.scrollTop = keepScroll;
+  if (keepPlayerNode) return;
 mountPlayer();
 }
 
@@ -3107,15 +3066,16 @@ window.addEventListener('message', (e) => {
     }
     if (ep > 0) {
       const prev = progress[m.id] || {};
+      const catalogSeason = isSeriesPart(m) ? (seasonNumberMap(modalGroupMembers()).get(m.id) || prev.season || 1) : 1;
       if (Number(prev.episode) !== ep) {
-        progress[m.id] = { ...prev, season: 1, episode: ep, updatedAt: Date.now() };
+        progress[m.id] = { ...prev, season: catalogSeason, episode: ep, updatedAt: Date.now() };
         store.write(K.progress, progress);
         renderRecent();
       }
       const epField = $('[data-pnav="episode"]', $('#sheet'));
       if (epField) epField.value = ep;
       const seasonField = $('[data-pnav="season"]', $('#sheet'));
-      if (seasonField) seasonField.value = 1;
+      if (seasonField) seasonField.value = catalogSeason;
     }
   }
 });
