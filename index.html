@@ -1170,8 +1170,18 @@ async function ensureRussianTitles(list) {
   for (const batch of batches) {
     await Promise.all(batch.map(async m => {
       const id = Number(m.id);
+      let ru = '';
+      if (m.idMal) {
+        try {
+          const sh = await fetch('https://shikimori.co/api/animes/' + Number(m.idMal), { headers:{ Accept:'application/json' } });
+          if (sh.ok) {
+            const a = await sh.json();
+            if (a && typeof a.russian === 'string') ru = a.russian.replace(/\s+/g, ' ').trim();
+          }
+        } catch (e) { ru = ''; }
+      }
       const src = translationSource(m) || '';
-      let ru = src ? (TITLE_CACHE[src] || '') : '';
+      if (!ru) ru = src ? (TITLE_CACHE[src] || '') : '';
       if (!ru && src) {
         try { ru = await translateTitleRemote(src); } catch (e) { ru = ''; }
         if (ru && !isGenericSeasonTitle(ru)) { TITLE_CACHE[src] = ru; titleCacheDirty = true; }
@@ -2244,10 +2254,10 @@ function updatePlayerTabs() {
   });
 }
 
-function setPlayerSource(src, silent) {
+function setPlayerSource(src, silent, persist = true) {
   if (!['kodik', 'kinobox'].includes(src)) return;
   playerSource = src;
-  store.write('aniverse.player.v1', src);
+  if (persist !== false) store.write('aniverse.player.v1', src);
   if (state.modal) state.modal.kpMounted = '';
   updatePlayerTabs();
   mountPlayer();
@@ -2283,35 +2293,47 @@ async function mountKodik() {
   if (st.kpMounted === mode && el.childElementCount) return;
   st.kpMounted = mode;
   el.innerHTML = '<div class="player-fail-inline">Загружаем плеер Kodik…</div>';
+  const wantType = isSeriesPart(m) ? 'anime-serial' : '';
+  const askKodik = async (params) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch('https://kodik-api.com/search?' + params.toString(), { method:'POST', signal:ctrl.signal });
+      if (!res.ok) return { ok:false, results:[] };
+      const json = await res.json();
+      return { ok:true, results: Array.isArray(json?.results) ? json.results : [] };
+    } catch (e) {
+      return { ok:false, results:[] };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const filterKodik = (list) => list.filter(r => r && r.link && r.type && (!wantType || r.type === wantType));
   const body = new URLSearchParams({ token: KODIK_TOKEN, limit: '20', with_episodes: 'true', include_material_data: 'true' });
   if (m.idMal) body.set('shikimori_id', String(m.idMal));
-  else body.set('title', titleOf(m));
-  if (isSeriesPart(m)) body.set('type', 'anime-serial');
-  else if (isFilmPart(m)) body.set('type', 'anime-movie');
-  let data = null;
-  try {
-    const res = await fetch('https://kodik-api.com/search?' + body.toString(), { method:'POST' });
-    if (res.ok) data = await res.json();
-  } catch (e) { data = null; }
+  else body.set('title', isSeriesPart(m) ? baseTitleOf(m) : titleOf(m));
+  if (wantType) body.set('type', wantType);
+  const first = await askKodik(body);
   if (!el.isConnected || state.modal !== st || st.kpMounted !== mode || st.media.id !== m.id) return;
-  let results = (data && Array.isArray(data.results)) ? data.results.slice() : [];
-  results = results.filter(r => r && r.link && r.type && (!body.get('type') || r.type === body.get('type')));
+  let netOk = first.ok;
+  let results = filterKodik(first.results);
   if (!results.length) {
     const body2 = new URLSearchParams({ token: KODIK_TOKEN, limit: '20', with_episodes: 'true', include_material_data: 'true', title: isSeriesPart(m) ? baseTitleOf(m) : titleOf(m) });
-    if (isSeriesPart(m)) body2.set('type', 'anime-serial');
-    try {
-      const res2 = await fetch('https://kodik-api.com/search?' + body2.toString(), { method:'POST' });
-      if (res2.ok) {
-        const data2 = await res2.json();
-        results = (data2 && Array.isArray(data2.results) ? data2.results : []).filter(r => r && r.link && r.type);
-      }
-    } catch (e) {}
+    if (wantType) body2.set('type', wantType);
+    const second = await askKodik(body2);
     if (!el.isConnected || state.modal !== st || st.kpMounted !== mode || st.media.id !== m.id) return;
+    netOk = netOk || second.ok;
+    results = filterKodik(second.results);
   }
   if (!results.length) {
+    if (!netOk) {
+      el.innerHTML = '<div class="player-fail-inline">Kodik не отвечает. Проверьте соединение или повторите позже.</div>';
+      toast('Kodik не отвечает — попробуйте перезагрузить плеер или выбрать Kinobox', 'err');
+      return;
+    }
     el.innerHTML = '<div class="player-fail-inline">Источник Kodik не найден</div>';
     toast('Kodik не нашёл тайтл — переключаю на запасной плеер', 'err');
-    setPlayerSource('kinobox', true);
+    setPlayerSource('kinobox', true, false);
     return;
   }
   st.kodikResults = results;
@@ -2426,7 +2448,6 @@ function loadKinoboxOnce() {
       setTimeout(() => done(false), 9000);
       document.head.appendChild(s);
     });
-    addKinoboxCss(KINOBOX_HOSTS[1]);
   });
   return kinoboxPromise;
 }
@@ -2511,7 +2532,7 @@ async function mountKinobox() {
         el.innerHTML = '<div class="player-fail-inline">Kinobox не нашёл источник</div>';
       }
     }).catch(error => {
-      if (!el.isConnected) return;
+      if (!el.isConnected || state.modal !== st || playerSource !== 'kinobox' || st.kpMounted !== mode) return;
       let code = 0, message = null;
       if (error instanceof Error) message = error.toString();
       else { code = error.code; message = error.message; }
@@ -2600,7 +2621,7 @@ function switchPart(id) {
   st.media = m;
   st.editingKp = false;
   st.keepPlayerNode = keep ? oldPlayer : null;
-  if (!keep) st.kpMounted = '';
+  if (!keep) { st.kpMounted = ''; st.kodikResults = null; st.kodikPick = 0; }
   renderModal();
   st.keepPlayerNode = null;
   syncModalFlags();
@@ -2626,6 +2647,7 @@ function nextPlayerSource() {
   if (playerSource === 'kodik') return nextKodikSource();
   const items = [...document.querySelectorAll('#player-container .kinobox__menuItem')];
   if (!items.length) { toast('Источники ещё не загрузились', 'err'); return; }
+  if (items.length < 2) { toast('Других источников Kinobox нет', 'err'); return; }
   const active = items.find(item => item.classList.contains('kinobox__menuItem--active'));
   const index = active ? items.indexOf(active) : -1;
   const next = items[(index + 1) % items.length];
