@@ -1384,7 +1384,6 @@ async function ensureDescription(m) {
   if (!m || !m.id) return;
   if (RU[m.id]?.d || locCache[m.id]?.d || descInFlight.has(m.id)) return;
   const originalText = stripHtml(m.description);
-  if (!originalText && locCache[m.id]?.dAt) return;
   descInFlight.add(m.id);
   let text = '';
   try {
@@ -1399,10 +1398,23 @@ async function ensureDescription(m) {
       } catch (e) {}
     }
     if (!text) {
-      const original = stripHtml(m.description);
-      if (original) {
-        try { text = await translateRu(original); } catch (e) {}
+      let mal = Number(m.idMal) || 0;
+      if (!mal && AM_DB.ready) mal = Number(AM_DB.alToMal.get(Number(m.id))) || 0;
+      if (mal) {
+        try {
+          const sr = await fetch('https://shikimori.co/api/animes/' + mal, { headers:{ Accept:'application/json' } });
+          if (sr.ok) {
+            const sj = await sr.json();
+            let d = String(sj.description || '');
+            d = d.replace(/\[(?:character|url|quote|spoiler)[^\]]*\]/gi, '').replace(/\[\/[^\]]*\]/g, '');
+            const cleaned = stripHtml(d);
+            if (cleaned && cleaned.length > 40) text = cleaned;
+          }
+        } catch (e) {}
       }
+    }
+    if (!text && originalText) {
+      try { text = await translateRu(originalText); } catch (e) {}
     }
   } finally {
     descInFlight.delete(m.id);
@@ -2682,6 +2694,7 @@ async function openModal(id) {
   $('#sheet').scrollTop = 0;
   renderModal();
   setTimeout(() => { const btn = $('.sheet-close', $('#sheet')); if (btn) btn.focus({ preventScroll:true }); }, 60);
+  ensureDescription(m);
   try {
     const data = await gql(Q_DETAIL, { id:m.id });
     if (!state.modal || state.modal.media.id !== m.id) return;
@@ -2753,7 +2766,7 @@ function switchPart(id) {
   const sheetEl = $('#sheet');
   const oldPlayer = sheetEl ? $('.player', sheetEl) : null;
   const oldMedia = st.media;
-  const keep = !!(oldPlayer && $('iframe', oldPlayer) && isSeriesPart(oldMedia) && isSeriesPart(m) && isSeriesPart(oldMedia) === isSeriesPart(m));
+  const keep = playerSource === 'kinobox' && !!(oldPlayer && $('iframe', oldPlayer) && isSeriesPart(oldMedia) && isSeriesPart(m));
   st.media = m;
   st.editingKp = false;
   st.keepPlayerNode = keep ? oldPlayer : null;
@@ -2821,6 +2834,22 @@ function applyPlayerNav() {
   const episode = Math.max(1, Math.min(9999, Number(epEl.value) || 1));
   seasonEl.value = season;
   epEl.value = episode;
+  if (playerSource === 'kodik' && isSeriesPart(st.media)) {
+    const members = modalGroupMembers();
+    const map = seasonNumberMap(members);
+    const target = members.filter(isSeriesPart).find(x => map.get(x.id) === season);
+    if (target && target.id !== st.media.id) {
+      progress[target.id] = { ...(progress[target.id] || {}), season: 1, episode, updatedAt: Date.now() };
+      store.write(K.progress, progress);
+      switchPart(target.id);
+      return;
+    }
+    saveProgress({ season: 1, episode });
+    renderRecent();
+    st.kpMounted = '';
+    mountKodik();
+    return;
+  }
   saveProgress({ season, episode });
   renderRecent();
   const el = $('#player-container');
