@@ -1,8 +1,8 @@
-# AniVerse
+﻿# Тануки
 
 Локальный каталог аниме с плеером Kinobox в одном HTML-файле. Без сборки, без бэкенда, без зависимостей — открыл и смотришь.
 
-**Живая версия:** https://name-studio.github.io/aniverse/
+**Живая версия:** https://name-studio.github.io/tanuki-anime/
 
 ![Каталог](docs/screen-1.png)
 
@@ -21,8 +21,8 @@
 ## Быстрый старт
 
 ```bash
-git clone https://github.com/NAME-studio/aniverse.git
-cd aniverse
+git clone https://github.com/NAME-studio/tanuki-anime.git
+cd tanuki-anime
 ```
 
 Откройте `index.html` в браузере — или поднимите локальный сервер, если хотите источник ALLOHA с «Продолжить просмотр»:

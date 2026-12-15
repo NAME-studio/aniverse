@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AniVerse — локальный каталог аниме</title>
+<title>Тануки — локальный каталог аниме</title>
 <meta name="description" content="Локальный каталог аниме: автоподгрузка из AniList, поиск, фильтры, избранное, просмотренное и плеер Kinobox с двумя источниками.">
 <link rel="preconnect" href="https://graphql.anilist.co" crossorigin>
 <link rel="preconnect" href="https://s4.anilist.co">
@@ -577,15 +577,15 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="grain" aria-hidden="true"></div>
 
-<h1 class="sr-only">AniVerse — локальный каталог аниме</h1>
+<h1 class="sr-only">Тануки — локальный каталог аниме</h1>
 
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand" href="#" id="brandLink" aria-label="AniVerse — на главную">
+    <a class="brand" href="#" id="brandLink" aria-label="Тануки — на главную">
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
       </span>
-      <span class="brand-text"><strong>AniVerse</strong><small>локальный каталог</small></span>
+      <span class="brand-text"><strong>Тануки</strong><small>локальный каталог</small></span>
     </a>
 
     <form class="search" id="searchForm" role="search" autocomplete="off">
@@ -680,7 +680,7 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 </main>
 
 <footer class="footer">
-  <p>AniVerse · локальный каталог без сервера. Данные и обложки — AniList. Плеер Kinobox: два источника, ID Кинопоиска задаётся в карточке тайтла.</p>
+  <p>Тануки · локальный каталог без сервера. Данные и обложки — AniList. Плеер Kinobox: два источника, ID Кинопоиска задаётся в карточке тайтла.</p>
   <p class="footer-dim">Избранное, прогресс и ссылки хранятся в localStorage этого браузера.</p>
 </footer>
 
@@ -1338,26 +1338,39 @@ function indexFranchise(list) {
   });
 }
 function franchiseTitleKey(m) {
-  const candidates = [titleOf(m), m.title?.romaji, m.title?.english].filter(Boolean);
-  for (const raw of candidates) {
-    const key = String(raw).toLowerCase().replace(/ё/g, 'е')
-      .replace(/\([^)]*\)/g, ' ')
-      .replace(/\b(сезон|season|part|часть|фильм|movie|ova|ona|special|final|the)\b/g, ' ')
-      .replace(/\b\d+\b/g, ' ')
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
-      .trim();
-    if (key.length >= 4) return key;
+  const variants = [titleOf(m), m.title?.romaji, m.title?.english].filter(Boolean);
+  for (const raw of variants) {
+    const k = franchiseKeyOf(raw);
+    if (k) return k;
   }
   return '';
 }
-
+function franchiseKeyOf(raw) {
+  let s = String(raw || '').toLowerCase().replace(/ё/g, 'е').trim();
+  if (!s) return '';
+  s = s.replace(/[«»"']/g, ' ').replace(/\([^)]*\)/g, ' ');
+  const cut = (t) => t
+    .replace(/\s*[:—–]\s*[\s\S]*$/, '')
+    .replace(/\s*-\s+[\s\S]*$/, '')
+    .replace(/\s*\b(сезон\w*|season\w*|part\w*|часть|фильм\w*|movie|ova|ona|special|спешл\w*|финал\w*|final|the)\b[\s\S]*$/, '')
+    .replace(/\s*\d[\s\S]*$/, '')
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const keys = [...new Set([cut(s), cut(s.replace(/[«»"']/g, ' ').replace(/\([^)]*\)/g, ' '))])].filter(k => k.length >= 3);
+  keys.sort((a, b) => a.length - b.length);
+  return keys[0] || '';
+}
 function buildGroups(items) {
-  const byTitle = new Map();
+  const byKey = new Map();
   items.forEach(m => {
-    const key = franchiseTitleKey(m);
-    if (!key) return;
-    if (byTitle.has(key)) ufUnion(byTitle.get(key), m.id);
-    else byTitle.set(key, m.id);
+    const variants = [titleOf(m), m.title?.romaji, m.title?.english].filter(Boolean);
+    variants.forEach(v => {
+      const k = franchiseKeyOf(v);
+      if (!k) return;
+      if (byKey.has(k)) ufUnion(byKey.get(k), m.id);
+      else byKey.set(k, m.id);
+    });
   });
   const map = new Map();
   items.forEach((m, index) => {
@@ -1874,7 +1887,7 @@ function renderHero(items) {
   const m = state.hero[state.heroIdx];
   if (!m) {
     hero.innerHTML = `<div class="hero-card"><div class="hero-media" style="background:linear-gradient(120deg,#241a45,#3a1030 60%,#0c2b2b)"></div>
-      <div class="hero-body"><span class="eyebrow"><i></i>AniVerse</span><h2 class="hero-title">Каталог аниме</h2>
+      <div class="hero-body"><span class="eyebrow"><i></i>Тануки</span><h2 class="hero-title">Каталог аниме</h2>
       <p class="hero-desc">Подгружаем тренды AniList: обложки, описания, сезоны и серии появятся через мгновение.</p></div></div>`;
     return;
   }
@@ -2311,7 +2324,7 @@ async function mountKodik() {
     }
   }
   const url = ('https:' + pick.link).replace(/^https?:https?:/, 'https:') + (qs.length ? (pick.link.includes('?') ? '&' : '?') + qs.join('&') : '');
-  el.innerHTML = `<iframe class="kodik-frame" src="${esc(url)}" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture; clipboard-write" allowfullscreen referrerpolicy="origin"></iframe>`;
+  el.innerHTML = `<iframe class="kodik-frame" src="${esc(url)}" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
   const tr = pick.translation?.title || '';
   const counter = results.length > 1 ? ` · вариант ${idx + 1}/${results.length}${tr ? ' · ' + tr : ''}` : (tr ? ' · ' + tr : '');
   const meta = $('.player-meta > span', $('#sheet'));
@@ -2352,23 +2365,42 @@ function updatePlayerMeta() {
   if (edit) edit.textContent = kp ? 'Изменить ID' : 'Указать ID';
 }
 
-const KINOBOX_HOSTS = ['https://kino.tatnet.app/kinobox.js', 'https://kinoboxtv.tatnet.app/kinobox.js'];
+const KINOBOX_HOSTS = ['https://gimobrimo.cfd/', 'https://gimobrimo.lol/'];
+function kinoboxCtor() {
+  try { if (typeof Kinobox === 'function') return Kinobox; } catch (e) {}
+  try { if (typeof KinoboxPlayer === 'function') return KinoboxPlayer; } catch (e) {}
+  return null;
+}
+function hasKinoboxCtor() { return !!kinoboxCtor(); }
+let kinoboxHostIdx = 0;
 let kinoboxLoading = null;
-function ensureKinoboxScript() {
-  if (typeof window.kinobox === 'function') return Promise.resolve(true);
+function ensureKinoboxScript(host) {
+  const base = host.endsWith('/') ? host : host + '/';
+  const cssId = 'kinobox_css';
+  if (!document.getElementById(cssId)) {
+    const link = document.createElement('link');
+    link.id = cssId; link.rel = 'stylesheet'; link.href = base + 'kinobox/kinobox.css';
+    document.head.appendChild(link);
+  }
+  if (hasKinoboxCtor()) return Promise.resolve(true);
   if (kinoboxLoading) return kinoboxLoading;
   kinoboxLoading = new Promise(resolve => {
-    let i = 0;
-    const next = () => {
-      if (i >= KINOBOX_HOSTS.length) { kinoboxLoading = null; resolve(false); return; }
-      const s = document.createElement('script');
-      s.src = KINOBOX_HOSTS[i++];
-      s.async = true;
-      s.onload = () => { if (typeof window.kinobox === 'function') resolve(true); else { s.remove(); next(); } };
-      s.onerror = () => { s.remove(); next(); };
-      document.head.appendChild(s);
+    const s = document.createElement('script');
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      kinoboxLoading = null;
+      if (!ok) s.remove();
+      resolve(ok);
     };
-    next();
+    const timer = setTimeout(() => finish(false), 4500);
+    s.src = base + 'kinobox/kinobox.js';
+    s.async = true;
+    s.onload = () => finish(hasKinoboxCtor());
+    s.onerror = () => finish(false);
+    document.head.appendChild(s);
   });
   return kinoboxLoading;
 }
@@ -2383,44 +2415,81 @@ async function mountKinobox() {
   const mode = `kb:${kp ? 'kp:' + kp : 't:' + title}`;
   if (st.kpMounted === mode && el.childElementCount && el.querySelector('iframe')) return;
   st.kpMounted = mode;
-  el.innerHTML = '<div class="player-fail-inline">Загружаем плеер Kinobox…</div>';
-  window.KINOBOX_AD_CONFIG = { sources: [] };
-  const ok = await ensureKinoboxScript();
+  const startIdx = Number(playerSource === 'kinobox' ? (st.kbHostIdx || 0) : 0);
+  let loaded = false;
+  for (let i = 0; i < KINOBOX_HOSTS.length; i++) {
+    const idx = (startIdx + i) % KINOBOX_HOSTS.length;
+    if (await ensureKinoboxScript(KINOBOX_HOSTS[idx])) { st.kbHostIdx = idx; loaded = true; break; }
+  }
   if (!el.isConnected || state.modal !== st || st.kpMounted !== mode) return;
-  if (!ok) {
-    el.innerHTML = '<div class="player-fail-inline">Плеер Kinobox не загрузился</div>';
+  if (!loaded) {
+    el.innerHTML = '<div class="player-fail-inline">Плеер Kinobox не загрузился (оба зеркала недоступны)</div>';
     toast('Kinobox недоступен — попробуйте Kodik', 'err');
     return;
   }
+  const host = KINOBOX_HOSTS[st.kbHostIdx] || KINOBOX_HOSTS[0];
+  el.dataset.kinopoisk = kp || '';
+  el.dataset.title = title;
+  el.dataset.menu = 'list';
+  el.dataset.params = playerParams(st.media);
   el.innerHTML = '';
-  const kbBases = ['https://kino.tatnet.app/', 'https://kinoboxtv.tatnet.app/'];
-  st.kbBaseIdx = st.kbBaseIdx || 0;
-  const kbBase = kbBases[st.kbBaseIdx % kbBases.length];
+  if (!el.dataset.bound) {
+    el.dataset.bound = '1';
+    el.addEventListener('click', (e) => {
+      const item = e.target.closest('.kinobox__menuItem');
+      if (!item || !el.contains(item) || !state.modal) return;
+      const number = Number(item.dataset.number);
+      if (number) saveProgress({ source:number, sourceLabel:item.textContent.replace(/\s+/g, ' ').trim() });
+    });
+  }
   try {
-    const opts = {
-      baseUrl: kbBase,
-      search: kp ? { kinopoisk: String(kp) } : { title },
-      menu: { enable: true },
-      notFoundMessage: 'Источник не найден'
-    };
-    window.kinobox(el, opts);
-    setTimeout(() => {
-      if (!el.isConnected || state.modal !== st || playerSource !== 'kinobox') return;
-      if (el.querySelector('.kinobox_iframe[src]:not([src=""])')) return;
-      if (el.querySelector('.kinobox_message')) {
-        st.kbBaseIdx = (st.kbBaseIdx || 0) + 1;
-        if (st.kbBaseIdx < kbBases.length) { st.kpMounted = ''; mountKinobox(); }
-        else if (state.modal === st && playerSource === 'kinobox') {
-          toast('Kinobox недоступен — возвращаю Kodik', 'err');
-          setPlayerSource('kodik', true);
+    const KbCtor = kinoboxCtor();
+    const inst = new KbCtor(el);
+    inst.options.scriptUrl = new URL('kinobox/index.php', host);
+    inst.options.errorPageUrl = new URL('kinobox/error.html', host);
+    inst.config.fallback = new URL('kinobox/fallback.html', host).toString();
+    if (!inst.config.params) inst.config.params = playerParams(st.media);
+    inst.parseConfig();
+    if (!inst.config.params) inst.config.params = playerParams(st.media);
+    inst.buildElements();
+    inst.showLoader();
+    inst.loadPlayers().then(async players => {
+      if (!el.isConnected) return;
+      if (players.length > 0) {
+        inst.buildMenu(players);
+        inst.showMenu();
+        const savedSource = Number(progress[st.media.id]?.source) || 0;
+        const onWeb = location.protocol === 'http:' || location.protocol === 'https:';
+        const isAlloha = (p) => /stravers\.live/i.test(String(p?.IframeUrl || ''));
+        const allohaIndex = players.findIndex(isAlloha);
+        const order = [];
+        if (onWeb && allohaIndex >= 0) order.push(allohaIndex + 1);
+        if (savedSource >= 1 && savedSource <= players.length && !order.includes(savedSource)) order.push(savedSource);
+        if (players.length >= 2 && !order.includes(2)) order.push(2);
+        for (let i = 1; i <= players.length; i++) if (!order.includes(i)) order.push(i);
+        let pick = 0;
+        for (const index of order) {
+          const player = players[index - 1];
+          if (!onWeb && isAlloha(player)) continue;
+          if (onWeb && isAlloha(player)) { pick = index; break; }
+          if (await probePlayer(player?.IframeUrl)) { pick = index; break; }
         }
+        if (!pick) toast('Источники не ответили — попробуйте «Сменить источник» или открыть в новой вкладке', 'err');
+        inst.selectPlayer(pick || order[0] || 1);
+      } else {
+        el.innerHTML = '<div class="player-fail-inline">Kinobox не нашёл источник</div>';
       }
-    }, 6000);
+    }).catch(error => {
+      if (!el.isConnected) return;
+      let code = 0, message = null;
+      if (error instanceof Error) message = error.toString();
+      else { code = error.code; message = error.message; }
+      inst.showIframe(`${inst.options.errorPageUrl}?code=${code}&message=${message}`);
+    });
   } catch (e) {
     el.innerHTML = '<div class="player-fail-inline">Не удалось запустить плеер Kinobox</div>';
   }
 }
-
 async function openModal(id) {
   const m = mediaById(id);
   if (!m) return;
