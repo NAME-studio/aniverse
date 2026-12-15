@@ -2383,6 +2383,12 @@ async function probePlayer(url) {
 }
 
 const KODIK_TOKEN = '56a768d08f43091901c44b54fe970049';
+let kodikVoice = store.read('aniverse.voice.v1', '') || '';
+function kodikTranslationKey(pick) {
+  const tr = pick && pick.translation;
+  if (!tr) return '';
+  return (tr.id != null ? String(tr.id) : '') + '|' + String(tr.title || '');
+}
 let playerSource = store.read('aniverse.player.v1', 'kodik');
 if (!['kodik', 'kinobox'].includes(playerSource)) playerSource = 'kodik';
 
@@ -2428,7 +2434,10 @@ async function mountKodik() {
   const m = st.media;
   const nav = playerNav(m);
   const qs = [];
-  if (isSeriesPart(m) && nav.explicit) qs.push(`season=${nav.season}&episode=${nav.episode}`);
+  if (isSeriesPart(m)) {
+    const startEp = nav.explicit ? nav.episode : 1;
+    qs.push(`season=1&episode=${startEp}`);
+  }
   const mode = `kodik:${m.id}:${m.idMal || ''}:${qs.join('&')}:${st.kodikPick || 0}`;
   if (st.kpMounted === mode && el.childElementCount) return;
   st.kpMounted = mode;
@@ -2477,7 +2486,14 @@ async function mountKodik() {
     return;
   }
   st.kodikResults = results;
-  const idx = Math.min(Number(st.kodikPick) || 0, results.length - 1);
+  let wantIdx = (st.kodikPick === null || st.kodikPick === undefined) ? -1 : Number(st.kodikPick);
+  if (!(wantIdx >= 0) && kodikVoice) {
+    const savedTitle = kodikVoice.split('|')[1] || '';
+    let hit = results.findIndex(r => kodikTranslationKey(r) === kodikVoice);
+    if (hit < 0 && savedTitle) hit = results.findIndex(r => String(r?.translation?.title || '') === savedTitle);
+    if (hit >= 0) wantIdx = hit;
+  }
+  const idx = Math.min(Math.max(0, wantIdx), results.length - 1);
   st.kodikPick = idx;
   const pick = results[idx];
   if (pick.kinopoisk_id && !kpIds[m.id]) {
@@ -2521,6 +2537,8 @@ function nextKodikSource() {
   st.kpMounted = '';
   mountKodik();
   const pick = list[st.kodikPick];
+  const voiceKey = kodikTranslationKey(pick);
+  if (voiceKey) { kodikVoice = voiceKey; store.write('aniverse.voice.v1', kodikVoice); }
   toast('Источник ' + (st.kodikPick + 1) + '/' + list.length + (pick?.translation?.title ? ': ' + pick.translation.title : ''));
 }
 
@@ -2773,7 +2791,7 @@ function switchPart(id) {
   st.media = m;
   st.editingKp = false;
   st.keepPlayerNode = keep ? oldPlayer : null;
-  if (!keep) { st.kpMounted = ''; st.kodikResults = null; st.kodikPick = 0; }
+  if (!keep) { st.kpMounted = ''; st.kodikResults = null; st.kodikPick = null; }
   renderModal();
   st.keepPlayerNode = null;
   syncModalFlags();
@@ -3078,6 +3096,38 @@ function closeFilters() {
   document.body.classList.remove('filters-open');
   $('#filtersBackdrop').hidden = true;
 }
+
+window.addEventListener('message', (e) => {
+  let originHost = '';
+  try { originHost = new URL(e.origin).hostname; } catch (err) { return; }
+  if (!/(^|\.)kodikplayer\.com$/i.test(originHost)) return;
+  const data = e.data;
+  if (!data || typeof data !== 'object') return;
+  const st = state.modal;
+  if (!st || playerSource !== 'kodik') return;
+  const m = st.media;
+  if (data.key === 'kodik_player_current_episode' && data.value) {
+    const ep = Number(data.value.episode) || 0;
+    const tr = data.value.translation || null;
+    if (tr && tr.title) {
+      st.kodikLiveVoice = tr;
+      const vk = kodikTranslationKey({ translation: tr });
+      if (vk && vk !== kodikVoice) { kodikVoice = vk; store.write('aniverse.voice.v1', kodikVoice); }
+    }
+    if (ep > 0) {
+      const prev = progress[m.id] || {};
+      if (Number(prev.episode) !== ep) {
+        progress[m.id] = { ...prev, season: 1, episode: ep, updatedAt: Date.now() };
+        store.write(K.progress, progress);
+        renderRecent();
+      }
+      const epField = $('[data-pnav="episode"]', $('#sheet'));
+      if (epField) epField.value = ep;
+      const seasonField = $('[data-pnav="season"]', $('#sheet'));
+      if (seasonField) seasonField.value = 1;
+    }
+  }
+});
 
 document.addEventListener('change', (e) => {
   const target = e.target;
