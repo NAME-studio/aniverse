@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Тануки — локальный каталог аниме</title>
+<title>Kitsune — локальный каталог аниме</title>
 <meta name="description" content="Локальный каталог аниме: автоподгрузка из AniList, поиск, фильтры, избранное, просмотренное и плеер Kinobox с двумя источниками.">
 <link rel="preconnect" href="https://graphql.anilist.co" crossorigin>
 <link rel="preconnect" href="https://s4.anilist.co">
@@ -577,15 +577,15 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="grain" aria-hidden="true"></div>
 
-<h1 class="sr-only">Тануки — локальный каталог аниме</h1>
+<h1 class="sr-only">Kitsune — локальный каталог аниме</h1>
 
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand" href="#" id="brandLink" aria-label="Тануки — на главную">
+    <a class="brand" href="#" id="brandLink" aria-label="Kitsune — на главную">
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
       </span>
-      <span class="brand-text"><strong>Тануки</strong><small>локальный каталог</small></span>
+      <span class="brand-text"><strong>Kitsune</strong><small>локальный каталог</small></span>
     </a>
 
     <form class="search" id="searchForm" role="search" autocomplete="off">
@@ -680,7 +680,7 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 </main>
 
 <footer class="footer">
-  <p>Тануки · локальный каталог без сервера. Данные и обложки — AniList. Плеер Kinobox: два источника, ID Кинопоиска задаётся в карточке тайтла.</p>
+  <p>Kitsune · локальный каталог без сервера. Данные и обложки — AniList. Плеер Kinobox: два источника, ID Кинопоиска задаётся в карточке тайтла.</p>
   <p class="footer-dim">Избранное, прогресс и ссылки хранятся в localStorage этого браузера.</p>
 </footer>
 
@@ -1083,13 +1083,25 @@ const titleInFlight = new Set();
 let titleCacheDirty = false;
 
 async function translateTitleRemote(text) {
-  const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ru&dt=t&q=' + encodeURIComponent(text);
-  const res = await fetch(url, { cache:'force-cache' });
-  if (!res.ok) throw new Error('tr ' + res.status);
-  const data = await res.json();
-  const parts = Array.isArray(data) ? data[0] : null;
-  if (!Array.isArray(parts)) throw new Error('tr parse');
-  return parts.map(p => (p && typeof p[0] === 'string') ? p[0] : '').join('').replace(/\s+/g, ' ').trim();
+  try {
+    const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ru&dt=t&q=' + encodeURIComponent(text);
+    const res = await fetch(url, { cache:'force-cache' });
+    if (res.ok) {
+      const data = await res.json();
+      const parts = Array.isArray(data) ? data[0] : null;
+      if (Array.isArray(parts)) {
+        const out = parts.map(p => (p && typeof p[0] === 'string') ? p[0] : '').join('').replace(/\s+/g, ' ').trim();
+        if (out) return out;
+      }
+    }
+  } catch (e) {}
+  const alt = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text) + '&langpair=en|ru';
+  const res2 = await fetch(alt);
+  if (!res2.ok) throw new Error('tr ' + res2.status);
+  const data2 = await res2.json();
+  const out2 = String(data2?.responseData?.translatedText || '').replace(/\s+/g, ' ').trim();
+  if (!out2) throw new Error('tr empty');
+  return out2;
 }
 
 function needsRussianTitle(m) {
@@ -1363,7 +1375,8 @@ function franchiseKeyOf(raw) {
 }
 function buildGroups(items) {
   const byKey = new Map();
-  items.forEach(m => {
+  const allKnown = items.concat([...extraMedia.values()]);
+  allKnown.forEach(m => {
     const variants = [titleOf(m), m.title?.romaji, m.title?.english].filter(Boolean);
     variants.forEach(v => {
       const k = franchiseKeyOf(v);
@@ -1887,7 +1900,7 @@ function renderHero(items) {
   const m = state.hero[state.heroIdx];
   if (!m) {
     hero.innerHTML = `<div class="hero-card"><div class="hero-media" style="background:linear-gradient(120deg,#241a45,#3a1030 60%,#0c2b2b)"></div>
-      <div class="hero-body"><span class="eyebrow"><i></i>Тануки</span><h2 class="hero-title">Каталог аниме</h2>
+      <div class="hero-body"><span class="eyebrow"><i></i>Kitsune</span><h2 class="hero-title">Каталог аниме</h2>
       <p class="hero-desc">Подгружаем тренды AniList: обложки, описания, сезоны и серии появятся через мгновение.</p></div></div>`;
     return;
   }
@@ -2117,7 +2130,11 @@ function partsHTMLFor(m) {
     const n = seasonNumbers.get(x.id) || 1;
     const bucket = seasonBuckets[n] || [];
     const idx = bucket.findIndex(y => y.id === x.id);
-    labels.set(x.id, bucket.length > 1 && idx >= 0 ? `Сезон ${n} · часть ${idx + 1}` : `Сезон ${n}`);
+    const full = tidyTitle(titleOf(x));
+    const short = stripFranchiseBase(full, franchiseBases);
+    const generic = !short || /^(?:\d+\s*[-й]?\s*)?сезон\w*$|^(?:season|часть|part)\b/i.test(short);
+    const extra = generic ? '' : ` · ${short}`;
+    labels.set(x.id, (bucket.length > 1 && idx >= 0 ? `Сезон ${n} · часть ${idx + 1}` : `Сезон ${n}`) + extra);
   });
   const cleanParts = [];
   parts.forEach(x => {
@@ -2373,36 +2390,45 @@ function kinoboxCtor() {
 }
 function hasKinoboxCtor() { return !!kinoboxCtor(); }
 let kinoboxHostIdx = 0;
-let kinoboxLoading = null;
-function ensureKinoboxScript(host) {
-  const base = host.endsWith('/') ? host : host + '/';
-  const cssId = 'kinobox_css';
-  if (!document.getElementById(cssId)) {
-    const link = document.createElement('link');
-    link.id = cssId; link.rel = 'stylesheet'; link.href = base + 'kinobox/kinobox.css';
-    document.head.appendChild(link);
-  }
-  if (hasKinoboxCtor()) return Promise.resolve(true);
-  if (kinoboxLoading) return kinoboxLoading;
-  kinoboxLoading = new Promise(resolve => {
-    const s = document.createElement('script');
-    let done = false;
-    const finish = (ok) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      kinoboxLoading = null;
-      if (!ok) s.remove();
-      resolve(ok);
-    };
-    const timer = setTimeout(() => finish(false), 4500);
-    s.src = base + 'kinobox/kinobox.js';
-    s.async = true;
-    s.onload = () => finish(hasKinoboxCtor());
-    s.onerror = () => finish(false);
-    document.head.appendChild(s);
+let kinoboxBase = '';
+let kinoboxPromise = null;
+function addKinoboxCss(base) {
+  if (document.getElementById('kinobox_css')) return;
+  const link = document.createElement('link');
+  link.id = 'kinobox_css'; link.rel = 'stylesheet'; link.href = base + 'kinobox/kinobox.css';
+  document.head.appendChild(link);
+}
+function loadKinoboxOnce() {
+  if (hasKinoboxCtor()) return Promise.resolve(kinoboxBase || KINOBOX_HOSTS[1]);
+  if (kinoboxPromise) return kinoboxPromise;
+  kinoboxPromise = new Promise(resolve => {
+    let pending = KINOBOX_HOSTS.length;
+    let settled = false;
+    KINOBOX_HOSTS.forEach(hostRaw => {
+      const base = hostRaw.endsWith('/') ? hostRaw : hostRaw + '/';
+      const s = document.createElement('script');
+      let finished = false;
+      const done = (ok) => {
+        if (finished) return;
+        finished = true;
+        if (ok) {
+          if (!settled) { settled = true; kinoboxBase = base; kinoboxPromise = null; addKinoboxCss(base); resolve(base); }
+        } else {
+          s.remove();
+          pending -= 1;
+          if (!settled && pending <= 0) { settled = true; kinoboxPromise = null; resolve(''); }
+        }
+      };
+      s.src = base + 'kinobox/kinobox.js';
+      s.async = true;
+      s.onload = () => done(hasKinoboxCtor());
+      s.onerror = () => done(false);
+      setTimeout(() => done(false), 9000);
+      document.head.appendChild(s);
+    });
+    addKinoboxCss(KINOBOX_HOSTS[1]);
   });
-  return kinoboxLoading;
+  return kinoboxPromise;
 }
 
 async function mountKinobox() {
@@ -2415,19 +2441,14 @@ async function mountKinobox() {
   const mode = `kb:${kp ? 'kp:' + kp : 't:' + title}`;
   if (st.kpMounted === mode && el.childElementCount && el.querySelector('iframe')) return;
   st.kpMounted = mode;
-  const startIdx = Number(playerSource === 'kinobox' ? (st.kbHostIdx || 0) : 0);
-  let loaded = false;
-  for (let i = 0; i < KINOBOX_HOSTS.length; i++) {
-    const idx = (startIdx + i) % KINOBOX_HOSTS.length;
-    if (await ensureKinoboxScript(KINOBOX_HOSTS[idx])) { st.kbHostIdx = idx; loaded = true; break; }
-  }
+  el.classList.remove('kinobox');
+  const host = await loadKinoboxOnce();
   if (!el.isConnected || state.modal !== st || st.kpMounted !== mode) return;
-  if (!loaded) {
+  if (!host) {
     el.innerHTML = '<div class="player-fail-inline">Плеер Kinobox не загрузился (оба зеркала недоступны)</div>';
     toast('Kinobox недоступен — попробуйте Kodik', 'err');
     return;
   }
-  const host = KINOBOX_HOSTS[st.kbHostIdx] || KINOBOX_HOSTS[0];
   el.dataset.kinopoisk = kp || '';
   el.dataset.title = title;
   el.dataset.menu = 'list';
@@ -2445,6 +2466,16 @@ async function mountKinobox() {
   try {
     const KbCtor = kinoboxCtor();
     const inst = new KbCtor(el);
+    const origShowIframe = inst.showIframe.bind(inst);
+    inst.showIframe = (url) => {
+      const origCreate = document.createElement;
+      document.createElement = function(tag, ...rest) {
+        const node = origCreate.call(document, tag, ...rest);
+        if (String(tag).toLowerCase() === 'iframe') node.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation');
+        return node;
+      };
+      try { origShowIframe(url); } finally { document.createElement = origCreate; }
+    };
     inst.options.scriptUrl = new URL('kinobox/index.php', host);
     inst.options.errorPageUrl = new URL('kinobox/error.html', host);
     inst.config.fallback = new URL('kinobox/fallback.html', host).toString();
@@ -2494,7 +2525,7 @@ async function openModal(id) {
   const m = mediaById(id);
   if (!m) return;
   lastFocused = document.activeElement;
-  state.modal = { media:m, editingKp:false, kpMounted:'', loading:true };
+  state.modal = { media:m, editingKp:false, kpMounted:'', loading:false };
   const overlay = $('#overlay');
   overlay.setAttribute('aria-hidden', 'false');
   document.body.classList.add('locked');
@@ -2506,13 +2537,20 @@ async function openModal(id) {
     if (!state.modal || state.modal.media.id !== m.id) return;
     state.modal.media = { ...m, ...data.Media };
   } catch (e) {}
-  state.modal.loading = false;
-  renderModal();
+  if (!state.modal || state.modal.media.id !== m.id) return;
+  {
+    const cur = state.modal;
+    const descEl = $('.desc', $('#sheet'));
+    if (descEl) descEl.innerHTML = paras(descOf(cur.media)) || '<p>Описание пока не добавлено.</p>';
+    const wrap = document.getElementById('partsWrap');
+    if (wrap) wrap.innerHTML = partsHTMLFor(cur.media);
+    updatePlayerMeta();
+    syncModalFlags();
+  }
   if (!$('#overlay').contains(document.activeElement)) {
     const btn = $('.sheet-close', $('#sheet'));
     if (btn) btn.focus({ preventScroll:true });
   }
-  syncModalFlags();
   const hadKp = !!kpFor(m.id);
   prefetchLocalization([state.modal.media]).then(async () => {
     if (!state.modal || state.modal.media.id !== m.id) return;
