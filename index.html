@@ -2650,6 +2650,14 @@ async function mountKinobox() {
       if (players.length > 0) {
         inst.buildMenu(players);
         inst.showMenu();
+        setTimeout(() => {
+          if (!el.isConnected) return;
+          el.querySelectorAll('.kinobox__menuItem').forEach(item => {
+            const n = Number(item.dataset.number);
+            const pl = players[n - 1];
+            if (!pl || !pl.IframeUrl || isAlloha(pl)) item.style.display = 'none';
+          });
+        }, 60);
         const savedSource = Number(progress[st.media.id]?.source) || 0;
         const isAlloha = (p) => /stravers\.live/i.test(String(p?.IframeUrl || ''));
         const order = [];
@@ -2789,7 +2797,7 @@ function openPlayerTab() {
 
 function nextPlayerSource() {
   if (playerSource === 'kodik') return nextKodikSource();
-  const items = [...document.querySelectorAll('#player-container .kinobox__menuItem')];
+  const items = [...document.querySelectorAll('#player-container .kinobox__menuItem')].filter(x => x.style.display !== 'none');
   if (!items.length) { toast('Источники ещё не загрузились', 'err'); return; }
   if (items.length < 2) { toast('Других источников Kinobox нет', 'err'); return; }
   const active = items.find(item => item.classList.contains('kinobox__menuItem--active'));
