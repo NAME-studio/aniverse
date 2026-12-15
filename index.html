@@ -349,7 +349,8 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 
 .p-tab{flex:none;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#bdb4dc;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:7px;padding:4px 9px;cursor:pointer}
 .p-tab.is-on{color:#fff;background:linear-gradient(135deg,var(--violet),var(--pink));border-color:transparent}
-.kodik-frame{display:block;width:100%;height:100%;border:0;background:#000}#player-container{position:relative;width:100%;aspect-ratio:16/9;min-height:200px;background:#05040a;overflow:hidden}
+.kodik-frame{display:block;width:100%;height:100%;border:0;background:#000}
+#player-container .kinobox__menu{display:none!important}#player-container{position:relative;width:100%;aspect-ratio:16/9;min-height:200px;background:#05040a;overflow:hidden}
 #player-container[hidden]{display:none}
 .player-manual{background:#05040a}
 .player-manual[hidden]{display:none}
@@ -2645,16 +2646,6 @@ async function mountKinobox() {
   try {
     const KbCtor = kinoboxCtor();
     const inst = new KbCtor(el);
-    const origShowIframe = inst.showIframe.bind(inst);
-    inst.showIframe = (url) => {
-      const origCreate = document.createElement;
-      document.createElement = function(tag, ...rest) {
-        const node = origCreate.call(document, tag, ...rest);
-        if (String(tag).toLowerCase() === 'iframe') node.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation');
-        return node;
-      };
-      try { origShowIframe(url); } finally { document.createElement = origCreate; }
-    };
     inst.options.scriptUrl = new URL('kinobox/index.php', host);
     inst.options.errorPageUrl = new URL('kinobox/error.html', host);
     inst.config.fallback = new URL('kinobox/fallback.html', host).toString();
