@@ -1650,10 +1650,18 @@ async function hydrateFranchise(list) {
 }
 const Q_DETAIL = `query($id:Int){Media(id:$id,type:ANIME){${DETAIL_FIELDS}}}`;
 
+let anilistDownAt = 0;
+function markAnilistDown() { state.anilistDown = true; anilistDownAt = Date.now(); }
+function anilistIsDown() {
+  if (!state.anilistDown) return false;
+  if (Date.now() - anilistDownAt > 60000) { state.anilistDown = false; return false; }
+  return true;
+}
+
 async function gql(query, variables, attempt = 0) {
   let res;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 7000);
+  const timer = setTimeout(() => ctrl.abort(), 3500);
   try {
     res = await fetch(API, {
       method:'POST',
@@ -1663,15 +1671,121 @@ async function gql(query, variables, attempt = 0) {
     });
   } catch (e) {
     clearTimeout(timer);
-    if (attempt < 1) { await new Promise(r => setTimeout(r, 500)); return gql(query, variables, attempt + 1); }
+    if (attempt < 1) { await new Promise(r => setTimeout(r, 300)); return gql(query, variables, attempt + 1); }
+    markAnilistDown();
     throw new Error('network');
   }
   clearTimeout(timer);
   if (res.status === 429 && attempt < 1) { await new Promise(r => setTimeout(r, 1600)); return gql(query, variables, attempt + 1); }
-  if (!res.ok) throw new Error('http ' + res.status);
+  if (!res.ok) { if (res.status >= 500) markAnilistDown(); throw new Error('http ' + res.status); }
   const json = await res.json();
   if (json.errors && json.errors.length) throw new Error(json.errors[0].message || 'graphql');
+  state.anilistDown = false;
   return json.data;
+}
+
+const SHIKI_API = 'https://shikimori.co/api';
+function shikimoriOrder(sort) {
+  if (sort === 'SCORE_DESC') return 'ranked';
+  if (sort === 'START_DATE_DESC') return 'aired_on';
+  if (sort === 'TITLE_ROMAJI') return 'name';
+  return 'popularity';
+}
+function shikimoriKind(format) {
+  return ({ TV:'tv', TV_SHORT:'tv', MOVIE:'movie', OVA:'ova', ONA:'ona', SPECIAL:'special' })[format] || '';
+}
+function shikimoriStatus(status) {
+  return ({ RELEASING:'ongoing', FINISHED:'released', NOT_YET_RELEASED:'anons' })[status] || '';
+}
+function mapShikimoriItem(it) {
+  if (!it || !it.id) return null;
+  const id = Number(it.id);
+  const kind = String(it.kind || '').toLowerCase();
+  const fmt = kind === 'movie' ? 'MOVIE' : kind === 'ova' ? 'OVA' : kind === 'ona' ? 'ONA' : kind === 'special' ? 'SPECIAL' : 'TV';
+  const st = String(it.status || '').toLowerCase();
+  const status = st === 'ongoing' ? 'RELEASING' : st === 'anons' ? 'NOT_YET_RELEASED' : 'FINISHED';
+  const img = it.image || {};
+  const abs = (u) => u ? ('https://shikimori.co' + (String(u).startsWith('/') ? u : '/' + u)) : '';
+  const orig = abs(img.original) || abs(img.preview);
+  const prev = abs(img.preview) || orig;
+  const year = it.aired_on ? (Number(String(it.aired_on).slice(0, 4)) || null) : null;
+  const score = it.score ? Math.round(Number(it.score) * 10) : 0;
+  if (it.russian) {
+    locCache[id] = { ...(locCache[id] || {}), t: String(it.russian).trim(), mAt: locCache[id]?.mAt || Date.now() };
+  }
+  return {
+    id, idMal: id, isShikimori: true,
+    title: { romaji: it.name || '', english: it.name || '', native: it.name || '' },
+    coverImage: { extraLarge: orig, large: orig, medium: prev, color: null },
+    bannerImage: orig,
+    description: '',
+    genres: [],
+    episodes: it.episodes || null,
+    duration: null,
+    status, seasonYear: year, format: fmt,
+    averageScore: score || 0, popularity: 0,
+    studios: { nodes: [] }, nextAiringEpisode: null,
+    relations: { edges: [] }
+  };
+}
+async function loadShikimoriPage(append, page, attempt = 0) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 9000);
+  try {
+    const q = state.q.trim();
+    const params = new URLSearchParams({ limit: '30', page: String(page), order: shikimoriOrder(state.sort) });
+    if (q) params.set('search', q);
+    const kind = shikimoriKind(state.format);
+    if (kind) params.set('kind', kind);
+    const st = shikimoriStatus(state.status);
+    if (st) params.set('status', st);
+    const res = await fetch(SHIKI_API + '/animes?' + params.toString(), { headers:{ Accept:'application/json' }, signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return false;
+    const list = await res.json();
+    if (!Array.isArray(list)) return false;
+    let media = list.map(mapShikimoriItem).filter(Boolean);
+    if (state.year) media = media.filter(m => String(m.seasonYear) === String(state.year));
+    indexFranchise(media);
+    state.items = append ? state.items.concat(media) : media;
+    state.page = page;
+    state.hasNext = list.length >= 30 && !state.year;
+    state.offline = false;
+    state.loadedQuery = q;
+    hideOffline();
+    setConn('shikimori');
+    store.write(K.loc, locCache);
+    if (!append) store.write(K.cache, { at:Date.now(), items:state.items.slice(0, 30) });
+    state.emptyHint = '';
+    renderGrid();
+    if (!append) {
+      state.heroIdx = 0;
+      if (media.length) { renderHero(media.slice(0, 5)); state.hero = media.slice(0, 5); }
+    }
+    return true;
+  } catch (e) {
+    clearTimeout(timer);
+    if (attempt < 1) { await new Promise(r => setTimeout(r, 500)); return loadShikimoriPage(append, page, attempt + 1); }
+    return false;
+  }
+}
+async function loadShikimoriHero() {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 7000);
+  try {
+    const res = await fetch(SHIKI_API + '/animes?limit=5&order=popularity', { headers:{ Accept:'application/json' }, signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return false;
+    const list = await res.json();
+    const media = (Array.isArray(list) ? list : []).map(mapShikimoriItem).filter(Boolean);
+    if (!media.length) return false;
+    state.heroIdx = 0;
+    store.write(K.loc, locCache);
+    renderHero(media);
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 function buildVars(page) {
@@ -1694,6 +1808,11 @@ function buildVars(page) {
 
 function setConn(kind) {
   const el = $('#conn');
+  if (kind === 'shikimori') {
+    el.dataset.state = 'online';
+    $('#connText').textContent = 'Shikimori';
+    return;
+  }
   el.dataset.state = kind;
   $('#connText').textContent = kind === 'online' ? 'AniList' : kind === 'offline' ? 'офлайн' : 'загрузка';
 }
@@ -2090,6 +2209,7 @@ function renderHero(items) {
 }
 
 async function loadHero() {
+  if (anilistIsDown()) return;
   try {
     const data = await gql(Q_HERO);
     const media = (data.Page?.media || []).filter(Boolean);
@@ -2099,6 +2219,8 @@ async function loadHero() {
     prefetchLocalization(media);
     ensureRussianTitles(media);
   } catch (e) {
+    if (anilistIsDown()) return;
+    if (await loadShikimoriHero()) return;
     state.heroIdx = 0;
     renderHero(offlineItems().slice(0, 5));
   }
@@ -2115,6 +2237,7 @@ async function loadPage(append) {
   } else $('#sentinel').hidden = false;
   const page = (append ? state.page : 0) + 1;
   try {
+    if (anilistIsDown()) throw new Error('anilist-down');
     const req = listRequest(buildVars(page));
     const data = await gql(req.query, req.variables);
     const media = (data.Page?.media || []).filter(Boolean).filter(m => !isPromo(m));
@@ -2136,8 +2259,11 @@ async function loadPage(append) {
     applyAnimeTitlesToCache();
     hydrateFranchise(media);
   } catch (err) {
-    setConn('offline');
-    if (!append) handleOffline(); else toast('Не удалось подгрузить ещё. Проверьте соединение.', 'err');
+    const ok = await loadShikimoriPage(append, page);
+    if (!ok) {
+      setConn('offline');
+      if (!append) handleOffline(); else toast('Не удалось подгрузить ещё. Проверьте соединение.', 'err');
+    }
   } finally {
     state.loading = false;
     $('#sentinel').hidden = !(state.view === 'catalog' && state.hasNext && !state.offline && state.items.length > 0);
@@ -2175,7 +2301,7 @@ function handleOffline() {
 async function refresh() {
   if (state.loading) { state.pendingRefresh = true; return; }
   const q = state.q.trim();
-  if (q && /[а-яё]/i.test(q) && !ruIdsFor(q).length) {
+  if (!anilistIsDown() && q && /[а-яё]/i.test(q) && !ruIdsFor(q).length) {
     const ids = await resolveRuQuery(q);
     if (!ids.length) {
       state.items = [];
@@ -2671,6 +2797,7 @@ async function openModal(id) {
   renderModal();
   setTimeout(() => { const btn = $('.sheet-close', $('#sheet')); if (btn) btn.focus({ preventScroll:true }); }, 60);
   ensureDescription(m);
+  if (!anilistIsDown() && !m.isShikimori) {
   try {
     const data = await gql(Q_DETAIL, { id:m.id });
     if (!state.modal || state.modal.media.id !== m.id) return;
@@ -2681,6 +2808,7 @@ async function openModal(id) {
       mountPlayer();
     }
   } catch (e) {}
+  }
   if (!state.modal || state.modal.media.id !== m.id) return;
   {
     const cur = state.modal;
