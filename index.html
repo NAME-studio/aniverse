@@ -1756,7 +1756,7 @@ function cardHTML(m, group, opts = {}) {
   return `<article class="card${fav ? ' is-fav' : ''}${done ? ' is-done' : ''}${m.isLocal ? ' is-local' : ''}" data-id="${m.id}" data-ids="${ids}">
     <div class="poster">
       <div class="poster-ph" style="${phStyle(m)}"><span aria-hidden="true">${esc(initials(t))}</span></div>
-      ${cover ? `<img src="${esc(cover)}" alt="Обложка: ${esc(t)}" loading="lazy" decoding="async" onerror="this.style.display='none'">` : ''}
+      ${cover ? `<img src="${esc(cover)}" alt="Обложка: ${esc(t)}" decoding="async" onerror="this.style.display='none'">` : ''}
       ${score ? `<span class="badge-score${m.averageScore < 60 ? ' is-low' : ''}">★ ${score}</span>` : ''}
       ${badge ? `<span class="badge-seasons">${badge}</span>` : ''}
       <div class="card-actions">
@@ -1924,7 +1924,7 @@ function renderRecent() {
     if (!bits.length && m.seasonYear) bits.push(String(m.seasonYear));
     const cover = thumbCoverOf(m);
     return `<div class="recent-card" data-recent="${m.id}" role="button" tabindex="0">
-      ${cover ? `<img class="recent-poster" src="${esc(cover)}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">` : '<span class="recent-poster" aria-hidden="true"></span>'}
+      ${cover ? `<img class="recent-poster" src="${esc(cover)}" alt="" decoding="async" onerror="this.style.display='none'">` : '<span class="recent-poster" aria-hidden="true"></span>'}
       <span class="recent-body">
         <span class="recent-title">${esc(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m))}</span>
         <span class="recent-sub">${esc(bits.join(' · ') || 'Продолжить')}</span>
@@ -2078,7 +2078,7 @@ function renderHero(items) {
       <div class="hero-dots">${state.hero.map((_, i) => `<button type="button" data-hero="idx" data-i="${i}" aria-label="Показать тайтл ${i + 1}" aria-current="${i === state.heroIdx}"></button>`).join('')}</div>
     </div>
     ${thumbItems.length ? `<div class="hero-thumbs">${state.hero.map((x, i) => `<button class="hero-thumb" type="button" data-hero="idx" data-i="${i}" aria-current="${i === state.heroIdx}" aria-label="${esc(titleOf(x))}">
-      ${cardCoverOf(x) ? `<img src="${esc(cardCoverOf(x))}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">` : ''}<span>${esc(titleOf(x))}</span></button>`).join('')}</div>` : ''}
+      ${cardCoverOf(x) ? `<img src="${esc(cardCoverOf(x))}" alt="" decoding="async" onerror="this.style.display='none'">` : ''}<span>${esc(titleOf(x))}</span></button>`).join('')}</div>` : ''}
   </div>`;
   if (!m.isLocal && !RU[m.id]?.d && !locCache[m.id]?.d) {
     ensureDescription(m).then(() => {
