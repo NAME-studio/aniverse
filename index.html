@@ -1104,6 +1104,69 @@ async function translateTitleRemote(text) {
   return out2;
 }
 
+const AM_DB = { byMal: new Map(), alToMal: new Map(), ready: false, loading: false };
+function amTitleFor(m) {
+  if (!m || !AM_DB.ready) return '';
+  const alId = Number(m.id) || 0;
+  let mal = Number(m.idMal) || 0;
+  if (!mal && alId) mal = AM_DB.alToMal.get(alId) || 0;
+  if (!mal && alId && AM_DB.byMal.has(alId)) mal = alId;
+  return mal ? (AM_DB.byMal.get(mal) || '') : '';
+}
+function applyAnimeTitlesToCache() {
+  if (!AM_DB.ready) return;
+  let changed = false;
+  const all = new Map();
+  state.items.forEach(m => all.set(m.id, m));
+  extraMedia.forEach((m, id) => all.set(id, m));
+  if (state.modal) all.set(state.modal.media.id, state.modal.media);
+  Object.values(lib).forEach(e => {
+    if (e && e.id && !all.has(e.id)) all.set(e.id, { id:e.id, idMal:e.idMal || 0, format:e.format, title:{ romaji:e.titleRomaji || e.titleRu || '', english:'' } });
+  });
+  all.forEach((m, id) => {
+    const ru = amTitleFor(m);
+    if (!ru) return;
+    if (locCache[id]?.t !== ru) {
+      locCache[id] = { ...(locCache[id] || {}), t:ru, mAt:locCache[id]?.mAt || Date.now() };
+      changed = true;
+    }
+  });
+  if (changed) {
+    store.write(K.loc, locCache);
+    renderGrid();
+    if (state.hero.length) renderHero();
+    if (state.modal) applyLocalizationToModal();
+  }
+}
+async function loadAnimeTitles() {
+  if (AM_DB.ready || AM_DB.loading) return;
+  AM_DB.loading = true;
+  try {
+    const res = await fetch('data/animori/ru-titles.json');
+    if (!res.ok) return;
+    const json = await res.json();
+    (json.t || []).forEach(pair => {
+      const id = Number(pair && pair[0]), ru = pair && typeof pair[1] === 'string' ? pair[1] : '';
+      if (id && ru) AM_DB.byMal.set(id, ru);
+    });
+    try {
+      const r2 = await fetch('data/animori/anilist-to-mal.json');
+      if (r2.ok) {
+        const j2 = await r2.json();
+        (j2.p || []).forEach(pair => {
+          const mal = Number(pair && pair[0]), al = Number(pair && pair[1]);
+          if (mal && al) AM_DB.alToMal.set(al, mal);
+        });
+      }
+    } catch (e) {}
+    AM_DB.ready = true;
+    applyAnimeTitlesToCache();
+  } catch (e) {
+  } finally {
+    AM_DB.loading = false;
+  }
+}
+
 function needsRussianTitle(m) {
   if (!m || !m.id) return false;
   const id = Number(m.id);
@@ -1170,8 +1233,8 @@ async function ensureRussianTitles(list) {
   for (const batch of batches) {
     await Promise.all(batch.map(async m => {
       const id = Number(m.id);
-      let ru = '';
-      if (m.idMal) {
+      let ru = amTitleFor(m) || '';
+      if (!ru && m.idMal) {
         try {
           const sh = await fetch('https://shikimori.co/api/animes/' + Number(m.idMal), { headers:{ Accept:'application/json' } });
           if (sh.ok) {
@@ -1239,6 +1302,8 @@ function applyLocalizationToModal() {  if (!state.modal) return;
   if (title) title.textContent = isSeriesPart(m) ? baseTitleOf(m) : titleOf(m);
   const alt = $('.sheet-alt', $('#sheet'));
   if (alt) alt.textContent = altTitleOf(m);
+  const wrap = document.getElementById('partsWrap');
+  if (wrap && state.modal) wrap.innerHTML = partsHTMLFor(m);
   updatePlayerMeta();
   const el = $('#player-container');
   if (el && !state.modal.editingKp) el.dataset.title = isSeriesPart(m) ? baseTitleOf(m) : titleOf(m);
@@ -1352,7 +1417,28 @@ async function ensureDescription(m) {
 }
 
 const SEASON_FORMATS = ['TV', 'TV_SHORT', 'MOVIE', 'OVA', 'ONA', 'SPECIAL'];
-const franchise = { parent: new Map() };
+const franchise = { parent: new Map(), stored: [], timer: null };
+function saveFranchiseSoon() {
+  if (franchise.timer) return;
+  franchise.timer = setTimeout(() => {
+    franchise.timer = null;
+    store.write('aniverse.franchise.v1', franchise.stored.slice(-4000));
+  }, 900);
+}
+(function restoreFranchise() {
+  try {
+    const saved = store.read('aniverse.franchise.v1', []);
+    if (!Array.isArray(saved)) return;
+    saved.forEach(pair => {
+      if (!Array.isArray(pair) || pair.length !== 2) return;
+      const a = Number(pair[0]), b = Number(pair[1]);
+      if (!a || !b) return;
+      franchise.stored.push([a, b]);
+      const ra = ufFind(a), rb = ufFind(b);
+      if (ra !== rb) franchise.parent.set(rb, ra);
+    });
+  } catch (e) {}
+})();
 function ufFind(value) {
   const id = Number(value);
   const parent = franchise.parent.get(id);
@@ -1364,9 +1450,13 @@ function ufFind(value) {
 }
 function ufUnion(a, b) {
   const ra = ufFind(a), rb = ufFind(b);
-  if (ra !== rb) franchise.parent.set(rb, ra);
+  if (ra !== rb) {
+    franchise.parent.set(rb, ra);
+    franchise.stored.push([ra, rb]);
+    saveFranchiseSoon();
+  }
 }
-function resetFranchise() { franchise.parent.clear(); }
+function resetFranchise() {}
 function indexFranchise(list) {
   list.forEach(m => {
     if (!m || !m.id) return;
@@ -1533,6 +1623,7 @@ async function hydrateFranchise(list) {
       renderGrid();
       if (state.hero.length) renderHero();
       ensureRussianTitles(touched);
+    applyAnimeTitlesToCache();
       const wrap = document.getElementById('partsWrap');
       if (wrap && state.modal) wrap.innerHTML = partsHTMLFor(state.modal.media);
     }
@@ -2022,6 +2113,7 @@ async function loadPage(append) {
     if (!append && state.hero.length) renderHero();
     prefetchLocalization(media);
     ensureRussianTitles(media);
+    applyAnimeTitlesToCache();
     hydrateFranchise(media);
   } catch (err) {
     setConn('offline');
@@ -2376,7 +2468,7 @@ async function mountKodik() {
   }
   if (!isSeriesPart(m) && pick.title && /[а-яё]/i.test(pick.title)) {
     const ru = String(pick.title).replace(/\s*\[[^\]]*\]\s*/g, ' ').replace(/\s+/g, ' ').trim();
-    if (ru && locCache[m.id]?.t !== ru) {
+    if (ru && !(locCache[m.id]?.t && /[а-яё]/i.test(locCache[m.id].t)) && locCache[m.id]?.t !== ru) {
       locCache[m.id] = { ...(locCache[m.id] || {}), t: ru, mAt: locCache[m.id]?.mAt || Date.now() };
       store.write(K.loc, locCache);
       applyLocalizationToModal();
@@ -2601,15 +2693,17 @@ async function openModal(id) {
     if (btn) btn.focus({ preventScroll:true });
   }
   const hadKp = !!kpFor(m.id);
-  prefetchLocalization([state.modal.media]).then(async () => {
+  const groupTitles = modalGroupMembers().filter(x => x && x.id !== state.modal.media.id);
+  prefetchLocalization([state.modal.media, ...groupTitles]).then(async () => {
     if (!state.modal || state.modal.media.id !== m.id) return;
-    await ensureRussianTitles([state.modal.media]);
+    await ensureRussianTitles([state.modal.media, ...groupTitles]);
     if (!state.modal || state.modal.media.id !== m.id) return;
     if (!kpFor(m.id)) await searchKinopoiskId(state.modal.media);
     if (!state.modal || state.modal.media.id !== m.id) return;
     ensureDescription(state.modal.media);
     if (!hadKp && kpFor(m.id) && !state.modal.editingKp) mountPlayer();
   });
+  ensureRussianTitles(groupTitles);
 }
 
 function closeModal() {
@@ -3421,6 +3515,7 @@ if (bootCache && Array.isArray(bootCache.items) && bootCache.items.length && !bo
   renderHero();
 }
 loadHero();
+loadAnimeTitles();
 refresh();
 </script>
 </body>
