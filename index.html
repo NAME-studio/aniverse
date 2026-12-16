@@ -2243,7 +2243,16 @@ async function loadShikimoriPage(append, page, attempt = 0) {
     state.emptyHint = (state.status === 'HIATUS' && !media.length) ? 'В Shikimori нет вышедших тайтлов со статусом «Пауза» — выберите другой статус.' : '';
     renderGrid();
     const pristine = !q && !state.genres.length && !state.year && !state.format && !state.status && state.sort === 'POPULARITY_DESC';
-    if (!append && pristine && media.length) { state.heroIdx = 0; renderHero(media.slice(0, 5)); }
+    const needShikiHero = !append && (pristine || state.heroSource !== 'shikimori' || state.hero.some(x => x && !x.isShikimori && !x.isLocal));
+    if (!append) {
+      const badHero = state.heroSource === 'anilist' || !state.hero.length || state.hero.some(x => x && !x.isShikimori && !x.isLocal);
+      if (badHero) {
+        state.hero = media.slice(0, 5);
+        state.heroIdx = 0;
+        state.heroSource = 'shikimori';
+        renderHero();
+      }
+    }
     enrichShikimoriBatch(media, false).then(changed => {
       if (epoch !== (state.epoch || 0)) return;
       if (changed) {
@@ -2255,7 +2264,7 @@ async function loadShikimoriPage(append, page, attempt = 0) {
       if (!append) store.write(K.cache, { at:Date.now(), items:state.items.slice(0, 30) });
       return hydrateShikimori(media, epoch);
     });
-    if (!append && pristine) loadShikimoriHero();
+    if (needShikiHero) loadShikimoriHero();
     return true;
   } catch (e) {
     clearTimeout(timer);
@@ -2265,8 +2274,10 @@ async function loadShikimoriPage(append, page, attempt = 0) {
 }
 let shikiHeroLoading = false;
 async function loadShikimoriHero() {
+  if (state.dataSource === 'anilist') return false;
   if (shikiHeroLoading) return true;
   shikiHeroLoading = true;
+  const epoch = state.epoch || 0;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 7000);
   try {
@@ -2274,14 +2285,15 @@ async function loadShikimoriHero() {
     clearTimeout(timer);
     if (!res.ok) return false;
     const list = await res.json();
+    if ((state.epoch || 0) !== epoch || state.dataSource === 'anilist') return false;
     const media = (Array.isArray(list) ? list : []).map(mapShikimoriItem).filter(Boolean);
     if (!media.length) return false;
-    const epoch = state.epoch || 0;
     state.heroIdx = 0;
+    state.heroSource = 'shikimori';
     store.write(K.loc, locCache);
     renderHero(media);
     enrichShikimoriBatch(media, true).then(async changed => {
-      if (epoch !== (state.epoch || 0)) return;
+      if (epoch !== (state.epoch || 0) || state.dataSource === 'anilist') return;
       if (changed) {
         indexFranchise(media);
         if (state.hero.length && state.hero.some(x => media.some(y => y.id === x.id))) renderHero();
@@ -2751,36 +2763,59 @@ function renderHero(items) {
 }
 
 let heroLoading = false;
+let heroPending = false;
 async function loadHero() {
-  if (heroLoading) return;
+  if (heroLoading) { heroPending = true; return; }
   heroLoading = true;
-  let aliFailed = false;
+  heroPending = false;
+  const epochAtStart = state.epoch || 0;
+  const shikiSource = state.dataSource === 'shikimori'
+    || (state.dataSource !== 'anilist' && state.items.length > 0 && state.items.every(x => x && x.isShikimori));
   try {
+    if (shikiSource) {
+      if (await loadShikimoriHero()) return;
+      if (!state.hero.length || state.hero.some(x => x && !x.isShikimori && !x.isLocal)) {
+        const fallback = state.items.filter(x => x && x.isShikimori).slice(0, 5);
+        state.heroIdx = 0;
+        state.heroSource = 'shikimori';
+        renderHero(fallback.length ? fallback : offlineItems().slice(0, 5));
+      }
+      return;
+    }
     if (!anilistIsDown() || state.dataSource === 'anilist') {
       try {
         const data = await gql(Q_HERO);
+        if ((state.epoch || 0) !== epochAtStart || state.dataSource === 'shikimori') return;
         const media = (data.Page?.media || []).filter(Boolean);
         if (media.length) {
           state.heroIdx = 0;
+          state.heroSource = 'anilist';
           renderHero(media);
           prefetchLocalization(media);
           ensureRussianTitles(media);
           return;
         }
-        aliFailed = true;
-      } catch (e) { aliFailed = true; }
+      } catch (e) {}
     }
-    if (aliFailed && state.dataSource === 'anilist') {
+    if ((state.epoch || 0) !== epochAtStart || state.dataSource === 'shikimori') return;
+    if (state.dataSource === 'anilist') {
       state.anilistDown = false;
-      if (state.hero.length) return;
+      if (state.hero.length && state.hero.every(x => x && !x.isShikimori && !x.isLocal)) { state.heroSource = 'anilist'; return; }
+      const fromItems = state.items.filter(x => x && !x.isShikimori).slice(0, 5);
+      if (fromItems.length) {
+        state.heroIdx = 0;
+        state.heroSource = 'anilist';
+        renderHero(fromItems);
+      }
+      return;
     }
-    if (await loadShikimoriHero()) return;
     if (!state.hero.length || state.hero.every(x => x.isLocal || x.isShikimori)) {
       state.heroIdx = 0;
       renderHero(offlineItems().slice(0, 5));
     }
   } finally {
     heroLoading = false;
+    if (heroPending) { heroPending = false; setTimeout(() => loadHero(), 0); }
   }
 }
 
@@ -2818,8 +2853,16 @@ async function loadPage(append) {
     if (!append || page === 1) store.write(K.cache, { at:Date.now(), items:state.items.slice(0, 30) });
     state.emptyHint = '';
     renderGrid();
-    if (!append && state.hero.length) renderHero();
-    if (!state.hero.length || state.hero.every(x => x.isLocal || x.isShikimori)) loadHero();
+    const heroBad = state.heroSource === 'shikimori' || !state.hero.length || state.hero.some(x => x && (x.isShikimori || x.isLocal));
+    if (heroBad) {
+      state.hero = state.items.filter(x => x && !x.isShikimori).slice(0, 5);
+      state.heroIdx = 0;
+      if (state.hero.length) renderHero();
+    } else if (!append && state.hero.length) {
+      renderHero();
+    }
+    if (!append && (heroBad || state.heroSource !== 'anilist')) loadHero();
+    else if (heroBad) loadHero();
     prefetchLocalization(media);
     ensureRussianTitles(media);
     applyAnimeTitlesToCache();
@@ -2835,7 +2878,6 @@ async function loadPage(append) {
     const ok = await loadShikimoriPage(canAppendShiki, canAppendShiki ? page : 1);
     if (ok) {
       if (switchingFromAli) toast('AniList не ответил — временно показываю Shikimori', 'err');
-      if (!state.hero.length || state.hero.every(x => !x.isShikimori && !x.isLocal)) loadShikimoriHero();
     } else {
       setConn('offline');
       if (!append) handleOffline(); else toast('Не удалось подгрузить ещё. Проверьте соединение.', 'err');
@@ -2866,9 +2908,9 @@ function handleOffline() {
   if (!handleOffline.retryTimer) {
     handleOffline.retryTimer = setTimeout(() => {
       handleOffline.retryTimer = null;
-      if (state.offline && !state.loading) {
+        if (state.offline && !state.loading) {
+        state.anilistDown = false; anilistDownAt = 0;
         refresh();
-        if (!state.hero.length || state.hero.every(x => x.isLocal)) loadHero();
       }
     }, 15000);
   }
@@ -3968,7 +4010,7 @@ document.addEventListener('click', (e) => {
     }
     if (action === 'reset') resetAll();
     else if (action === 'go-catalog') { setView('catalog'); }
-    else if (action === 'retry') { hideOffline(); setConn('loading'); refresh(); if (!state.hero.length || state.hero.every(x => x.isLocal)) loadHero(); }
+    else if (action === 'retry') { state.anilistDown = false; anilistDownAt = 0; hideOffline(); setConn('loading'); refresh(); }
     else if (action === 'recent-clear') { recent = []; store.write('aniverse.recent.v2', recent); renderRecent(); }
   }
 
@@ -4393,7 +4435,6 @@ if (bootCache && Array.isArray(bootCache.items) && bootCache.items.length && !bo
 } else {
   renderHero();
 }
-loadHero();
 loadAnimeTitles();
 refresh();
 </script>
