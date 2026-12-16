@@ -767,6 +767,19 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
       </div>
       <p class="sync-status" id="syncStatus"></p>
     </div>
+    <div class="settings-block" id="desktopBlock" hidden>
+      <h3>Приложение Aniverse</h3>
+      <p class="sync-hint" id="desktopInfo">Aniverse для Windows</p>
+      <div class="settings-row">
+        <div><strong>Папка библиотеки</strong><p id="libraryPath">—</p></div>
+      </div>
+      <div class="sync-actions">
+        <button class="btn btn-primary btn-sm" type="button" data-desktop="open-library">Открыть папку</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-desktop="choose-library">Выбрать папку</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-desktop="scan-library">Проверить файлы</button>
+      </div>
+      <p class="sync-status" id="libraryStatus"></p>
+    </div>
   </div>
 </div>
 <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
@@ -4500,6 +4513,46 @@ document.addEventListener('click', (e) => {
   else if (act === 'enable-shikimori') setShikimoriEnabled(true);
   else if (act === 'open-settings') openSync();
 });
+const DESKTOP = (typeof window !== 'undefined' && window.aniverseDesktop) ? window.aniverseDesktop : null;
+async function refreshDesktopUI() {
+  const block = $('#desktopBlock');
+  if (!block) return;
+  if (!DESKTOP || !DESKTOP.isDesktop) { block.hidden = true; return; }
+  block.hidden = false;
+  try {
+    const info = await DESKTOP.info();
+    const infoEl = $('#desktopInfo');
+    if (infoEl) infoEl.textContent = `Aniverse для Windows · версия ${info.version} · Electron ${info.electron}`;
+    const pathEl = $('#libraryPath');
+    if (pathEl) pathEl.textContent = info.libraryDir || '—';
+  } catch (e) {}
+}
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-desktop]');
+  if (!btn || !DESKTOP) return;
+  const act = btn.dataset.desktop;
+  const status = $('#libraryStatus');
+  try {
+    if (act === 'open-library') {
+      await DESKTOP.openLibrary();
+      if (status) status.textContent = 'Папка библиотеки открыта.';
+    } else if (act === 'choose-library') {
+      const res = await DESKTOP.chooseLibrary();
+      if (res && res.libraryDir) {
+        if ($('#libraryPath')) $('#libraryPath').textContent = res.libraryDir;
+        if (status) status.textContent = res.canceled ? '' : 'Папка библиотеки изменена.';
+      }
+    } else if (act === 'scan-library') {
+      if (status) status.textContent = 'Проверяем папку…';
+      const res = await DESKTOP.scanLibrary();
+      if (status) status.textContent = res && res.files && res.files.length
+        ? `Найдено видеофайлов: ${res.files.length}.`
+        : 'Видеофайлов в библиотеке пока нет.';
+    }
+  } catch (err) {
+    if (status) status.textContent = 'Ошибка: ' + (err && err.message ? err.message : err);
+  }
+});
 function openSync() {
   const o = $('#syncOverlay');
   if (!o) return;
@@ -4507,6 +4560,7 @@ function openSync() {
   document.body.classList.add('locked');
   setSyncStatus('');
   updateSettingsUI();
+  refreshDesktopUI();
   if (settings.shikimori) probeAniList();
 }
 function closeSync() {
