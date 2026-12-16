@@ -1664,14 +1664,21 @@ function ufUnion(a, b) {
   }
 }
 function resetFranchise() {}
+function isFranchiseEdge(edge) {
+  const node = edge && edge.node;
+  if (!node || node.type !== 'ANIME' || !SEASON_FORMATS.includes(node.format)) return false;
+  const rt = edge.relationType;
+  if (rt === 'PREQUEL' || rt === 'SEQUEL' || rt === 'SUMMARY') return true;
+  if ((rt === 'ALTERNATIVE' || rt === 'PARENT' || rt === 'FULL_STORY') && node.format === 'MOVIE') return true;
+  return false;
+}
 function indexFranchise(list) {
   list.forEach(m => {
     if (!m || !m.id) return;
     ufFind(m.id);
     (m.relations?.edges || []).forEach(edge => {
+      if (!isFranchiseEdge(edge)) return;
       const node = edge.node;
-      if (!node || node.type !== 'ANIME' || !SEASON_FORMATS.includes(node.format)) return;
-      if (edge.relationType !== 'PREQUEL' && edge.relationType !== 'SEQUEL' && edge.relationType !== 'SUMMARY') return;
       ufFind(node.id);
       ufUnion(m.id, node.id);
     });
@@ -1851,7 +1858,7 @@ const sortParts = (members) => members.slice().sort((a, b) => ((a.seasonYear || 
 function groupIsFav(members) { return members.some(m => libEntryFor(m)?.fav); }
 function groupIsDone(members) { return members.some(m => libEntryFor(m)?.done); }
 const MEDIA_FIELDS = `id idMal title{romaji english native} coverImage{extraLarge large medium color} bannerImage genres episodes duration status seasonYear format averageScore popularity studios(isMain:true){nodes{name}} nextAiringEpisode{episode}`;
-const DETAIL_FIELDS = `${MEDIA_FIELDS} description(asHtml:false)`;
+const DETAIL_FIELDS = `${MEDIA_FIELDS} description(asHtml:false) relations{edges{relationType node{id type format}}}`;
 const LIST_FIELDS = `${MEDIA_FIELDS} relations{edges{relationType node{id type format}}}`;
 function listRequest(v) {
   const defs = ['$page:Int', '$perPage:Int', '$sort:[MediaSort]'];
@@ -1884,9 +1891,8 @@ async function hydrateFranchise(list) {
     for (let depth = 0; depth < 9 && frontier.length; depth++) {
       const ids = new Set();
       frontier.forEach(m => (m.relations?.edges || []).forEach(edge => {
+        if (!isFranchiseEdge(edge)) return;
         const node = edge.node;
-        if (!node || node.type !== 'ANIME') return;
-        if (edge.relationType !== 'PREQUEL' && edge.relationType !== 'SEQUEL' && edge.relationType !== 'SUMMARY') return;
         const id = Number(node.id);
         if (!id || extraMedia.has(id) || state.items.some(x => x.id === id)) return;
         ids.add(id);
@@ -1987,7 +1993,7 @@ const SHIKI_GENRE_MAP = {
   'thriller':'Thriller', 'psychological':'Psychological', 'sports':'Sports', 'slice of life':'Slice of Life',
   'mecha':'Mecha', 'music':'Music', 'horror':'Horror'
 };
-const SHIKI_REL_MAP = { sequel:'SEQUEL', prequel:'PREQUEL', summary:'SUMMARY', side_story:'SIDE_STORY', spin_off:'SPIN_OFF' };
+const SHIKI_REL_MAP = { sequel:'SEQUEL', prequel:'PREQUEL', summary:'SUMMARY', alternative:'ALTERNATIVE', parent:'PARENT', full_story:'FULL_STORY', side_story:'SIDE_STORY', spin_off:'SPIN_OFF' };
 const SHIKI_SKIP_KINDS = new Set(['music', 'cm', 'pv', 'game']);
 function shikimoriOrder(sort) {
   if (sort === 'SCORE_DESC') return 'ranked';
@@ -2181,9 +2187,8 @@ async function hydrateShikimori(list, epoch = (state.epoch || 0)) {
     for (let depth = 0; depth < 4 && frontier.length; depth++) {
       const ids = new Set();
       frontier.forEach(m => (m.relations?.edges || []).forEach(edge => {
+        if (!isFranchiseEdge(edge)) return;
         const node = edge.node;
-        if (!node || node.type !== 'ANIME' || !SEASON_FORMATS.includes(node.format)) return;
-        if (edge.relationType !== 'PREQUEL' && edge.relationType !== 'SEQUEL' && edge.relationType !== 'SUMMARY') return;
         const id = Number(node.id);
         if (!id || extraMedia.has(id) || state.items.some(x => x.id === id)) return;
         ids.add(id);
@@ -3601,7 +3606,9 @@ async function openModal(id) {
     const data = await gql(Q_DETAIL, { id:m.id });
     if (!state.modal || state.modal.media.id !== m.id) return;
     const gotMal = !m.idMal && !!data.Media?.idMal;
-    state.modal.media = { ...m, ...data.Media };
+    state.modal.media = { ...m, ...data.Media, relations: data.Media?.relations || m.relations };
+    indexFranchise([state.modal.media]);
+    hydrateFranchise([state.modal.media]);
     if (gotMal && playerSource === 'kodik' && !state.modal.editingKp) {
       state.modal.kpMounted = '';
       mountPlayer();
