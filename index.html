@@ -106,6 +106,29 @@ svg{display:block}
 .conn{display:flex;align-items:center;gap:8px;flex:none;height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:12px;color:var(--muted)}
 .sync-open{flex:none;width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid var(--line-strong);color:#d9d1f0}
 .sync-open:hover{color:#fff;border-color:rgba(180,140,255,.55)}
+.src-hint{flex:0 1 auto;max-width:280px;font-size:11.5px;line-height:1.35;color:#ffe1a3;margin-left:2px}
+.src-hint.ok{color:#b8f3d8}
+.src-hint button{font:inherit;font-weight:700;color:#c9b8ff;border-bottom:1px dashed rgba(201,184,255,.55);padding:0 0 1px;margin-left:5px;white-space:nowrap}
+.src-hint button:hover{color:#fff;border-color:#fff}
+.topbar-inner{position:relative}
+@media (max-width:1420px){
+  .src-hint{position:absolute;top:calc(100% + 8px);right:28px;max-width:320px;margin:0;padding:7px 11px;border-radius:10px;background:rgba(14,11,24,.96);border:1px solid var(--line-strong);box-shadow:0 16px 34px -18px #000;z-index:61}
+}
+@media (max-width:920px){.src-hint{display:none}}
+.settings-block{padding:14px 0;border-top:1px solid var(--line)}
+.settings-block:first-of-type{border-top:0;padding-top:4px}
+.settings-block h3{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:10px}
+.settings-row{display:flex;align-items:flex-start;gap:14px}
+.settings-row>div{flex:1;min-width:0}
+.settings-row strong{display:block;font-size:14px;font-weight:800;color:#f1edfb}
+.settings-row p{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.45}
+.settings-note{font-size:11.5px;color:#9d95b7;margin-top:8px;line-height:1.4}
+.settings-note.ok{color:#b8f3d8}
+.settings-note.warn{color:#ffe1a3}
+.switch{position:relative;flex:none;width:46px;height:26px;margin-top:2px;border-radius:99px;background:rgba(255,255,255,.12);border:1px solid var(--line-strong);transition:background .18s,border-color .18s}
+.switch i{position:absolute;top:2px;left:2px;display:block;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.switch[aria-checked="true"]{background:linear-gradient(135deg,var(--violet),var(--pink));border-color:transparent}
+.switch[aria-checked="true"] i{transform:translateX(20px)}
 .sync-overlay{position:fixed;top:0;right:0;bottom:0;left:0;z-index:120;display:grid;place-items:center;padding:20px;background:rgba(4,3,8,.82);opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
 .sync-overlay[aria-hidden="false"]{opacity:1;visibility:visible}
 .sync-panel{position:relative;width:min(520px,100%);max-height:86vh;overflow:auto;padding:22px;border-radius:20px;background:linear-gradient(180deg,#151222,#0d0b16);border:1px solid var(--line-strong);box-shadow:0 40px 120px -40px #000}
@@ -612,13 +635,14 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
       <button type="button" data-view="watched" aria-pressed="false">Просмотрено <span class="nav-count" id="watchedCount">0</span></button>
     </nav>
 
-    <button class="icon-btn sync-open" type="button" id="syncOpen" data-sync="open" aria-label="Коллекция: экспорт и импорт" title="Коллекция: экспорт и импорт в файл">
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-13.7 5.6M4 12a8 8 0 0 1 13.7-5.6"/><path d="M17 3v4h-4M7 21v-4h4"/></svg>
+    <button class="icon-btn sync-open" type="button" id="syncOpen" data-sync="open" aria-label="Настройки" title="Настройки: источник, импорт и экспорт">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
 
     <div class="conn" id="conn" data-state="loading" title="Источник данных: AniList">
       <span class="conn-dot" aria-hidden="true"></span><span id="connText">загрузка</span>
     </div>
+    <span class="src-hint" id="srcHint" hidden></span>
   </div>
 </header>
 
@@ -647,7 +671,7 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
         <label>Сортировка<select id="sortSel"></select></label>
       </div>
       <div class="filter-note">
-        Каталог, обложки и описания подгружаются из AniList, а если он недоступен — из Shikimori. Плееры Kodik и Kinobox, источник переключается прямо в карточке.
+        Каталог, обложки и описания подгружаются из AniList. Если AniList недоступен, включите Shikimori в настройках. Плееры Kodik и Kinobox, источник переключается прямо в карточке.
       </div>
       <button class="btn btn-primary filters-apply" type="button" id="filtersApply">Показать</button>
     </aside>
@@ -658,8 +682,9 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 
       <div class="offline-banner" id="offlineBanner" hidden role="status">
         <span class="offline-icon" aria-hidden="true">!</span>
-        <div><strong>Офлайн-режим</strong><p id="offlineText">Нет связи с AniList.</p></div>
+        <div><strong id="offlineTitle">Офлайн-режим</strong><p id="offlineText">Нет связи с AniList.</p></div>
         <button class="btn btn-ghost btn-sm" type="button" data-act="retry">Повторить</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-sync="open">Настройки</button>
       </div>
 
       <section class="recent" id="recentSection" hidden>
@@ -689,7 +714,7 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 </main>
 
 <footer class="footer">
-  <p>Aniverse · локальный каталог без сервера. Данные и обложки — AniList, при недоступности — Shikimori. Плееры Kodik и Kinobox, ID Кинопоиска задаётся в карточке тайтла.</p>
+  <p>Aniverse · локальный каталог без сервера. Данные и обложки — AniList; Shikimori включается в настройках. Плееры Kodik и Kinobox, ID Кинопоиска задаётся в карточке тайтла.</p>
   <p class="footer-dim">Избранное, прогресс и ссылки хранятся в localStorage этого браузера.</p>
 </footer>
 
@@ -719,14 +744,29 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
     <button class="sync-close" type="button" data-sync="close" aria-label="Закрыть">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
-    <h2 id="syncTitle">Коллекция</h2>
-    <p class="sync-hint">Скачайте файл с избранным, прогрессом сезонов и серий и «Смотрю сейчас» и загрузите его на другом устройстве.</p>
-    <div class="sync-actions">
-      <button class="btn btn-primary btn-sm" type="button" data-sync="export-file">Скачать файл</button>
-      <button class="btn btn-ghost btn-sm" type="button" data-sync="import-file">Загрузить файл</button>
-      <input id="importInput" type="file" accept=".json,application/json" hidden>
+    <h2 id="syncTitle">Настройки</h2>
+    <div class="settings-block">
+      <h3>Источник каталога</h3>
+      <div class="settings-row">
+        <div>
+          <strong>Shikimori</strong>
+          <p>Запасной каталог. Если включён — сайт работает на Shikimori, а AniList отключается. Если выключен — используется только AniList.</p>
+        </div>
+        <button class="switch" id="shikiToggle" type="button" role="switch" aria-checked="false" aria-label="Включить Shikimori" data-settings="toggle-shikimori"><i></i></button>
+      </div>
+      <p class="settings-note" id="shikiNote">Выключен — используется только AniList.</p>
+      <p class="settings-note" id="aliProbeNote"></p>
     </div>
-    <p class="sync-status" id="syncStatus"></p>
+    <div class="settings-block">
+      <h3>Коллекция</h3>
+      <p class="sync-hint">Скачайте файл с избранным, прогрессом сезонов и серий и «Смотрю сейчас» и загрузите его на другом устройстве.</p>
+      <div class="sync-actions">
+        <button class="btn btn-primary btn-sm" type="button" data-sync="export-file">Скачать файл</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-sync="import-file">Загрузить файл</button>
+        <input id="importInput" type="file" accept=".json,application/json" hidden>
+      </div>
+      <p class="sync-status" id="syncStatus"></p>
+    </div>
   </div>
 </div>
 <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
@@ -914,6 +954,14 @@ function saveProgress(patch) {
   if (state.view === 'catalog' && typeof updateCard === 'function') updateCard(m.id);
 }
 const savedFilters = store.read(K.filters, {}) || {};
+const SETTINGS_KEY = 'aniverse.settings.v1';
+const settings = Object.assign({ shikimori: false }, store.read(SETTINGS_KEY, {}) || {});
+settings.shikimori = !!settings.shikimori;
+function saveSettings() { store.write(SETTINGS_KEY, { shikimori: !!settings.shikimori }); }
+let srcHintTimer = null;
+let aliHadError = false;
+let aliProbeBusy = false;
+let aliProbeState = null;
 
 const state = {
   view:'catalog', q:'', genres:[], year:'', format:'', status:'', sort:'POPULARITY_DESC',
@@ -2175,6 +2223,7 @@ async function hydrateShikimori(list, epoch = (state.epoch || 0)) {
 async function loadShikimoriPage(append, page, attempt = 0) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 9000);
+  const fetchEpoch = state.epoch || 0;
   try {
     const q = state.q.trim();
     const baseParams = () => {
@@ -2218,6 +2267,7 @@ async function loadShikimoriPage(append, page, attempt = 0) {
       hasMore = rawList.length >= 30;
     }
     clearTimeout(timer);
+    if ((state.epoch || 0) !== fetchEpoch) return false;
     if (state.status === 'HIATUS') {
       rawList = rawList.filter(it => String((it && it.status) || '').toLowerCase() === 'paused');
       hasMore = false;
@@ -2274,7 +2324,7 @@ async function loadShikimoriPage(append, page, attempt = 0) {
 }
 let shikiHeroLoading = false;
 async function loadShikimoriHero() {
-  if (state.dataSource === 'anilist') return false;
+  if (!settings.shikimori || state.dataSource === 'anilist') return false;
   if (shikiHeroLoading) return true;
   shikiHeroLoading = true;
   const epoch = state.epoch || 0;
@@ -2352,11 +2402,13 @@ function toast(message, kind = 'ok') {
   $('#toasts').appendChild(el);
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 220); }, 2600);
 }
-function showOffline(text, hint) {
+function showOffline(title, text, hint) {
   $('#offlineBanner').hidden = false;
-  $('#offlineText').textContent = text;
+  const titleEl = $('#offlineTitle');
+  if (titleEl) titleEl.textContent = title || 'Офлайн-режим';
+  $('#offlineText').textContent = text || '';
   $('#modeNote').textContent = '· офлайн-подборка';
-  $('#hintLine').textContent = hint || 'AniList и Shikimori недоступны';
+  $('#hintLine').textContent = hint || 'Источник недоступен';
 }
 function hideOffline() {
   $('#offlineBanner').hidden = true;
@@ -2470,6 +2522,7 @@ function renderGrid() {
   if (!list.length) {
     const emptyTitle = state.q
       ? 'Ничего не нашлось'
+      : state.offline && isCatalog ? (settings.shikimori ? 'Shikimori не отвечает' : 'AniList не загрузился')
       : isCatalog ? 'Каталог пуст' : state.view === 'favorites' ? 'В избранном пока пусто' : 'Просмотренного пока нет';
     const emptyText = state.emptyHint || (state.q
       ? 'Попробуйте другое название или проверьте раскладку — поиск понимает и русский, и английский.'
@@ -2479,11 +2532,13 @@ function renderGrid() {
     const hasFilter = !!(state.q || state.genres.length || state.year || state.format || state.status);
     const action = !isCatalog && !hasFilter ? 'go-catalog' : hasFilter ? 'reset' : 'retry';
     const actionLabel = action === 'go-catalog' ? 'Перейти в каталог' : action === 'reset' ? 'Сбросить фильтры' : 'Повторить загрузку';
+    const settingsBtn = (isCatalog && !settings.shikimori && (state.offline || /Shikimori/.test(String(state.emptyHint || ''))))
+      ? `<button class="btn btn-primary btn-sm" type="button" data-sync="open">Открыть настройки</button>` : '';
     grid.innerHTML = `<div class="empty">
       <div class="empty-ico">${ICON.search}</div>
       <h3>${esc(emptyTitle)}</h3>
       <p>${esc(emptyText)}</p>
-      <button class="btn btn-ghost btn-sm" type="button" data-act="${action}">${actionLabel}</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">${settingsBtn}<button class="btn btn-ghost btn-sm" type="button" data-act="${action}">${actionLabel}</button></div>
     </div>`;
   } else {
     grid.innerHTML = isCatalog ? list.map(g => cardHTML(g.rep, g)).join('') : list.map(item => cardHTML(item.m, item.group, { forget:true })).join('');
@@ -2714,9 +2769,14 @@ function renderHero(items) {
   const hero = $('#hero');
   const m = state.hero[state.heroIdx];
   if (!m) {
+    const off = state.offline;
+    const phTitle = off ? (settings.shikimori ? 'Shikimori не отвечает' : 'AniList не загрузился') : 'Каталог аниме';
+    const phDesc = off
+      ? (settings.shikimori ? 'Проверьте соединение и нажмите «Повторить».' : 'Проверьте соединение или включите Shikimori в настройках — тогда каталог заработает.')
+      : 'Подгружаем каталог: обложки, описания, сезоны и серии появятся через мгновение.';
     hero.innerHTML = `<div class="hero-card"><div class="hero-media" style="background:linear-gradient(120deg,#241a45,#3a1030 60%,#0c2b2b)"></div>
-      <div class="hero-body"><span class="eyebrow"><i></i>Aniverse</span><h2 class="hero-title">Каталог аниме</h2>
-      <p class="hero-desc">Подгружаем каталог: обложки, описания, сезоны и серии появятся через мгновение.</p></div></div>`;
+      <div class="hero-body"><span class="eyebrow"><i></i>Aniverse</span><h2 class="hero-title">${esc(phTitle)}</h2>
+      <p class="hero-desc">${esc(phDesc)}</p></div></div>`;
     return;
   }
   const t = titleOf(m);
@@ -2769,23 +2829,22 @@ async function loadHero() {
   heroLoading = true;
   heroPending = false;
   const epochAtStart = state.epoch || 0;
-  const shikiSource = state.dataSource === 'shikimori'
-    || (state.dataSource !== 'anilist' && state.items.length > 0 && state.items.every(x => x && x.isShikimori));
+  const shikiSource = settings.shikimori;
   try {
     if (shikiSource) {
       if (await loadShikimoriHero()) return;
       if (!state.hero.length || state.hero.some(x => x && !x.isShikimori && !x.isLocal)) {
         const fallback = state.items.filter(x => x && x.isShikimori).slice(0, 5);
         state.heroIdx = 0;
-        state.heroSource = 'shikimori';
-        renderHero(fallback.length ? fallback : offlineItems().slice(0, 5));
+        state.heroSource = fallback.length ? 'shikimori' : '';
+        if (fallback.length) renderHero(fallback); else { state.hero = []; renderHero(); }
       }
       return;
     }
     if (!anilistIsDown() || state.dataSource === 'anilist') {
       try {
         const data = await gql(Q_HERO);
-        if ((state.epoch || 0) !== epochAtStart || state.dataSource === 'shikimori') return;
+        if ((state.epoch || 0) !== epochAtStart || settings.shikimori) return;
         const media = (data.Page?.media || []).filter(Boolean);
         if (media.length) {
           state.heroIdx = 0;
@@ -2797,7 +2856,7 @@ async function loadHero() {
         }
       } catch (e) {}
     }
-    if ((state.epoch || 0) !== epochAtStart || state.dataSource === 'shikimori') return;
+    if ((state.epoch || 0) !== epochAtStart || settings.shikimori) return;
     if (state.dataSource === 'anilist') {
       state.anilistDown = false;
       if (state.hero.length && state.hero.every(x => x && !x.isShikimori && !x.isLocal)) { state.heroSource = 'anilist'; return; }
@@ -2806,12 +2865,14 @@ async function loadHero() {
         state.heroIdx = 0;
         state.heroSource = 'anilist';
         renderHero(fromItems);
+        return;
       }
-      return;
     }
-    if (!state.hero.length || state.hero.every(x => x.isLocal || x.isShikimori)) {
+    if (!state.hero.length || state.hero.some(x => x && (x.isShikimori || x.isLocal))) {
+      state.hero = [];
       state.heroIdx = 0;
-      renderHero(offlineItems().slice(0, 5));
+      state.heroSource = '';
+      renderHero();
     }
   } finally {
     heroLoading = false;
@@ -2829,14 +2890,21 @@ async function loadPage(append) {
     if (!state.items.length) renderSkeletons();
   } else $('#sentinel').hidden = false;
   const page = (append ? state.page : 0) + 1;
+  const loadEpoch = state.epoch || 0;
   try {
-    const preferShiki = append && state.items.length > 0 && state.items.every(x => x && x.isShikimori);
-    if (preferShiki || state.forceShikimori || (anilistIsDown() && state.dataSource !== 'anilist')) {
-      state.forceShikimori = false;
-      throw new Error('use-shikimori');
+    if (settings.shikimori) {
+      const canAppend = append && state.items.length > 0 && state.items.every(x => x && x.isShikimori);
+      const ok = await loadShikimoriPage(canAppend, canAppend ? page : 1);
+      if ((state.epoch || 0) !== loadEpoch || !settings.shikimori) return;
+      if (!ok) {
+        setConn('offline');
+        if (!append) handleOffline(); else toast('Не удалось подгрузить ещё. Проверьте соединение.', 'err');
+      }
+      return;
     }
     const req = listRequest(buildVars(page));
     const data = await gql(req.query, req.variables);
+    if ((state.epoch || 0) !== loadEpoch || settings.shikimori) return;
     const media = (data.Page?.media || []).filter(Boolean).filter(m => !isPromo(m));
     hideOffline();
     setConn('online');
@@ -2861,26 +2929,39 @@ async function loadPage(append) {
     } else if (!append && state.hero.length) {
       renderHero();
     }
-    if (!append && (heroBad || state.heroSource !== 'anilist')) loadHero();
-    else if (heroBad) loadHero();
+    if (heroBad || (!append && state.heroSource !== 'anilist')) loadHero();
+    if (aliHadError) {
+      aliHadError = false;
+      showSrcHint('AniList снова работает', 'ok', 9000);
+    } else {
+      clearSrcHint();
+    }
     prefetchLocalization(media);
     ensureRussianTitles(media);
     applyAnimeTitlesToCache();
     hydrateFranchise(media);
   } catch (err) {
-    if (err && (err.kind === 'rate' || err.kind === 'client') && state.dataSource === 'anilist') {
-      if (err.kind === 'rate') toast('AniList временно ограничил запросы — попробуйте через минуту', 'err');
+    if ((state.epoch || 0) !== loadEpoch || settings.shikimori) return;
+    const kind = err && err.kind;
+    if (kind === 'rate' || kind === 'client') {
+      if (kind === 'rate') toast('AniList временно ограничил запросы — попробуйте через минуту', 'err');
       else toast('AniList: ' + (err.message || 'ошибка запроса'), 'err');
       return;
     }
-    const canAppendShiki = append && state.items.length > 0 && state.items.every(x => x && x.isShikimori);
-    const switchingFromAli = !state.offline && state.dataSource === 'anilist';
-    const ok = await loadShikimoriPage(canAppendShiki, canAppendShiki ? page : 1);
-    if (ok) {
-      if (switchingFromAli) toast('AniList не ответил — временно показываю Shikimori', 'err');
+    aliHadError = true;
+    showSrcHint('AniList не загрузился — включите Shikimori в настройках<button type="button" data-settings="open-settings">Настройки</button>', 'warn');
+    setConn('offline');
+    if (!append) {
+      if (!state.items.length) handleOffline();
+      else {
+        state.offline = true;
+        state.hasNext = false;
+        showOffline('AniList не загрузился', 'Проверьте соединение или включите Shikimori в настройках.', 'AniList не загрузился — включите Shikimori в настройках');
+        renderGrid();
+        scheduleOfflineRetry();
+      }
     } else {
-      setConn('offline');
-      if (!append) handleOffline(); else toast('Не удалось подгрузить ещё. Проверьте соединение.', 'err');
+      toast('AniList не отвечает. Можно включить Shikimori в настройках.', 'err');
     }
   } finally {
     state.loading = false;
@@ -2889,45 +2970,54 @@ async function loadPage(append) {
   }
 }
 
+function scheduleOfflineRetry() {
+  if (scheduleOfflineRetry.timer) return;
+  scheduleOfflineRetry.timer = setTimeout(() => {
+    scheduleOfflineRetry.timer = null;
+    if (state.offline && !state.loading) {
+      state.anilistDown = false; anilistDownAt = 0;
+      refresh();
+    }
+  }, 15000);
+}
+
 function handleOffline() {
   state.offline = true;
   state.hasNext = false;
   const cache = store.read(K.cache, null);
-  const cached = cache && Array.isArray(cache.items) && cache.items.length;
-  state.items = cached ? cache.items : offlineItems();
-  resetFranchise();
+  const all = cache && Array.isArray(cache.items) ? cache.items : [];
+  const cached = all.filter(x => x && (settings.shikimori ? !!x.isShikimori : !x.isShikimori));
+  state.items = cached;
   indexFranchise(state.items);
-  state.emptyHint = '';
+  state.emptyHint = settings.shikimori
+    ? 'Shikimori не отвечает. Проверьте соединение или повторите загрузку.'
+    : 'AniList не загрузился. Проверьте соединение или включите Shikimori в настройках.';
   renderGrid();
-  if (state.hero.length) renderHero();
+  const heroOk = state.hero.length && state.hero.every(x => x && (settings.shikimori ? (x.isShikimori || x.isLocal) : (!x.isShikimori && !x.isLocal)));
+  if (!heroOk) { state.hero = []; state.heroIdx = 0; state.heroSource = ''; }
+  renderHero();
   showOffline(
-    cached ? 'AniList и Shikimori недоступны — показана последняя сохранённая подборка.' : 'AniList и Shikimori недоступны — показана локальная подборка. Каталог и поиск онлайн вернутся вместе со связью.',
-    cached ? 'Источники недоступны — сохранённая подборка' : 'Источники недоступны — локальная подборка'
+    settings.shikimori ? 'Shikimori не отвечает' : 'AniList не загрузился',
+    settings.shikimori ? 'Проверьте соединение — каталог Shikimori сейчас недоступен.' : 'Проверьте соединение или включите Shikimori в настройках.',
+    settings.shikimori ? 'Shikimori недоступен' : 'AniList не загрузился — включите Shikimori в настройках'
   );
-  if (!state.hero.length) renderHero(offlineItems().slice(0, 5));
-  if (!handleOffline.retryTimer) {
-    handleOffline.retryTimer = setTimeout(() => {
-      handleOffline.retryTimer = null;
-        if (state.offline && !state.loading) {
-        state.anilistDown = false; anilistDownAt = 0;
-        refresh();
-      }
-    }, 15000);
-  }
+  scheduleOfflineRetry();
 }
 
 async function refresh() {
   if (state.loading) { state.pendingRefresh = true; return; }
   const q = state.q.trim();
-  if (!(anilistIsDown() && state.dataSource !== 'anilist') && q && /[а-яё]/i.test(q) && !ruIdsFor(q).length) {
+  if (!settings.shikimori && q && /[а-яё]/i.test(q) && !ruIdsFor(q).length) {
     const ids = await resolveRuQuery(q);
     if (state.q.trim() !== q) return;
     if (state.loading) { state.pendingRefresh = true; return; }
     if (state.q.trim() !== q) return;
     if (!ids.length) {
-      state.forceShikimori = true;
-      state.emptyHint = '';
-      loadPage(false);
+      state.items = [];
+      state.hasNext = false;
+      state.loadedQuery = q;
+      state.emptyHint = 'Совпадений не найдено. Проверьте название или включите Shikimori в настройках — там работает поиск по русским названиям.';
+      renderGrid();
       return;
     }
   }
@@ -4300,12 +4390,117 @@ function syncMode(name) {
   if (c) c.hidden = isAccount;
 }
 
+function showSrcHint(html, kind = 'warn', ms = 0) {
+  const el = $('#srcHint');
+  if (!el) return;
+  el.innerHTML = html;
+  el.className = 'src-hint' + (kind === 'ok' ? ' ok' : '');
+  el.hidden = false;
+  if (srcHintTimer) { clearTimeout(srcHintTimer); srcHintTimer = null; }
+  if (ms > 0) srcHintTimer = setTimeout(() => { el.hidden = true; el.innerHTML = ''; srcHintTimer = null; }, ms);
+}
+function clearSrcHint() {
+  const el = $('#srcHint');
+  if (srcHintTimer) { clearTimeout(srcHintTimer); srcHintTimer = null; }
+  if (el) { el.hidden = true; el.innerHTML = ''; }
+}
+function updateSettingsUI() {
+  const toggle = $('#shikiToggle');
+  const note = $('#shikiNote');
+  const probe = $('#aliProbeNote');
+  if (toggle) toggle.setAttribute('aria-checked', String(!!settings.shikimori));
+  if (note) {
+    note.textContent = settings.shikimori
+      ? 'Включён — используется Shikimori, AniList отключён.'
+      : 'Выключен — используется только AniList.';
+    note.className = 'settings-note' + (settings.shikimori ? ' ok' : '');
+  }
+  if (probe) {
+    if (!settings.shikimori) { probe.textContent = ''; probe.className = 'settings-note'; }
+    else if (aliProbeState === true) { probe.textContent = 'AniList сейчас отвечает — можно выключить Shikimori и вернуться на AniList.'; probe.className = 'settings-note ok'; }
+    else if (aliProbeState === false) { probe.textContent = 'AniList сейчас не отвечает.'; probe.className = 'settings-note warn'; }
+    else { probe.textContent = 'Проверяем доступность AniList…'; probe.className = 'settings-note'; }
+  }
+}
+async function probeAniList() {
+  if (!settings.shikimori) { aliProbeState = null; updateSettingsUI(); return; }
+  if (aliProbeBusy) return;
+  aliProbeBusy = true;
+  let ok = false;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 4500);
+  try {
+    const res = await fetch(API, {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', 'Accept':'application/json' },
+      body:JSON.stringify({ query:'query{Page(page:1,perPage:1){media(id:16498,type:ANIME){id}}}', variables:{} }),
+      signal:ctrl.signal
+    });
+    if (res.ok) {
+      const json = await res.json();
+      ok = !!(json && !json.errors && json.data && json.data.Page && json.data.Page.media && json.data.Page.media.length);
+    }
+  } catch (e) {}
+  clearTimeout(timer);
+  aliProbeBusy = false;
+  if (!settings.shikimori) return;
+  const prev = aliProbeState;
+  aliProbeState = ok;
+  updateSettingsUI();
+  if (ok && prev !== true) {
+    showSrcHint('AniList снова работает<button type="button" data-settings="use-anilist">Перейти</button>', 'ok', 15000);
+  } else if (!ok && prev === true) {
+    showSrcHint('AniList снова не отвечает', 'warn', 6000);
+  }
+}
+function setShikimoriEnabled(on) {
+  const val = !!on;
+  if (settings.shikimori === val) { updateSettingsUI(); return; }
+  settings.shikimori = val;
+  saveSettings();
+  aliProbeState = null;
+  aliHadError = false;
+  aliProbeBusy = false;
+  state.anilistDown = false; anilistDownAt = 0;
+  state.forceShikimori = false;
+  state.offline = false;
+  state.pendingRefresh = false;
+  state.epoch = (state.epoch || 0) + 1;
+  extraMedia.clear();
+  state.items = [];
+  state.page = 0;
+  state.hasNext = true;
+  state.hero = [];
+  state.heroIdx = 0;
+  state.heroSource = '';
+  hideOffline();
+  clearSrcHint();
+  updateSettingsUI();
+  setConn('loading');
+  if (state.view !== 'catalog') setView('catalog');
+  renderSkeletons();
+  renderHero();
+  refresh();
+  if (val) setTimeout(() => { if (settings.shikimori) probeAniList(); }, 2500);
+  toast(val ? 'Включён Shikimori — AniList отключён' : 'Включён AniList — Shikimori отключён');
+}
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-settings]');
+  if (!btn) return;
+  const act = btn.dataset.settings;
+  if (act === 'toggle-shikimori') setShikimoriEnabled(!settings.shikimori);
+  else if (act === 'use-anilist') { closeSync(); setShikimoriEnabled(false); }
+  else if (act === 'enable-shikimori') setShikimoriEnabled(true);
+  else if (act === 'open-settings') openSync();
+});
 function openSync() {
   const o = $('#syncOverlay');
   if (!o) return;
   o.setAttribute('aria-hidden', 'false');
   document.body.classList.add('locked');
   setSyncStatus('');
+  updateSettingsUI();
+  if (settings.shikimori) probeAniList();
 }
 function closeSync() {
   const o = $('#syncOverlay');
@@ -4426,8 +4621,11 @@ updateCounts();
 setConn('loading');
 const bootCache = store.read(K.cache, null);
 const bootFilters = state.genres.length || state.year || state.format || state.status;
-if (bootCache && Array.isArray(bootCache.items) && bootCache.items.length && !bootFilters && state.sort === 'POPULARITY_DESC') {
-  state.items = bootCache.items;
+const bootItems = bootCache && Array.isArray(bootCache.items)
+  ? bootCache.items.filter(x => x && (settings.shikimori ? !!x.isShikimori : !x.isShikimori))
+  : [];
+if (bootItems.length && !bootFilters && state.sort === 'POPULARITY_DESC') {
+  state.items = bootItems;
   resetFranchise();
   indexFranchise(state.items);
   renderGrid();
@@ -4437,6 +4635,9 @@ if (bootCache && Array.isArray(bootCache.items) && bootCache.items.length && !bo
 }
 loadAnimeTitles();
 refresh();
+setInterval(() => { if (settings.shikimori && !document.hidden) probeAniList(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && settings.shikimori) probeAniList(); });
+if (settings.shikimori) setTimeout(() => { if (settings.shikimori) probeAniList(); }, 3500);
 </script>
 </body>
 </html>
