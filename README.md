@@ -2,7 +2,7 @@
 
 Локальный каталог аниме с плеерами Kodik и Kinobox в одном HTML-файле. Без сборки, без бэкенда, без зависимостей — открыл и смотришь.
 
-**Живая версия:** https://name-studio.github.io/kitsune-tv/
+**Живая версия:** https://name-studio.github.io/aniverse/
 
 ![Каталог](docs/screen-1.png)
 
@@ -21,8 +21,8 @@
 ## Быстрый старт
 
 ```bash
-git clone https://github.com/NAME-studio/kitsune-tv.git
-cd kitsune-tv
+git clone https://github.com/NAME-studio/aniverse.git
+cd aniverse
 ```
 
 Откройте `index.html` в браузере — или поднимите локальный сервер:

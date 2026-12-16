@@ -1058,23 +1058,33 @@ const offlineItems = () => OFFLINE.map(o => ({
   status:'FINISHED', seasonYear:o.year, format:o.format, averageScore:o.score,
   popularity:0, studios:{ nodes:[] }, nextAiringEpisode:null
 }));
-const mediaFromLib = (e) => e ? ({
-  id:e.id, idMal:e.idMal || 0, isShikimori:!!e.isShikimori, titleRu:e.titleRu || '', titleRomaji:e.titleRomaji || '',
-  title:{ romaji:e.titleRomaji || e.titleRu || '', english:'', native:'' },
-  coverImage:{ extraLarge:e.cover || '', large:e.cover || '' }, bannerImage:'',
-  description:'', genres:e.genres || [], episodes:e.episodes || null, duration:24,
-  status:e.status || 'FINISHED', seasonYear:e.year || null, format:e.format || 'TV',
-  averageScore:e.score || 0, nextAiringEpisode:null
-}) : null;
+const mediaFromLib = (e, force) => {
+  if (!e) return null;
+  const id = force && force.id != null ? Number(force.id) : Number(e.id);
+  const isShiki = force && force.isShikimori != null ? !!force.isShikimori : !!e.isShikimori;
+  const idMal = force && force.idMal != null ? Number(force.idMal) : (Number(e.idMal) || (e.isShikimori ? Number(e.id) : 0));
+  return {
+    id, idMal, isShikimori:isShiki, titleRu:e.titleRu || '', titleRomaji:e.titleRomaji || '',
+    title:{ romaji:e.titleRomaji || e.titleRu || '', english:'', native:'' },
+    coverImage:{ extraLarge:e.cover || '', large:e.cover || '' }, bannerImage:'',
+    description:'', genres:e.genres || [], episodes:e.episodes || null, duration:24,
+    status:e.status || 'FINISHED', seasonYear:e.year || null, format:e.format || 'TV',
+    averageScore:e.score || 0, nextAiringEpisode:null
+  };
+};
 const extraMedia = new Map();
 const mediaById = (id) => {
   const n = Number(id);
-  return state.items.find(x => x.id === n)
+  const direct = state.items.find(x => x.id === n)
     || state.hero.find(x => x.id === n)
-    || extraMedia.get(n)
-    || mediaFromLib(lib[n])
-    || offlineItems().find(x => x.id === n)
-    || null;
+    || extraMedia.get(n);
+  if (direct) return direct;
+  if (lib[n]) return mediaFromLib(lib[n]);
+  if (franchiseBucket() === 'shikimori') {
+    const byMal = Object.values(lib).find(e => e && Number(e.idMal) === n);
+    if (byMal) return mediaFromLib(byMal, { id:n, idMal:n, isShikimori:true });
+  }
+  return offlineItems().find(x => x.id === n) || null;
 };
 const saveLib = () => { store.write(K.lib, lib); if (typeof cloudTouch === 'function') cloudTouch(); };
 const saveFilters = () => store.write(K.filters, filtersSnapshot());
@@ -1176,7 +1186,7 @@ async function translateTitleRemote(text) {
   return out2;
 }
 
-const AM_DB = { byMal: new Map(), alToMal: new Map(), ready: false, loading: false };
+const AM_DB = { byMal: new Map(), alToMal: new Map(), malToAl: new Map(), ready: false, loading: false };
 function amTitleFor(m) {
   if (!m || !AM_DB.ready) return '';
   const alId = Number(m.id) || 0;
@@ -1227,7 +1237,7 @@ async function loadAnimeTitles() {
         const j2 = await r2.json();
         (j2.p || []).forEach(pair => {
           const mal = Number(pair && pair[0]), al = Number(pair && pair[1]);
-          if (mal && al) AM_DB.alToMal.set(al, mal);
+          if (mal && al) { AM_DB.alToMal.set(al, mal); if (!AM_DB.malToAl.has(mal)) AM_DB.malToAl.set(mal, al); }
         });
       }
     } catch (e) {}
@@ -1690,29 +1700,44 @@ function libEntryFor(m) {
   }
   return null;
 }
-function resolveEntryMediaId(e) {
+function canonicalEntryId(e) {
   if (!e) return 0;
   const id = Number(e.id) || 0;
   if (!id) return 0;
-  const all = state.items.concat(state.hero || []);
-  const extraAt = (x) => extraMedia.get(x);
-  const has = (x, shiki) => all.some(m => m && m.id === x && !!m.isShikimori === shiki) || (extraAt(x) && !!extraAt(x).isShikimori === shiki);
-  if (e.isShikimori) {
-    if (has(id, true)) return id;
-    const mal = Number(e.idMal) || id;
-    const byMalAni = all.find(m => m && !m.isShikimori && Number(m.idMal) === mal);
-    if (byMalAni) return byMalAni.id;
-    if (has(id, false)) return id;
+  const mal = Number(e.idMal) || (e.isShikimori ? id : 0);
+  const shiki = franchiseBucket() === 'shikimori';
+  if (shiki) {
+    if (mal) return mal;
+    if (AM_DB.ready) {
+      const mapped = AM_DB.alToMal.get(id);
+      if (mapped) return mapped;
+    }
     return id;
   }
-  if (has(id, false)) return id;
-  const mal = Number(e.idMal) || 0;
-  if (mal) {
-    if (has(mal, true)) return mal;
-    const byMal = all.find(m => m && !m.isShikimori && m.idMal && Number(m.idMal) === mal);
-    if (byMal) return byMal.id;
+  if (!e.isShikimori) return id;
+  if (AM_DB.ready) {
+    const a = AM_DB.malToAl.get(id) || (mal ? AM_DB.malToAl.get(mal) : 0);
+    if (a) return a;
   }
   return id;
+}
+function resolveEntryMediaId(e) {
+  return canonicalEntryId(e);
+}
+function unionLibraryByTitle() {
+  const owner = new Map();
+  Object.values(lib).forEach(e => {
+    if (!e || !e.id) return;
+    const cid = canonicalEntryId(e);
+    if (!cid) return;
+    const keys = [...new Set([franchiseKeyOf(e.titleRu || ''), franchiseKeyOf(e.titleRomaji || '')].filter(Boolean))];
+    keys.forEach(key => {
+      if (owner.has(key)) {
+        const other = owner.get(key);
+        if (ufFind(other) !== ufFind(cid)) ufUnion(other, cid);
+      } else owner.set(key, cid);
+    });
+  });
 }
 function entryWatchedCount(m) {
   const e = libEntryFor(m);
@@ -1863,8 +1888,10 @@ function anilistIsDown() {
 
 async function gql(query, variables, attempt = 0) {
   let res;
+  const active = state.dataSource === 'anilist';
+  const ms = active ? (attempt === 0 ? 8000 : 5000) : 4000;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 3000);
+  const timer = setTimeout(() => ctrl.abort(), ms);
   try {
     res = await fetch(API, {
       method:'POST',
@@ -1874,16 +1901,28 @@ async function gql(query, variables, attempt = 0) {
     });
   } catch (e) {
     clearTimeout(timer);
-    if (e && e.name === 'AbortError') { markAnilistDown(); throw new Error('timeout'); }
+    if (e && e.name === 'AbortError') {
+      if (active && attempt < 1) { await new Promise(r => setTimeout(r, 250)); return gql(query, variables, attempt + 1); }
+      markAnilistDown();
+      const err = new Error('timeout'); err.kind = 'timeout'; throw err;
+    }
     if (attempt < 1) { await new Promise(r => setTimeout(r, 200)); return gql(query, variables, attempt + 1); }
     markAnilistDown();
-    throw new Error('network');
+    const err = new Error('network'); err.kind = 'network'; throw err;
   }
   clearTimeout(timer);
-  if (res.status === 429 && attempt < 1) { await new Promise(r => setTimeout(r, 1600)); return gql(query, variables, attempt + 1); }
-  if (!res.ok) { if (res.status >= 500) markAnilistDown(); throw new Error('http ' + res.status); }
+  if (res.status === 429) {
+    if (attempt < 1) { await new Promise(r => setTimeout(r, 1700)); return gql(query, variables, attempt + 1); }
+    const err = new Error('rate'); err.kind = 'rate'; throw err;
+  }
+  if (!res.ok) {
+    if (res.status >= 500) { markAnilistDown(); const err = new Error('http ' + res.status); err.kind = 'network'; throw err; }
+    let msg = 'http ' + res.status;
+    try { const j = await res.json(); if (j && j.errors && j.errors[0]) msg = j.errors[0].message || msg; } catch (e) {}
+    const err = new Error(msg); err.kind = 'client'; throw err;
+  }
   const json = await res.json();
-  if (json.errors && json.errors.length) throw new Error(json.errors[0].message || 'graphql');
+  if (json.errors && json.errors.length) { const err = new Error(json.errors[0].message || 'graphql'); err.kind = 'client'; throw err; }
   state.anilistDown = false;
   return json.data;
 }
@@ -2376,8 +2415,10 @@ function cardHTML(m, group, opts = {}) {
 }
 
 function libraryItems() {
+  unionLibraryByTitle();
   const q = state.q.trim().toLowerCase().replace(/ё/g, 'е');
   const seen = new Set();
+  const shiki = franchiseBucket() === 'shikimori';
   return Object.values(lib).filter(e => {
     if (state.view === 'favorites' && !e.fav) return false;
     if (state.view === 'watched' && !entryHasProgress(e.id, e)) return false;
@@ -2385,14 +2426,18 @@ function libraryItems() {
       const hay = `${e.titleRu || ''} ${e.titleRomaji || ''}`.toLowerCase().replace(/ё/g, 'е');
       if (!hay.includes(q)) return false;
     }
-    const root = ufFind(resolveEntryMediaId(e));
+    const root = ufFind(canonicalEntryId(e));
     if (seen.has(root)) return false;
     seen.add(root);
     return true;
   }).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0)).map(e => {
-    const rid = resolveEntryMediaId(e);
-    const m = mediaById(rid) || mediaFromLib(e) || mediaById(e.id);
+    const rid = canonicalEntryId(e);
+    let m = mediaById(rid);
+    if (!m) m = mediaFromLib(e, shiki
+      ? { id: rid, idMal: rid, isShikimori: true }
+      : { id: rid, idMal: Number(e.idMal) || (e.isShikimori ? Number(e.id) : 0), isShikimori: !!e.isShikimori });
     if (!m) return null;
+    if (shiki && !m.isShikimori) m = { ...m, isShikimori: true };
     const root = ufFind(m.id);
     const members = state.items.filter(x => ufFind(x.id) === root);
     extraMedia.forEach(x => { if (ufFind(x.id) === root && !members.some(y => y.id === x.id)) members.push(x); });
@@ -2457,11 +2502,13 @@ function renderViewHead(count) {
 }
 
 function updateCounts() {
+  unionLibraryByTitle();
   const entries = Object.values(lib);
   const favRoots = new Set();
   const watchedRoots = new Set();
   entries.forEach(e => {
-    const rid = resolveEntryMediaId(e);
+    if (!e) return;
+    const rid = canonicalEntryId(e);
     if (e.fav) favRoots.add(ufFind(rid));
     if (entryHasProgress(e.id, e)) watchedRoots.add(ufFind(rid));
   });
@@ -2707,8 +2754,9 @@ let heroLoading = false;
 async function loadHero() {
   if (heroLoading) return;
   heroLoading = true;
+  let aliFailed = false;
   try {
-    if (!anilistIsDown()) {
+    if (!anilistIsDown() || state.dataSource === 'anilist') {
       try {
         const data = await gql(Q_HERO);
         const media = (data.Page?.media || []).filter(Boolean);
@@ -2719,7 +2767,12 @@ async function loadHero() {
           ensureRussianTitles(media);
           return;
         }
-      } catch (e) {}
+        aliFailed = true;
+      } catch (e) { aliFailed = true; }
+    }
+    if (aliFailed && state.dataSource === 'anilist') {
+      state.anilistDown = false;
+      if (state.hero.length) return;
     }
     if (await loadShikimoriHero()) return;
     if (!state.hero.length || state.hero.every(x => x.isLocal || x.isShikimori)) {
@@ -2743,7 +2796,7 @@ async function loadPage(append) {
   const page = (append ? state.page : 0) + 1;
   try {
     const preferShiki = append && state.items.length > 0 && state.items.every(x => x && x.isShikimori);
-    if (preferShiki || state.forceShikimori || anilistIsDown()) {
+    if (preferShiki || state.forceShikimori || (anilistIsDown() && state.dataSource !== 'anilist')) {
       state.forceShikimori = false;
       throw new Error('use-shikimori');
     }
@@ -2772,9 +2825,16 @@ async function loadPage(append) {
     applyAnimeTitlesToCache();
     hydrateFranchise(media);
   } catch (err) {
+    if (err && (err.kind === 'rate' || err.kind === 'client') && state.dataSource === 'anilist') {
+      if (err.kind === 'rate') toast('AniList временно ограничил запросы — попробуйте через минуту', 'err');
+      else toast('AniList: ' + (err.message || 'ошибка запроса'), 'err');
+      return;
+    }
     const canAppendShiki = append && state.items.length > 0 && state.items.every(x => x && x.isShikimori);
+    const switchingFromAli = !state.offline && state.dataSource === 'anilist';
     const ok = await loadShikimoriPage(canAppendShiki, canAppendShiki ? page : 1);
     if (ok) {
+      if (switchingFromAli) toast('AniList не ответил — временно показываю Shikimori', 'err');
       if (!state.hero.length || state.hero.every(x => !x.isShikimori && !x.isLocal)) loadShikimoriHero();
     } else {
       setConn('offline');
@@ -2817,7 +2877,7 @@ function handleOffline() {
 async function refresh() {
   if (state.loading) { state.pendingRefresh = true; return; }
   const q = state.q.trim();
-  if (!anilistIsDown() && q && /[а-яё]/i.test(q) && !ruIdsFor(q).length) {
+  if (!(anilistIsDown() && state.dataSource !== 'anilist') && q && /[а-яё]/i.test(q) && !ruIdsFor(q).length) {
     const ids = await resolveRuQuery(q);
     if (state.q.trim() !== q) return;
     if (state.loading) { state.pendingRefresh = true; return; }
