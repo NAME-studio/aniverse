@@ -15,6 +15,7 @@ if (fs.existsSync(hlsSrc)) {
   fs.mkdirSync(path.join(out, 'vendor'), { recursive: true });
   fs.copyFileSync(hlsSrc, path.join(out, 'vendor', 'hls.min.js'));
 } else {
-  console.warn('hls.js not found in node_modules; app/vendor/hls.min.js not created');
+  console.error('hls.js not found in node_modules; run npm install');
+  process.exit(1);
 }
 console.log('Aniverse core synced → desktop/app');

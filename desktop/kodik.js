@@ -116,12 +116,15 @@ function choosePageUrl(pick, season, episode) {
   let pageUrl = ensureHttpsUrl(pick.link);
   if (keys.length) {
     const wanted = String(Math.max(1, Number(season) || 1));
-    seasonKey = keys.includes(wanted) ? wanted : (keys.find((k) => k !== '0') || keys[0]);
+    if (!keys.includes(wanted)) {
+      return { pageUrl: null, seasonKey: wanted, episode: ep, error: 'season_not_found', availableSeasons: keys.map(Number).sort((a, b) => a - b) };
+    }
+    seasonKey = wanted;
     const seasonObj = seasons[seasonKey] || {};
     const eps = seasonObj.episodes && typeof seasonObj.episodes === 'object' ? seasonObj.episodes : {};
     const epKeys = Object.keys(eps).filter((k) => /^\d+$/.test(k)).map(Number).sort((a, b) => a - b);
     if (epKeys.length) {
-      if (!eps[String(ep)]) return { pageUrl: null, seasonKey, episode: ep, error: 'episode_not_found' };
+      if (!eps[String(ep)]) return { pageUrl: null, seasonKey, episode: ep, error: 'episode_not_found', availableEpisodes: epKeys };
       pageUrl = ensureHttpsUrl(eps[String(ep)]);
     } else {
       const keyNum = Number(seasonKey) || 0;
@@ -172,7 +175,18 @@ async function resolveKodik(options = {}) {
   if (!(idx >= 0 && idx < results.length)) idx = 0;
   const pick = results[idx];
   const page = choosePageUrl(pick, season, episode);
-  if (!page.pageUrl) return { ok: false, error: page.error || 'episode_not_found', sources, pickIndex: idx, season: page.seasonKey, episode: page.episode };
+  if (!page.pageUrl) {
+    return {
+      ok: false,
+      error: page.error || 'episode_not_found',
+      sources,
+      pickIndex: idx,
+      season: page.seasonKey,
+      episode: page.episode,
+      availableSeasons: page.availableSeasons || [],
+      availableEpisodes: page.availableEpisodes || []
+    };
+  }
   let html = '';
   try {
     const pageRes = await fetchT(page.pageUrl, {
@@ -252,7 +266,13 @@ async function resolveKodik(options = {}) {
   });
   if (!decoded.length) return { ok: false, error: 'no_stream', sources, pickIndex: idx };
   decoded.sort((a, b) => b.quality - a.quality);
-  const chosen = decoded[0];
+  let candidates = decoded;
+  const maxQ = Number(options.maxQuality) || 0;
+  if (maxQ > 0) {
+    const limited = decoded.filter((d) => d.quality <= maxQ);
+    if (limited.length) candidates = limited;
+  }
+  const chosen = candidates[0];
   let hlsUrl = null;
   let directUrl = null;
   const hlsIdx = chosen.url.indexOf(':hls:');
