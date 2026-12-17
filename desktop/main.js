@@ -23,6 +23,19 @@ let ftorCleanStats = { cleaned: 0, removedVast: 0, removedReserve: 0, removedScr
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+function waitDrain(stream) {
+  return new Promise((resolve, reject) => {
+    const onDrain = () => { cleanup(); resolve(); };
+    const onError = (err) => { cleanup(); reject(err); };
+    const cleanup = () => {
+      stream.removeListener('drain', onDrain);
+      stream.removeListener('error', onError);
+    };
+    stream.once('drain', onDrain);
+    stream.once('error', onError);
+  });
+}
+
 protocol.registerSchemesAsPrivileged([
   {
     scheme: APP_SCHEME,
@@ -364,9 +377,7 @@ async function downloadUrlToFile(url, target, opts = {}) {
       const { done, value } = await reader.read();
       if (done) break;
       loaded += value.byteLength;
-      if (!out.write(Buffer.from(value))) {
-        await new Promise((resolve, reject) => { out.once('drain', resolve); out.once('error', reject); });
-      }
+      if (!out.write(Buffer.from(value))) await waitDrain(out);
       if (opts.onProgress) {
         const now = Date.now();
         if (now - lastEmit >= 250) { lastEmit = now; opts.onProgress(loaded, total || opts.expectedSize || 0); }
@@ -439,7 +450,7 @@ async function downloadSegments(segments, baseUrl, target, opts = {}) {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           const buf = Buffer.from(await r.arrayBuffer());
           loaded += buf.length;
-          if (!out.write(buf)) await new Promise((resolve, reject) => { out.once('drain', resolve); out.once('error', reject); });
+          if (!out.write(buf)) await waitDrain(out);
           ok = true;
         } catch (e) {
           lastErr = e;
@@ -855,6 +866,24 @@ function createWindow() {
             ui.seasonVal = document.querySelector('#dlSeason') ? document.querySelector('#dlSeason').value : '';
             ui.episodesVal = document.querySelector('#dlEpisodes') ? document.querySelector('#dlEpisodes').value : '';
             ui.dlJobsBox = !!document.querySelector('#dlJobs');
+            ui.voiceSelect = !!document.querySelector('#dlVoice');
+            await new Promise((r) => setTimeout(r, 1900));
+            ui.voiceOptions = [...document.querySelectorAll('#dlVoice option')].map(o => o.textContent);
+            ui.voiceSelected = (document.querySelector('#dlVoice') || {}).value || '';
+            closeModal();
+            const fakeMovie = { id: 930003, idMal: 431, format: 'MOVIE', episodes: 1, duration: 106, seasonYear: 2016, averageScore: 85, status: 'FINISHED', title: { romaji: 'Kimi no Na wa.', english: 'Your Name.' }, genres: ['Drama'], isShikimori: false, relations: { edges: [] } };
+            state.items.push(fakeMovie);
+            try { indexFranchise([fakeMovie]); } catch (e) {}
+            state.modal = { media: fakeMovie, editingKp: false, kpMounted: '', loading: false };
+            renderModal();
+            const mvBtn = document.querySelector('[data-mact="download"]');
+            ui.movieBtnText = mvBtn ? mvBtn.textContent.trim() : '';
+            if (mvBtn) mvBtn.click();
+            await new Promise((r) => setTimeout(r, 1800));
+            ui.moviePanelHasSeason = !!document.querySelector('#dlSeason');
+            ui.moviePanelHasEpisodes = !!document.querySelector('#dlEpisodes');
+            ui.movieVoiceOptions = [...document.querySelectorAll('#dlVoice option')].map(o => o.textContent);
+            ui.movieStartText = (document.querySelector('[data-mact="dl-start"]') || {}).textContent ? document.querySelector('[data-mact="dl-start"]').textContent.trim() : '';
             closeModal();
             setView('downloads');
             await new Promise((r) => setTimeout(r, 900));
@@ -879,6 +908,50 @@ function createWindow() {
             }
             out.ui = ui;
           } catch (e) { out.uiError = e && e.message ? e.message : String(e); }
+          try {
+            const t0 = Date.now();
+            let aliFetch;
+            try {
+              const res = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ query: 'query{Page(page:1,perPage:1){media(type:ANIME){id}}}' }) });
+              aliFetch = { status: res.status, at: Date.now() - t0, body: (await res.text()).slice(0, 160) };
+            } catch (e) { aliFetch = { error: e && e.message ? e.message : String(e), at: Date.now() - t0 }; }
+            await new Promise((r) => setTimeout(r, 2500));
+            const q = (id) => document.querySelector(id);
+            out.aliFetch = aliFetch;
+            out.pageState = {
+              connText: q('#connText') ? q('#connText').textContent : '',
+              connState: q('#conn') ? q('#conn').dataset.state : '',
+              srcHintHidden: q('#srcHint') ? q('#srcHint').hidden : null,
+              srcHint: q('#srcHint') ? q('#srcHint').textContent.slice(0, 160) : '',
+              offline: state.offline,
+              anilistDown: !!state.anilistDown,
+              items: state.items.length,
+              gridCards: document.querySelectorAll('#grid .card').length,
+              offlineBannerHidden: q('#offlineBanner') ? q('#offlineBanner').hidden : null,
+              offlineText: q('#offlineText') ? q('#offlineText').textContent.slice(0, 160) : '',
+              emptyHint: state.emptyHint || ''
+            };
+          } catch (e) { out.netCheckError = e && e.message ? e.message : String(e); }
+          if (${JSON.stringify(process.env.ANIVERSE_SMOKE_SHIKI === '1') }) {
+            try {
+              setShikimoriEnabled(true);
+              await new Promise((r) => setTimeout(r, 8000));
+              const q2 = (id) => document.querySelector(id);
+              out.shikiState = {
+                connText: q2('#connText') ? q2('#connText').textContent : '',
+                connState: q2('#conn') ? q2('#conn').dataset.state : '',
+                items: state.items.length,
+                offline: state.offline,
+                settingsShikimori: !!settings.shikimori,
+                srcHintHidden: q2('#srcHint') ? q2('#srcHint').hidden : null,
+                srcHint: q2('#srcHint') ? q2('#srcHint').textContent.slice(0, 160) : '',
+                offlineText: q2('#offlineText') ? q2('#offlineText').textContent.slice(0, 160) : '',
+                emptyHint: state.emptyHint || '',
+                gridCards: document.querySelectorAll('#grid .card').length,
+                sample: state.items.slice(0, 3).map(x => ({ id: x.id, t: titleOf(x), cover: coverOf(x).slice(0, 80) }))
+              };
+            } catch (e) { out.shikiError = e && e.message ? e.message : String(e); }
+          }
           return out;
         })()`);
         console.log('SMOKE_RESULT ' + JSON.stringify(result));
