@@ -112,23 +112,23 @@ function choosePageUrl(pick, season, episode) {
   const seasons = pick && pick.seasons && typeof pick.seasons === 'object' ? pick.seasons : {};
   const keys = Object.keys(seasons).filter((k) => /^\d+$/.test(k));
   let seasonKey = '';
-  let ep = Math.max(1, Number(episode) || 1);
+  const ep = Math.max(1, Number(episode) || 1);
   let pageUrl = ensureHttpsUrl(pick.link);
   if (keys.length) {
-    seasonKey = keys.includes(String(season)) ? String(season) : (keys.find((k) => k !== '0') || keys[0]);
+    const wanted = String(Math.max(1, Number(season) || 1));
+    seasonKey = keys.includes(wanted) ? wanted : (keys.find((k) => k !== '0') || keys[0]);
     const seasonObj = seasons[seasonKey] || {};
     const eps = seasonObj.episodes && typeof seasonObj.episodes === 'object' ? seasonObj.episodes : {};
     const epKeys = Object.keys(eps).filter((k) => /^\d+$/.test(k)).map(Number).sort((a, b) => a - b);
     if (epKeys.length) {
-      const maxEp = epKeys[epKeys.length - 1];
-      ep = Math.max(1, Math.min(ep, maxEp));
-      if (eps[String(ep)]) pageUrl = ensureHttpsUrl(eps[String(ep)]);
+      if (!eps[String(ep)]) return { pageUrl: null, seasonKey, episode: ep, error: 'episode_not_found' };
+      pageUrl = ensureHttpsUrl(eps[String(ep)]);
     } else {
       const keyNum = Number(seasonKey) || 0;
       if (keyNum > 1) pageUrl += (pageUrl.includes('?') ? '&' : '?') + `season=${seasonKey}`;
     }
   }
-  return { pageUrl, seasonKey: seasonKey || String(Math.max(1, Number(season) || 1)), episode: ep };
+  return { pageUrl, seasonKey: seasonKey || String(Math.max(1, Number(season) || 1)), episode: ep, error: '' };
 }
 
 async function probeDirect(url) {
@@ -172,6 +172,7 @@ async function resolveKodik(options = {}) {
   if (!(idx >= 0 && idx < results.length)) idx = 0;
   const pick = results[idx];
   const page = choosePageUrl(pick, season, episode);
+  if (!page.pageUrl) return { ok: false, error: page.error || 'episode_not_found', sources, pickIndex: idx, season: page.seasonKey, episode: page.episode };
   let html = '';
   try {
     const pageRes = await fetchT(page.pageUrl, {

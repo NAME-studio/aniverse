@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://s4.anilist.co">
 <link rel="preconnect" href="https://query.wikidata.org" crossorigin>
 <link rel="preconnect" href="https://kodik-api.com">
-<link rel="preconnect" href="https://shikimori.co">
-<link rel="preconnect" href="https://shikimori.co" crossorigin>
+<link rel="preconnect" href="https://sakura.shikimori.site">
+<link rel="preconnect" href="https://sakura.shikimori.site" crossorigin>
 <link rel="dns-prefetch" href="https://ru.wikipedia.org">
 <link rel="dns-prefetch" href="https://translate.googleapis.com">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b5cf6'/%3E%3Cstop offset='.55' stop-color='%23f0428b'/%3E%3Cstop offset='1' stop-color='%2338e1d6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M25 19l22 13-22 13z' fill='%23fff'/%3E%3C/svg%3E">
@@ -607,8 +607,11 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 .dl-panel h4{font-size:13px;font-weight:800;margin-bottom:10px}
 .dl-grid{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
 .dl-field{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--muted)}
-.dl-field input{height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--line-strong);background:#151222;color:#fff;font-size:13px;width:96px;font-family:inherit}
+.dl-field input,.dl-field select{height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--line-strong);background:#151222;color:#fff;font-size:13px;width:96px;font-family:inherit}
+.dl-field select{padding-right:6px;cursor:pointer}
 .dl-field.wide input{width:158px}
+.dl-field.wide select{width:210px}
+.btn-download{border-color:rgba(201,184,255,.5)!important;color:#efeaff!important;background:linear-gradient(135deg,rgba(139,92,246,.22),rgba(240,66,139,.14))!important}
 .dl-note{color:var(--muted);font-size:11.5px;margin-top:8px;line-height:1.45}
 .dl-jobs{display:flex;flex-direction:column;gap:8px;margin-top:12px}
 .dl-jobs:empty{display:none}
@@ -1451,7 +1454,7 @@ async function ensureRussianTitles(list) {
       let ru = amTitleFor(m) || '';
       if (!ru && m.idMal) {
         try {
-          const sh = await fetch('https://shikimori.co/api/animes/' + Number(m.idMal), { headers:{ Accept:'application/json' } });
+          const sh = await fetch(SHIKI_API + '/animes/' + Number(m.idMal), { headers:{ Accept:'application/json' } });
           if (sh.ok) {
             const a = await sh.json();
             if (a && typeof a.russian === 'string') ru = a.russian.replace(/\s+/g, ' ').trim();
@@ -1465,7 +1468,7 @@ async function ensureRussianTitles(list) {
             const kindMap = { TV:'tv', TV_SHORT:'tv', SPECIAL:'special', OVA:'ova', ONA:'ona', MOVIE:'movie' };
             const params = new URLSearchParams({ search: q, limit: '10' });
             if (kindMap[m.format]) params.set('kind', kindMap[m.format]);
-            const sr = await fetch('https://shikimori.co/api/animes?' + params.toString(), { headers:{ Accept:'application/json' } });
+            const sr = await fetch(SHIKI_API + '/animes?' + params.toString(), { headers:{ Accept:'application/json' } });
             if (sr.ok) {
               const list = await sr.json();
               const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9а-яё]+/gi, ' ').trim();
@@ -1656,7 +1659,7 @@ async function ensureDescription(m) {
       if (!mal && AM_DB.ready) mal = Number(AM_DB.alToMal.get(Number(m.id))) || 0;
       if (mal) {
         try {
-          const sr = await fetch('https://shikimori.co/api/animes/' + mal, { headers:{ Accept:'application/json' } });
+          const sr = await fetch(SHIKI_API + '/animes/' + mal, { headers:{ Accept:'application/json' } });
           if (sr.ok) {
             const sj = await sr.json();
             let d = String(sj.description || '');
@@ -2023,7 +2026,7 @@ function anilistIsDown() {
 async function gql(query, variables, attempt = 0) {
   let res;
   const active = state.dataSource === 'anilist';
-  const ms = active ? (attempt === 0 ? 8000 : 5000) : 4000;
+  const ms = active ? (attempt === 0 ? 6500 : 4500) : 4000;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try {
@@ -2061,7 +2064,8 @@ async function gql(query, variables, attempt = 0) {
   return json.data;
 }
 
-const SHIKI_API = 'https://shikimori.co/api';
+const SHIKI_ORIGIN = 'https://sakura.shikimori.site';
+const SHIKI_API = SHIKI_ORIGIN + '/api';
 const SHIKI_GENRE_IDS = {
   'Action':1, 'Adventure':2, 'Comedy':4, 'Drama':8, 'Fantasy':10, 'Romance':22, 'Sci-Fi':24,
   'Supernatural':37, 'Mystery':7, 'Psychological':40, 'Thriller':41, 'Sports':30,
@@ -2105,7 +2109,7 @@ function shikiStatusOf(status) {
 function shikiAbs(u) {
   if (!u) return '';
   const s = String(u);
-  return /^https?:\/\//i.test(s) ? s : ('https://shikimori.co' + (s.startsWith('/') ? s : '/' + s));
+  return /^https?:\/\//i.test(s) ? s : (SHIKI_ORIGIN + (s.startsWith('/') ? s : '/' + s));
 }
 function shikiGenres(list) {
   const out = [];
@@ -3016,12 +3020,7 @@ async function loadPage(append) {
       renderHero();
     }
     if (heroBad || (!append && state.heroSource !== 'anilist')) loadHero();
-    if (aliHadError) {
-      aliHadError = false;
-      showSrcHint('AniList снова работает', 'ok', 9000);
-    } else {
-      clearSrcHint();
-    }
+  if (settings.shikimori) clearSrcHint();
     prefetchLocalization(media);
     ensureRussianTitles(media);
     applyAnimeTitlesToCache();
@@ -3032,6 +3031,11 @@ async function loadPage(append) {
     if (kind === 'rate' || kind === 'client') {
       if (kind === 'rate') toast('AniList временно ограничил запросы — попробуйте через минуту', 'err');
       else toast('AniList: ' + (err.message || 'ошибка запроса'), 'err');
+      return;
+    }
+    if (!append && !settings.shikimori && (kind === 'timeout' || kind === 'network')) {
+      aliHadError = true;
+      setShikimoriEnabled(true, { auto: true });
       return;
     }
     aliHadError = true;
@@ -3952,9 +3956,9 @@ function renderModal() {
         <div class="sheet-genres"${genres.length ? '' : ' hidden'}>${genres.map(g => `<span class="mini-chip">${esc(GENRE_RU[g] || g)}</span>`).join('')}</div>
         <div class="sheet-actions">
           <button class="btn btn-primary" type="button" data-mact="play">${ICON.play} Смотреть</button>
+          ${DESKTOP ? `<button class="btn btn-ghost btn-download" type="button" data-mact="download"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg><span class="lbl">${isSeriesPart(m) ? 'Скачать' : 'Скачать фильм'}</span></button>` : ''}
           <button class="btn btn-ghost${fav ? ' is-on' : ''}" type="button" data-mact="fav" aria-pressed="${fav}">${ICON.heart}<span class="lbl">${fav ? 'В избранном' : 'В избранное'}</span></button>
           <button class="btn btn-ghost${done ? ' is-on' : ''}" type="button" data-mact="done" aria-pressed="${done}">${ICON.check}<span class="lbl">${done ? 'Просмотрено' : 'Отметить просмотренным'}</span></button>
-          ${DESKTOP ? `<button class="btn btn-ghost" type="button" data-mact="download"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg><span class="lbl">Скачать</span></button>` : ''}
         </div>
       </div>
     </div>
@@ -3975,6 +3979,7 @@ function renderModal() {
   sheetEl.scrollTop = keepScroll;
   if (keepPlayerNode) return;
 mountPlayer();
+if (st.dlOpen) setTimeout(() => { if (state.modal === st && st.dlOpen) dlPopulateVoices(st); }, 0);
 }
 
 
@@ -4057,6 +4062,7 @@ function handleModalAct(act, el) {
     panel.hidden = !st.dlOpen;
     if (st.dlOpen) {
       renderDlJobs();
+      dlPopulateVoices(st);
       panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
     return;
@@ -4551,16 +4557,10 @@ async function probeAniList() {
   clearTimeout(timer);
   aliProbeBusy = false;
   if (!settings.shikimori) return;
-  const prev = aliProbeState;
   aliProbeState = ok;
   updateSettingsUI();
-  if (ok && prev !== true) {
-    showSrcHint('AniList снова работает<button type="button" data-settings="use-anilist">Перейти</button>', 'ok', 15000);
-  } else if (!ok && prev === true) {
-    showSrcHint('AniList снова не отвечает', 'warn', 6000);
-  }
 }
-function setShikimoriEnabled(on) {
+function setShikimoriEnabled(on, opts = {}) {
   const val = !!on;
   if (settings.shikimori === val) { updateSettingsUI(); return; }
   settings.shikimori = val;
@@ -4589,7 +4589,7 @@ function setShikimoriEnabled(on) {
   renderHero();
   refresh();
   if (val) setTimeout(() => { if (settings.shikimori) probeAniList(); }, 2500);
-  toast(val ? 'Включён Shikimori — AniList отключён' : 'Включён AniList — Shikimori отключён');
+  toast(opts.auto ? 'AniList не отвечает — автоматически включён Shikimori' : (val ? 'Включён Shikimori — AniList отключён' : 'Включён AniList — Shikimori отключён'));
 }
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-settings]');
@@ -4635,13 +4635,14 @@ function dlPanelHTML(st) {
   const open = !!(st && st.dlOpen);
   const isSeries = info.isSeries;
   return `<div class="dl-panel" id="dlPanel"${open ? '' : ' hidden'}>
-    <h4>Скачать офлайн</h4>
+    <h4>${isSeries ? 'Скачать серии офлайн' : 'Скачать фильм офлайн'}</h4>
     <div class="dl-grid">
       ${isSeries ? `<label class="dl-field">Сезон<input type="number" min="1" max="99" step="1" id="dlSeason" value="${esc(info.season || 1)}" aria-label="Сезон для скачивания"></label>
       <label class="dl-field wide">Серии<input type="text" id="dlEpisodes" value="${esc(String(info.episode || 1))}" placeholder="1, 2 или 1-3" aria-label="Серии для скачивания"></label>` : ''}
-      <button class="btn btn-primary btn-sm" type="button" data-mact="dl-start">${isSeries ? 'Скачать серии' : 'Скачать фильм'}</button>
+      <label class="dl-field wide">Озвучка<select id="dlVoice" aria-label="Озвучка для скачивания"><option value="">Загружаем…</option></select></label>
+      <button class="btn btn-primary btn-sm" type="button" data-mact="dl-start">${isSeries ? 'Скачать' : 'Скачать фильм'}</button>
     </div>
-    <p class="dl-note">Сохранятся название, обложка, сезон и серии в папку библиотеки.${isSeries ? ' Можно указать несколько серий через запятую или диапазон: 1, 2, 5-7.' : ''}</p>
+    <p class="dl-note">${isSeries ? 'Серии — через запятую или диапазоном (1, 2, 5-7). ' : ''}Название, обложка, сезон и серии сохранятся в папку библиотеки.</p>
     <div class="dl-jobs" id="dlJobs"></div>
   </div>`;
 }
@@ -4716,6 +4717,62 @@ function handleDownloadProgress(p) {
   renderDlJobs();
 }
 
+function dlVoiceValue(s) {
+  if (!s) return '';
+  return `${s.id != null ? s.id : ''}|${s.title || ''}`;
+}
+
+function dlSetVoiceOptions(sel, sources, prefer) {
+  if (!sel) return;
+  if (!Array.isArray(sources) || !sources.length) {
+    sel.innerHTML = '<option value="">Озвучка не найдена</option>';
+    return;
+  }
+  sel.innerHTML = sources.map(s => `<option value="${esc(dlVoiceValue(s))}">${esc(s.title || ('Озвучка ' + ((Number(s.index) || 0) + 1)))}</option>`).join('');
+  const key = String(prefer || kodikVoice || '');
+  const savedTitle = key.split('|')[1] || '';
+  let hit = sources.findIndex(s => dlVoiceValue(s) === key);
+  if (hit < 0 && savedTitle) hit = sources.findIndex(s => String(s.title || '') === savedTitle);
+  if (hit >= 0) sel.selectedIndex = hit;
+}
+
+async function dlPopulateVoices(st) {
+  const sheet = $('#sheet');
+  const panel = sheet ? $('#dlPanel', sheet) : null;
+  const sel = panel ? $('#dlVoice', panel) : null;
+  if (!panel || !sel || !DESKTOP) return;
+  const info = dlCurrentTitle();
+  if (!info) return;
+  const m = info.media;
+  if (Array.isArray(st.kodikResults) && st.kodikResults.length) {
+    const sources = st.kodikResults.map((r, i) => ({ index: i, id: r && r.translation ? r.translation.id : '', title: r && r.translation ? r.translation.title || '' : '' })).filter(s => s.title || s.id != null);
+    const cur = st.kodikResults[Number(st.kodikPick) || 0] && st.kodikResults[Number(st.kodikPick) || 0].translation;
+    dlSetVoiceOptions(sel, sources, cur ? dlVoiceValue({ id: cur.id, title: cur.title }) : '');
+    if (sources.length) return;
+  }
+  const reqId = (dlPopulateVoices.seq = (dlPopulateVoices.seq || 0) + 1);
+  sel.innerHTML = '<option value="">Загружаем озвучки…</option>';
+  try {
+    const res = await DESKTOP.resolvePreview({
+      shikimoriId: m.idMal || (m.isShikimori ? m.id : ''),
+      title: info.titleName || titleOf(m),
+      wantType: info.isSeries ? 'anime-serial' : (m.format === 'MOVIE' ? 'anime' : ''),
+      preferTranslation: kodikVoice || '',
+      season: info.season,
+      episode: info.episode
+    });
+    if (dlPopulateVoices.seq !== reqId || !document.contains(sel)) return;
+    if (res && res.ok && Array.isArray(res.sources) && res.sources.length) {
+      const cur = res.sources.find(s => String(s.title || '') === String(res.translation || ''));
+      dlSetVoiceOptions(sel, res.sources, cur ? dlVoiceValue(cur) : (kodikVoice || ''));
+    } else {
+      sel.innerHTML = '<option value="">Озвучка не найдена</option>';
+    }
+  } catch (e) {
+    if (document.contains(sel)) sel.innerHTML = '<option value="">Не удалось загрузить озвучки</option>';
+  }
+}
+
 async function startDownloadFromModal() {
   const st = state.modal;
   if (!st || !DESKTOP) return;
@@ -4724,6 +4781,7 @@ async function startDownloadFromModal() {
   const m = info.media;
   const seasonEl = $('#dlSeason', $('#sheet'));
   const epEl = $('#dlEpisodes', $('#sheet'));
+  const voiceEl = $('#dlVoice', $('#sheet'));
   const season = info.isSeries ? Math.max(1, Math.min(99, Number(seasonEl && seasonEl.value) || 1)) : 0;
   let episodesInput = info.isSeries ? String((epEl && epEl.value) || '').trim() : '';
   if (info.isSeries && !episodesInput) { toast('Укажите серии, например 1 или 1, 2', 'err'); if (epEl) epEl.focus(); return; }
@@ -4731,7 +4789,28 @@ async function startDownloadFromModal() {
     const parts = episodesInput.split(',').map(s => s.trim()).filter(Boolean);
     const bad = parts.some(s => !/^\d+(\s*[-–—]\s*\d+)?$/.test(s));
     if (bad || !parts.length) { toast('Неверный формат серий. Пример: 1, 2 или 1-3', 'err'); if (epEl) epEl.focus(); return; }
+    const maxEp = Number(m.episodes) || 0;
+    const nums = [];
+    parts.forEach(s => {
+      const rng = /^(\d+)\s*[-–—]\s*(\d+)$/.exec(s);
+      if (rng) {
+        let a = Number(rng[1]), b = Number(rng[2]);
+        if (a > b) [a, b] = [b, a];
+        for (let i = a; i <= b && nums.length < 300; i++) nums.push(i);
+      } else nums.push(Number(s));
+    });
+    if (nums.some(n => !(n >= 1)) || (maxEp && nums.some(n => n > maxEp))) {
+      toast(maxEp ? `В этом тайтле ${maxEp} ${plural(maxEp, ['серия', 'серии', 'серий'])} — проверьте номера` : 'Серии должны быть положительными числами', 'err');
+      if (epEl) epEl.focus();
+      return;
+    }
   }
+  const pickedVoice = voiceEl ? String(voiceEl.value || '') : '';
+  if (!pickedVoice) {
+    const hasOptions = voiceEl && voiceEl.options && voiceEl.options.length > 1;
+    if (hasOptions) { toast('Выберите озвучку', 'err'); if (voiceEl) voiceEl.focus(); return; }
+  }
+  if (pickedVoice) { kodikVoice = pickedVoice; store.write('aniverse.voice.v1', kodikVoice); }
   const task = {
     shikimoriId: m.idMal || (m.isShikimori ? m.id : ''),
     title: titleOf(m),
@@ -4740,7 +4819,7 @@ async function startDownloadFromModal() {
     originalTitle: info.originalTitle,
     coverUrl: rawCoverOf(m) || coverOf(m) || '',
     wantType: info.isSeries ? 'anime-serial' : (m.format === 'MOVIE' ? 'anime' : ''),
-    preferTranslation: kodikVoice || '',
+    preferTranslation: pickedVoice || kodikVoice || '',
     season,
     episodes: info.isSeries ? episodesInput : [0],
     isMovie: !info.isSeries
