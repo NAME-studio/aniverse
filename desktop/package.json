@@ -1,7 +1,7 @@
 {
   "name": "aniverse-desktop",
   "productName": "Aniverse",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Aniverse вЂ” РЅР°СЃС‚РѕР»СЊРЅС‹Р№ РєР°С‚Р°Р»РѕРі Р°РЅРёРјРµ (AniList / Shikimori, Kodik Рё Kinobox)",
   "author": "NAME-studio",
   "license": "MIT",
@@ -27,14 +27,25 @@
     },
     "files": [
       "main.js",
+      "kodik.js",
       "preload.js",
       "package.json",
       "app/**/*"
     ],
     "win": {
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "build/icon.ico",
       "artifactName": "Aniverse-${version}-${arch}.${ext}"
@@ -51,6 +62,8 @@
     "portable": {
       "artifactName": "Aniverse-Portable-${version}.${ext}"
     }
+  },
+  "dependencies": {
+    "hls.js": "^1.7.5"
   }
 }
-
