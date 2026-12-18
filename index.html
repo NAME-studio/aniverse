@@ -173,7 +173,7 @@ svg{display:block}
 
 .main{max-width:1560px;margin:0 auto;padding:0 28px}
 .hero{margin-top:24px}
-.hero-card{position:relative;min-height:420px;border-radius:26px;overflow:hidden;display:flex;align-items:flex-end;border:1px solid rgba(255,255,255,.12);box-shadow:var(--shadow);isolation:isolate}
+.hero-card{position:relative;min-height:420px;height:420px;border-radius:26px;overflow:hidden;display:flex;align-items:flex-end;border:1px solid rgba(255,255,255,.12);box-shadow:var(--shadow);isolation:isolate}
 .hero-media{position:absolute;top:0;right:0;bottom:0;left:0;background-size:cover;background-position:center 28%;transform:scale(1.02);filter:saturate(112%)}
 .hero-media::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;
   background:linear-gradient(90deg,rgba(6,5,11,.97) 0%,rgba(6,5,11,.9) 34%,rgba(6,5,11,.42) 64%,rgba(6,5,11,.72) 100%),
@@ -188,7 +188,8 @@ svg{display:block}
 .hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
 .hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
 .hero-dots{display:flex;gap:6px;margin-top:24px}
-.hero-dots button{width:26px;height:4px;border-radius:99px;background:rgba(255,255,255,.22);transition:background .2s,width .2s}
+.hero-dots button{position:relative;width:26px;height:4px;border-radius:99px;background:rgba(255,255,255,.22);transition:background .2s,width .2s}
+.hero-dots button::before{content:"";position:absolute;left:0;right:0;top:-10px;bottom:-10px}
 .hero-dots button[aria-current="true"]{background:linear-gradient(90deg,var(--violet),var(--pink));width:38px}
 .hero-thumbs{position:absolute;right:28px;bottom:28px;display:flex;flex-direction:column;gap:10px;z-index:2}
 .hero-thumb{position:relative;width:126px;height:68px;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.16);background:#141122;box-shadow:0 12px 26px -14px #000;transition:transform .2s,border-color .2s}
@@ -270,14 +271,15 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 .hint-line{font-size:12px;color:var(--dim)}
 .mobile-filter{display:none}
 
+.grid.is-loading{opacity:.55;pointer-events:none;transition:opacity .15s}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:20px 18px}
 .card{position:relative;display:flex;flex-direction:column;min-width:0;border-radius:16px;transition:transform .22s ease}
 .card:hover{transform:translateY(-3px)}
 .poster{position:relative;aspect-ratio:2/3;border-radius:16px;overflow:hidden;background:#15122a;border:1px solid rgba(255,255,255,.08);box-shadow:0 18px 34px -26px #000;transition:box-shadow .25s,border-color .25s}
 .card:hover .poster{box-shadow:0 26px 48px -24px rgba(0,0,0,.95),0 0 0 1px rgba(180,140,255,.35);border-color:rgba(255,255,255,.2)}
-.poster-ph{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;color:rgba(255,255,255,.5)}
+.poster-ph{position:absolute;top:0;right:0;bottom:0;left:0;z-index:0;display:grid;place-items:center;color:rgba(255,255,255,.5)}
 .poster-ph span{font-size:38px;font-weight:800;letter-spacing:-.04em;text-shadow:0 6px 24px rgba(0,0,0,.5)}
-.poster img{position:relative;width:100%;height:100%;object-fit:cover;transition:transform .5s cubic-bezier(.2,.7,.3,1),filter .3s}
+.poster img{position:relative;z-index:1;width:100%;height:100%;object-fit:cover;transition:transform .5s cubic-bezier(.2,.7,.3,1),filter .3s}
 .card:hover .poster img{transform:scale(1.055)}
 .badge-score{position:absolute;left:8px;top:8px;z-index:2;pointer-events:none;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:8px;font-size:11.5px;font-weight:800;
   color:#1a1305;background:linear-gradient(135deg,#ffe08a,#ffb020);box-shadow:0 6px 16px -8px rgba(255,176,32,.9)}
@@ -301,8 +303,6 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 .card-sub{font-size:11.5px;color:var(--dim);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card-hit{position:absolute;top:0;right:0;bottom:0;left:0;z-index:1;border-radius:16px}
 .card-hit:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
-.card.is-local .poster::before{content:"офлайн";position:absolute;left:8px;bottom:8px;z-index:2;font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#ffe1a3;background:rgba(0,0,0,.55);padding:3px 6px;border-radius:6px;border:1px solid rgba(251,191,36,.4)}
-.card.is-fav.is-local .poster::before{display:none}
 @media (hover:none){.card-actions{opacity:1;transform:none}}
 
 .skeleton .poster{background:linear-gradient(100deg,#141127 25%,#1d1934 37%,#141127 63%);background-size:400% 100%;animation:shimmer 1.4s ease infinite}
@@ -381,6 +381,7 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 .p-tab.is-on{color:#fff;background:linear-gradient(135deg,var(--violet),var(--pink));border-color:transparent}
 .kodik-frame{display:block;width:100%;height:100%;border:0;background:#000}
 .kinobox-frame{display:block;width:100%;height:100%;border:0;background:#000}
+.clean-video{display:block;width:100%;height:100%;border:0;background:#000;object-fit:contain}
 #player-container .kinobox__menu{display:none!important}#player-container{position:relative;width:100%;aspect-ratio:16/9;min-height:200px;background:#05040a;overflow:hidden}
 #player-container[hidden]{display:none}
 .player-manual{background:#05040a}
@@ -428,6 +429,8 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
   .hero-body{max-width:760px}
 }
 @media (max-width:1100px){
+  .search-kbd{display:none}
+  .search input{padding-right:46px}
   .layout{grid-template-columns:250px minmax(0,1fr);gap:22px}
   .hint-line{display:none}
 }
@@ -445,7 +448,7 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
   .nav{order:2;margin-left:auto}
   .conn{display:none}
   .main{padding:0 18px}
-  .hero-card{min-height:360px}
+  .hero-card{min-height:360px;height:360px}
   .hero-body{padding:26px}
   .layout{grid-template-columns:1fr;margin-top:20px}
   .filters{position:fixed;left:12px;right:12px;bottom:12px;top:auto;z-index:90;max-height:80vh;transform:translateY(calc(100% + 30px));visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.3,1),visibility .28s;border-radius:22px;border-color:var(--line-strong);box-shadow:0 -20px 80px rgba(0,0,0,.8);padding:22px}
@@ -468,7 +471,7 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
   .nav button{flex:1;padding:0 8px;font-size:12.5px}
   .nav-count{min-width:17px;height:17px;font-size:10px}
   .hero{margin-top:14px}
-  .hero-card{min-height:330px;border-radius:20px}
+  .hero-card{min-height:330px;height:330px;border-radius:20px}
   .hero-body{padding:20px}
   .hero-title{font-size:28px}
   .hero-desc{-webkit-line-clamp:2;font-size:13.5px}
@@ -515,7 +518,7 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
   body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 
   .hero{margin-top:12px}
-  .hero-card{min-height:258px;border-radius:18px}
+  .hero-card{min-height:258px;height:258px;border-radius:18px}
   .hero-body{padding:16px 15px 18px;max-width:none}
   .eyebrow{font-size:9.5px;padding:4px 9px;gap:6px}
   .hero-title{font-size:25px;margin:9px 0 6px;line-height:1.05}
@@ -564,7 +567,9 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
     border-radius:8px;background:linear-gradient(135deg,#8b5cf6,#f0428b);color:#fff;font-size:9px;line-height:15px;font-weight:800}
 
   .filters{left:0;right:0;bottom:0;top:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(86px + env(safe-area-inset-bottom));max-height:88vh}
-  .filters-apply{display:flex;position:sticky;bottom:0;width:100%;margin-top:14px;height:44px;box-shadow:0 -12px 24px -12px rgba(0,0,0,.9)}
+  .filters-apply{display:flex;position:static;width:100%;margin-top:14px;height:44px;flex-shrink:0}
+  .filters{display:flex;flex-direction:column}
+  .filters > :not(.filters-apply){flex-shrink:0}
   body.filters-open{overflow:hidden}
 
   .view-head{margin:0 0 12px;padding:16px 16px;border-radius:16px}
@@ -633,7 +638,7 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 .dl-card-cover span{font-size:28px;font-weight:800;color:#c9b8ff;opacity:.7}
 .dl-card-body{padding:12px 13px;display:flex;flex-direction:column;gap:7px}
 .dl-card-title{font-weight:700;font-size:14px;line-height:1.25}
-.dl-card-sub{color:var(--muted);font-size:11.5px}
+.dl-card-sub{color:var(--muted);font-size:11.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .dl-ep{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-size:12px}
 .dl-ep-info{min-width:0;display:flex;flex-direction:column;gap:1px}
 .dl-ep-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
@@ -670,16 +675,16 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 .dl-dock-upd button{font-size:11px;color:#c9b8ff;border-bottom:1px dashed rgba(201,184,255,.45)}
 .upd-overlay{position:fixed;top:0;right:0;bottom:0;left:0;z-index:185;display:none;align-items:center;justify-content:center;background:rgba(4,3,10,.84);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:18px}
 .upd-overlay.is-open{display:flex}
-.upd-box{position:relative;width:min(540px,100%);max-height:88vh;overflow:auto;border-radius:24px;border:1px solid rgba(201,184,255,.22);background:linear-gradient(160deg,#17132b 0%,#0d0b18 55%,#130d1d 100%);box-shadow:0 40px 90px -30px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.03);padding:26px 26px 22px;animation:updIn .25s ease}
+.upd-box{position:relative;isolation:isolate;width:min(540px,100%);max-height:88vh;overflow-y:auto;overflow-x:hidden;border-radius:24px;border:1px solid rgba(201,184,255,.22);background:linear-gradient(160deg,#17132b 0%,#0d0b18 55%,#130d1d 100%);box-shadow:0 40px 90px -30px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.03);padding:26px 26px 22px;animation:updIn .25s ease}
 @keyframes updIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
-.upd-glow{position:absolute;left:-40px;right:-40px;bottom:-80px;height:180px;background:radial-gradient(ellipse at center,rgba(139,92,246,.35),transparent 65%);pointer-events:none}
+.upd-glow{position:absolute;left:0;right:0;bottom:0;height:180px;border-radius:0 0 24px 24px;background:radial-gradient(ellipse at center,rgba(139,92,246,.35),transparent 65%);pointer-events:none;z-index:0}
 .upd-close{position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--muted);background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:18px;line-height:1}
 .upd-close:hover{color:#fff}
-.upd-badge{display:inline-flex;align-items:center;gap:8px;padding:5px 11px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#d9ccff;background:rgba(139,92,246,.18);border:1px solid rgba(139,92,246,.35);margin-bottom:12px}
-.upd-box h2{font-size:24px;font-weight:800;letter-spacing:-.02em;margin-bottom:6px}
-.upd-sub{color:var(--muted);font-size:13px;line-height:1.5;margin-bottom:14px}
+.upd-badge{position:relative;z-index:1;display:inline-flex;align-items:center;gap:8px;padding:5px 11px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#d9ccff;background:rgba(139,92,246,.18);border:1px solid rgba(139,92,246,.35);margin-bottom:12px}
+.upd-box h2{font-size:24px;font-weight:800;letter-spacing:-.02em;margin-bottom:6px;overflow-wrap:anywhere}
+.upd-sub{color:var(--muted);font-size:13px;line-height:1.5;margin-bottom:14px;overflow-wrap:anywhere}
 .upd-sub b{color:#e9e4ff;font-weight:600}
-.upd-notes{max-height:42vh;overflow:auto;padding:14px 15px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:13px;line-height:1.55;color:#d8d3ea;margin-bottom:16px}
+.upd-notes{position:relative;z-index:1;max-height:none;overflow:visible;padding:14px 15px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:13px;line-height:1.55;color:#d8d3ea;margin-bottom:16px}
 .upd-notes h4{font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:#c9b8ff;margin:10px 0 6px}
 .upd-notes h4:first-child{margin-top:0}
 .upd-notes ul{margin:0 0 8px;padding-left:18px;display:flex;flex-direction:column;gap:4px}
@@ -690,8 +695,8 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 .upd-bar{flex:1;height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
 .upd-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8b5cf6,#f0428b);transition:width .25s}
 .upd-progress span{font-size:12px;color:#e9e4ff;font-variant-numeric:tabular-nums;min-width:40px;text-align:right}
-.upd-status{font-size:12px;color:var(--muted);min-height:18px;margin-bottom:12px}
-.upd-actions{display:flex;gap:10px;flex-wrap:wrap}
+.upd-status{position:relative;z-index:1;font-size:12px;color:var(--muted);min-height:18px;margin-bottom:12px;overflow-wrap:anywhere}
+.upd-actions{position:relative;z-index:1;display:flex;gap:10px;flex-wrap:wrap}
 .upd-actions .btn{height:42px;padding:0 18px;font-size:13px}
 .dl-player-container{position:relative;aspect-ratio:16/9;background:#000;overflow:hidden}
 .dl-inline-video{width:100%;height:100%;display:block;background:#000;object-fit:contain}
@@ -708,7 +713,7 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 @media (max-width:620px){input,select{font-size:16px}}
 .dl-card-cover span{position:absolute;left:0;right:0;top:0;bottom:0;display:grid;place-items:center}
 .dl-card-cover img{position:relative;z-index:1}
-body[data-view="downloads"] .hero{display:none}
+body.has-query .hero,body[data-view="downloads"] .hero{display:none}
 body[data-view="downloads"] .layout{grid-template-columns:minmax(0,1fr);margin-top:24px}
 body[data-view="downloads"] .filters,body[data-view="downloads"] .mobile-filter{display:none}
 .confirm-overlay{position:fixed;top:0;right:0;bottom:0;left:0;z-index:190;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(4,3,10,.82);backdrop-filter:blur(10px)}
@@ -836,7 +841,7 @@ body[data-view="downloads"] .filters,body[data-view="downloads"] .mobile-filter{
 
 <footer class="footer">
   <p>Aniverse · локальный каталог без сервера. Данные и обложки — AniList; Shikimori включается в настройках. Плееры Kodik и Kinobox, ID Кинопоиска задаётся в карточке тайтла.</p>
-  <p class="footer-dim">Избранное, прогресс и ссылки хранятся в localStorage этого браузера.</p>
+  <p class="footer-dim">Избранное, прогресс и ссылки хранятся в локальное хранилище устройства.</p>
 </footer>
 
 <nav class="tabbar" id="tabbar" aria-label="Разделы каталога">
@@ -876,7 +881,7 @@ body[data-view="downloads"] .filters,body[data-view="downloads"] .mobile-filter{
       <div class="settings-row">
         <div>
           <strong>Shikimori</strong>
-          <p>Запасной каталог. Если включён — сайт работает на Shikimori, а AniList отключается. Если выключен — используется только AniList.</p>
+          <p>Запасной каталог. Переключается только вручную и никогда не включается сам. Если включён — каталог работает на Shikimori, а AniList отключается. По умолчанию выключен и используется AniList.</p>
         </div>
         <button class="switch" id="shikiToggle" type="button" role="switch" aria-checked="false" aria-label="Включить Shikimori" data-settings="toggle-shikimori"><i></i></button>
       </div>
@@ -1084,7 +1089,8 @@ function coverImg(src, opts = {}) {
   const isProxy = /^https:\/\/(wsrv\.nl|images\.weserv\.nl)\//i.test(srcStr);
   const shiki = /shikimori\./i.test(srcStr);
   const fb = opts.fallback || '';
-  const proxy = (!isProxy && !isLocal) ? IMG_PROXY(srcStr, opts.width || 300) : '';
+  const isAniListCdn = /anilistcdn\.media|s4\.anilist\.co/i.test(srcStr);
+  const proxy = (!isProxy && !isLocal && !isAniListCdn) ? IMG_PROXY(srcStr, opts.width || 300) : '';
   const proxy2 = (!isProxy && !isLocal && (shiki || opts.proxy2)) ? IMG_PROXY2(srcStr, opts.width || 300) : '';
   const attrs = [
     `src="${esc(srcStr)}"`,
@@ -1093,17 +1099,35 @@ function coverImg(src, opts = {}) {
     opts.eager ? 'fetchpriority="high"' : '',
     'decoding="async"',
     fb ? `data-fallback="${esc(fb)}"` : '',
+    `data-src-host="${esc(srcStr)}"`,
     proxy ? `data-proxy="${esc(proxy)}"` : '',
     proxy2 ? `data-proxy2="${esc(proxy2)}"` : '',
-    'onerror="__imgErr(this)"'
+    'onerror="__imgErr(this)"',
+    'onload="this.dataset.errStep=9"',
+    `data-watch-at="${Date.now()}"`
   ].filter(Boolean).join(' ');
   return `<img ${attrs}>`;
 }
+window.__imgWatch = function() {
+  setInterval(() => {
+    document.querySelectorAll('img[data-watch-at]:not([data-err-step="9"])').forEach(img => {
+      if (img.complete && img.naturalWidth > 0) { img.dataset.errStep = '9'; return; }
+      if (img.complete && img.naturalWidth === 0) { img.dataset.watchAt = String(Date.now()); return; }
+      if (Date.now() - Number(img.dataset.watchAt || 0) > 15000) {
+        img.dataset.errStep = '9';
+        img.onerror = null;
+        img.style.display = 'none';
+      }
+    });
+  }, 5000);
+};
 window.__imgErr = function(img) {
   const step = Number(img.dataset.errStep || 0);
   if (step === 0 && img.dataset.fallback) { img.dataset.errStep = '1'; img.src = img.dataset.fallback; return; }
-  if (step <= 1 && img.dataset.proxy) { img.dataset.errStep = '2'; img.src = img.dataset.proxy; return; }
-  if (step <= 2 && img.dataset.proxy2) { img.dataset.errStep = '3'; img.src = img.dataset.proxy2; return; }
+  const isAniList = /anilistcdn/i.test(img.dataset.srcHost || '');
+  if (step <= 1 && img.dataset.proxy && !isAniList) { img.dataset.errStep = '2'; img.src = img.dataset.proxy; return; }
+  if (step <= 2 && img.dataset.proxy2 && !isAniList) { img.dataset.errStep = '3'; img.src = img.dataset.proxy2; return; }
+  if (step <= 1 && isAniList && img.dataset.proxy) { img.dataset.errStep = '2'; img.src = img.dataset.proxy; return; }
   img.onerror = null;
   img.style.display = 'none';
 };
@@ -1153,9 +1177,12 @@ function saveProgress(patch) {
 }
 const savedFilters = store.read(K.filters, {}) || {};
 const SETTINGS_KEY = 'aniverse.settings.v1';
-const settings = Object.assign({ shikimori: false }, store.read(SETTINGS_KEY, {}) || {});
-settings.shikimori = !!settings.shikimori;
-function saveSettings() { store.write(SETTINGS_KEY, { shikimori: !!settings.shikimori }); }
+const rawSettings = store.read(SETTINGS_KEY, {}) || {};
+const settings = { shikimori: !!rawSettings.shikimori, manual: !!rawSettings.manual };
+const legacyAutoShiki = settings.shikimori && !settings.manual;
+if (legacyAutoShiki) settings.shikimori = false;
+function saveSettings() { store.write(SETTINGS_KEY, { shikimori: !!settings.shikimori, manual: !!settings.manual }); }
+if (legacyAutoShiki) saveSettings();
 let srcHintTimer = null;
 let aliHadError = false;
 let aliProbeBusy = false;
@@ -1646,7 +1673,7 @@ function updateModalDetails() {
     m.seasonYear ? `<span class="meta-pill">${esc(m.seasonYear)}</span>` : '',
     seasonNo > 1 ? `<span class="meta-pill">Сезон ${seasonNo}</span>` : '',
     m.format ? `<span class="meta-pill">${esc(FORMAT_SHORT[m.format] || m.format)}</span>` : '',
-    m.episodes ? `<span class="meta-pill"><b>${esc(m.episodes)}</b>&nbsp;серий</span>` : '',
+    m.episodes ? `<span class="meta-pill"><b>${esc(m.episodes)}</b>&nbsp;${plural(Number(m.episodes), ['серия', 'серии', 'серий'])}</span>` : '',
     m.averageScore ? `<span class="meta-pill accent">★ ${scoreText(m)}</span>` : '',
     m.status ? `<span class="meta-pill${m.status === 'RELEASING' ? ' live' : ''}">${esc(STATUS_RU[m.status] || m.status)}</span>` : ''
   ].join('');
@@ -2142,7 +2169,7 @@ function anilistIsDown() {
 async function gql(query, variables, attempt = 0) {
   let res;
   const active = !settings.shikimori || state.dataSource === 'anilist' || !state.dataSource;
-  const ms = active ? (attempt === 0 ? 6500 : 4500) : 4000;
+  const ms = active ? (attempt === 0 ? 10000 : 8000) : 4000;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try {
@@ -2601,11 +2628,19 @@ function setConn(kind) {
   $('#connText').textContent = kind === 'online' ? 'AniList' : kind === 'offline' ? 'офлайн' : 'загрузка';
 }
 function toast(message, kind = 'ok') {
+  const root = $('#toasts');
+  if (!root) return;
+  const text = String(message || '');
+  const existing = Array.from(root.children).find(el => el.dataset.msg === text && !el.classList.contains('out'));
+  if (existing) { existing.classList.remove('out'); clearTimeout(Number(existing.dataset.timer)); const t = setTimeout(() => { existing.classList.add('out'); setTimeout(() => existing.remove(), 220); }, 2400); existing.dataset.timer = String(t); return; }
+  while (root.children.length >= 3) root.firstElementChild.remove();
   const el = document.createElement('div');
   el.className = 'toast' + (kind === 'err' ? ' err' : '');
-  el.textContent = message;
-  $('#toasts').appendChild(el);
-  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 220); }, 2600);
+  el.dataset.msg = text;
+  el.textContent = text;
+  root.appendChild(el);
+  const timer = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 220); }, 2400);
+  el.dataset.timer = String(timer);
 }
 function showOffline(title, text, hint) {
   $('#offlineBanner').hidden = false;
@@ -2724,6 +2759,7 @@ function renderGrid() {
   const list = isCatalog ? groups : libraryItems();
   const grid = $('#grid');
   document.body.dataset.view = state.view;
+  document.body.classList.toggle('has-query', !!state.q.trim());
   const hintEl = $('#hintLine');
   if (hintEl && !state.offline) hintEl.textContent = 'Клик по карточке — подробнее';
 
@@ -2735,14 +2771,14 @@ function renderGrid() {
     const emptyText = state.emptyHint || (state.offline && isCatalog
       ? 'Проверьте соединение и попробуйте ещё раз.'
       : state.q ? 'Попробуйте другое название или проверьте раскладку — поиск понимает и русский, и английский.'
-      : state.view === 'favorites' ? 'Нажмите ♥ на карточке — тайтл появится здесь и сохранится в браузере.'
-      : state.view === 'watched' ? 'Отмечайте серии в карточке тайтла — прогресс будет виден здесь.'
-      : 'Проверьте соединение и обновите страницу.');
+      : state.view === 'favorites' ? 'Нажмите ♥ на карточке — тайтл появится здесь и сохранится.'
+      : state.view === 'watched' ? 'Отмечайте тайтлы кнопкой «Отметить просмотренным» — они появятся здесь.'
+      : 'Проверьте соединение и обновите каталог.');
     const hasFilter = !!(state.q || state.genres.length || state.year || state.format || state.status);
-    const action = !isCatalog && !hasFilter ? 'go-catalog' : (hasFilter && !(state.offline && isCatalog)) ? 'reset' : 'retry';
-    const actionLabel = action === 'go-catalog' ? 'Перейти в каталог' : action === 'reset' ? 'Сбросить фильтры' : 'Повторить загрузку';
-    const settingsBtn = (isCatalog && !settings.shikimori && (state.offline || /Shikimori/.test(String(state.emptyHint || ''))))
-      ? `<button class="btn btn-primary btn-sm" type="button" data-sync="open">Открыть настройки</button>` : '';
+    const onlyQuery = !!(state.q && !state.genres.length && !state.year && !state.format && !state.status);
+    const action = !isCatalog && !hasFilter ? 'go-catalog' : onlyQuery && !(state.offline && isCatalog) ? 'clear-search' : (hasFilter && !(state.offline && isCatalog)) ? 'reset' : 'retry';
+    const actionLabel = action === 'go-catalog' ? 'Перейти в каталог' : action === 'clear-search' ? 'Очистить поиск' : action === 'reset' ? 'Сбросить фильтры' : 'Повторить загрузку';
+    const settingsBtn = '';
     grid.innerHTML = `<div class="empty">
       <div class="empty-ico">${ICON.search}</div>
       <h3>${esc(emptyTitle)}</h3>
@@ -2754,12 +2790,14 @@ function renderGrid() {
   }
 
   const n = list.length;
-  $('#resultCount').textContent = isCatalog
+  $('#resultCount').textContent = (!n && state.offline && isCatalog) ? '' : (isCatalog
     ? `Загружено ${n} ${plural(n, ['тайтл', 'тайтла', 'тайтлов'])}`
-    : `${n} ${plural(n, ['тайтл', 'тайтла', 'тайтлов'])}`;
+    : `${n} ${plural(n, ['тайтл', 'тайтла', 'тайтлов'])}`);
   if (!state.offline) {
     const active = state.genres.length || state.year || state.format || state.status;
     $('#modeNote').textContent = active ? '· фильтры активны' : '';
+  } else if (!n) {
+    $('#modeNote').textContent = '';
   }
   $('#sentinel').hidden = !(isCatalog && state.hasNext && !state.offline && !state.loading);
   $('#endNote').hidden = !(isCatalog && !state.hasNext && n > 0 && !state.offline && n > 6);
@@ -2773,8 +2811,8 @@ function renderViewHead(count) {
   if (state.view === 'catalog') { head.hidden = true; return; }
   head.hidden = false;
   head.innerHTML = state.view === 'favorites'
-    ? `<h2>Избранное</h2><p>${count} ${plural(count, ['тайтл', 'тайтла', 'тайтлов'])} сохранено в этом браузере</p>`
-    : `<h2>Просмотрено</h2><p>${count} ${plural(count, ['тайтл', 'тайтла', 'тайтлов'])} с отмеченными сериями</p>`;
+    ? `<h2>Избранное</h2><p>${count} ${plural(count, ['тайтл', 'тайтла', 'тайтлов'])} в избранном</p>`
+    : `<h2>Просмотрено</h2><p>${count} ${plural(count, ['тайтл', 'тайтла', 'тайтлов'])} отмечено как просмотренное</p>`;
 }
 
 function updateCounts() {
@@ -2976,12 +3014,14 @@ function toggleDone(m, members) {
 function renderHero(items) {
   if (Array.isArray(items)) state.hero = items;
   const hero = $('#hero');
+  if (state.offline && !state.hero.length) { hero.hidden = true; return; }
+  hero.hidden = false;
   const m = state.hero[state.heroIdx];
   if (!m) {
     const off = state.offline;
     const phTitle = off ? (settings.shikimori ? 'Shikimori не отвечает' : 'AniList не загрузился') : 'Каталог аниме';
     const phDesc = off
-      ? (settings.shikimori ? 'Проверьте соединение и нажмите «Повторить».' : 'Проверьте соединение или включите Shikimori в настройках — тогда каталог заработает.')
+      ? 'Проверьте соединение и нажмите «Повторить».'
       : 'Подгружаем каталог: обложки, описания, сезоны и серии появятся через мгновение.';
     hero.innerHTML = `<div class="hero-card"><div class="hero-media" style="background:linear-gradient(120deg,#241a45,#3a1030 60%,#0c2b2b)"></div>
       <div class="hero-body"><span class="eyebrow"><i></i>Aniverse</span><h2 class="hero-title">${esc(phTitle)}</h2>
@@ -3089,14 +3129,15 @@ async function loadHero() {
   }
 }
 
-async function loadPage(append) {
+async function loadPage(append, silent) {
   if (state.loading) { if (!append) state.pendingRefresh = true; return; }
   if (append && !state.hasNext) return;
   state.loading = true;
   if (!append) {
     state.page = 0;
     state.hasNext = true;
-    if (!state.items.length) renderSkeletons();
+    if (!state.items.length && !silent) renderSkeletons();
+    else if (silent !== true) { const g = $('#grid'); if (g) g.classList.add('is-loading'); }
   } else $('#sentinel').hidden = false;
   const page = (append ? state.page : 0) + 1;
   const loadEpoch = state.epoch || 0;
@@ -3147,83 +3188,105 @@ async function loadPage(append) {
   } catch (err) {
     if ((state.epoch || 0) !== loadEpoch || settings.shikimori) return;
     const kind = err && err.kind;
+    const offlineMsg = kind === 'rate'
+      ? 'AniList временно ограничил частоту запросов. Попробуйте ещё раз через минуту.'
+      : 'AniList временно недоступен. Проверьте интернет-соединение и попробуйте ещё раз.';
     if (kind === 'rate' || kind === 'client') {
-      const msg = kind === 'rate' ? 'AniList временно ограничил запросы — попробуйте через минуту' : ('Не удалось загрузить каталог: ' + (err.message || 'ошибка запроса'));
-      toast(msg, 'err');
-      if (!append && !state.items.length) {
+      toast(offlineMsg, 'err');
+      if (!append) {
         state.offline = true;
-        state.emptyHint = msg;
+        state.hasNext = false;
+        state.emptyHint = offlineMsg;
         setConn('offline');
-        renderGrid();
-        renderHero();
-        scheduleOfflineRetry();
-      } else if (!append) renderGrid();
-      return;
-    }
-    if (!append && !settings.shikimori && (kind === 'timeout' || kind === 'network')) {
-      aliHadError = true;
-      setShikimoriEnabled(true, { auto: true });
+        showOffline('AniList временно ограничил запросы', offlineMsg, 'Нажмите «Повторить» через минуту');
+        if (!state.items.length) { renderGrid(); renderHero(); } else { renderGrid(); renderHero(); }
+        scheduleOfflineRetry(60000);
+      }
       return;
     }
     aliHadError = true;
     if (!append) {
-      showSrcHint('AniList не загрузился — включите Shikimori в настройках<button type="button" data-settings="open-settings">Настройки</button>', 'warn');
+      clearSrcHint();
       setConn('offline');
-      if (!state.items.length) handleOffline();
-      else {
+      if (!state.items.length) {
+        handleOffline(offlineMsg);
+      } else {
         state.offline = true;
         state.hasNext = false;
-        showOffline('AniList не загрузился', 'Проверьте соединение или включите Shikimori в настройках.', 'AniList не загрузился — включите Shikimori в настройках');
+        showOffline('AniList не загрузился', 'Показаны сохранённые тайтлы. Можно повторить попытку — приложение не переключает каталог само.', 'Нажмите «Повторить», чтобы загрузить свежие данные');
         renderGrid();
         scheduleOfflineRetry();
       }
     } else {
-      toast('Не удалось подгрузить ещё. Проверьте соединение и попробуйте снова.', 'err');
+      toast('Не удалось подгрузить ещё тайтлы. Попробуйте ещё раз чуть позже.', 'err');
     }
   } finally {
     state.loading = false;
+    const gEl = $('#grid'); if (gEl) gEl.classList.remove('is-loading');
     $('#sentinel').hidden = !(state.view === 'catalog' && state.hasNext && !state.offline && state.items.length > 0);
     if (state.pendingRefresh) { state.pendingRefresh = false; refresh(); }
   }
 }
 
-function scheduleOfflineRetry() {
+function scheduleOfflineRetry(ms) {
   if (scheduleOfflineRetry.timer) return;
   scheduleOfflineRetry.timer = setTimeout(() => {
     scheduleOfflineRetry.timer = null;
     if (state.offline && !state.loading) {
       state.anilistDown = false; anilistDownAt = 0;
-      refresh();
+      loadPage(false, true);
     }
-  }, 15000);
+  }, Number(ms) || 15000);
 }
 
-function handleOffline() {
+function filterOfflineItems(list) {
+  let out = Array.isArray(list) ? list.filter(Boolean) : [];
+  const q = String(state.q || '').trim().toLowerCase();
+  if (q) {
+    out = out.filter(m => {
+      const t = String(titleOf(m) || '').toLowerCase();
+      const en = String(m.title?.romaji || m.title?.english || '').toLowerCase();
+      const loc = String(locCache[m.id]?.t || '').toLowerCase();
+      return t.includes(q) || en.includes(q) || loc.includes(q);
+    });
+  }
+  if (state.genres.length) out = out.filter(m => state.genres.every(g => (m.genres || []).includes(g)));
+  if (state.year) out = out.filter(m => String(m.seasonYear || '') === String(state.year));
+  if (state.format) out = out.filter(m => (m.format || '') === state.format);
+  if (state.status) out = out.filter(m => (m.status || '') === state.status);
+  return out;
+}
+
+function handleOffline(customMsg) {
   state.offline = true;
   state.hasNext = false;
   const cache = store.read(K.cache, null);
   const all = cache && Array.isArray(cache.items) ? cache.items : [];
   let cached = all.filter(x => x && (settings.shikimori ? !!x.isShikimori : !x.isShikimori));
   if (!cached.length) cached = all.filter(x => x && !x.isLocal);
+  cached = filterOfflineItems(cached);
   state.items = cached;
   indexFranchise(state.items);
-  state.emptyHint = settings.shikimori
-    ? 'Shikimori не отвечает. Проверьте соединение или повторите загрузку.'
-    : 'AniList не загрузился. Проверьте соединение или включите Shikimori в настройках.';
+  const noConnMsg = customMsg || (settings.shikimori
+    ? 'Shikimori временно недоступен. Проверьте интернет и нажмите «Повторить».'
+    : 'AniList временно недоступен. Проверьте интернет и нажмите «Повторить».');
+  state.emptyHint = cached.length ? 'Нет связи с каталогом — показаны сохранённые тайтлы.'
+    : (state.q || state.genres.length || state.year || state.format || state.status ? 'Среди сохранённых тайтлов ничего не нашлось — попробуйте изменить запрос или фильтры.' : noConnMsg);
   renderGrid();
   const heroOk = state.hero.length && state.hero.some(x => x && cached.some(c => c.id === x.id));
   if (!heroOk) { state.hero = []; state.heroIdx = 0; state.heroSource = ''; }
   renderHero();
   showOffline(
     settings.shikimori ? 'Shikimori не отвечает' : 'AniList не загрузился',
-    settings.shikimori ? 'Проверьте соединение — каталог Shikimori сейчас недоступен.' : 'Проверьте соединение или включите Shikimori в настройках.',
-    settings.shikimori ? 'Shikimori недоступен' : 'AniList не загрузился — включите Shikimori в настройках'
+    cached.length ? 'Показаны сохранённые тайтлы. Нажмите «Повторить», чтобы загрузить свежие данные.' : noConnMsg,
+    'Нажмите «Повторить», чтобы попробовать снова'
   );
   scheduleOfflineRetry();
 }
 
 async function refresh() {
   if (state.loading) { state.pendingRefresh = true; return; }
+  if (state.offline && state.view === 'catalog') { handleOffline(); return; }
   const q = state.q.trim();
   if (!settings.shikimori && q && /[а-яё]/i.test(q) && !ruIdsFor(q).length) {
     const ids = await resolveRuQuery(q);
@@ -3463,8 +3526,8 @@ function kodikTranslationKey(pick) {
   if (!tr) return '';
   return (tr.id != null ? String(tr.id) : '') + '|' + String(tr.title || '');
 }
-let playerSource = store.read('aniverse.player.v1', 'kodik');
-if (!['kodik', 'kinobox'].includes(playerSource)) playerSource = 'kodik';
+let playerSource = store.read('aniverse.player.v1', (typeof window !== 'undefined' && window.aniverseDesktop) ? 'kodik' : 'clean');
+if (!['clean', 'kodik', 'kinobox'].includes(playerSource)) playerSource = 'clean';
 
 function updatePlayerTabs() {
   $$('[data-mact="ptab"]', $('#sheet')).forEach(b => {
@@ -3475,13 +3538,14 @@ function updatePlayerTabs() {
 }
 
 function setPlayerSource(src, silent, persist = true) {
-  if (!['kodik', 'kinobox'].includes(src)) return;
+  if (!['clean', 'kodik', 'kinobox'].includes(src)) return;
   playerSource = src;
   if (persist !== false) store.write('aniverse.player.v1', src);
   if (state.modal) state.modal.kpMounted = '';
+  if (DESKTOP) { playerSource = 'kodik'; store.write('aniverse.player.v1', 'kodik'); }
   updatePlayerTabs();
   mountPlayer();
-  if (!silent) toast(src === 'kodik' ? 'Включён плеер Kodik' : 'Включён запасной плеер Kinobox');
+  if (!silent) toast(src === 'kodik' ? 'Включён плеер Kodik' : (src === 'clean' ? 'Включён плеер без рекламы' : 'Включён запасной плеер Kinobox'));
 }
 
 function mountPlayer() {
@@ -3496,11 +3560,14 @@ function mountPlayer() {
   updatePlayerMeta();
   updatePlayerTabs();
   if (showManual) return;
-  if (playerSource === 'kinobox') mountKinobox();
+  if (playerSource === 'clean' && !DESKTOP) mountCleanPlayer();
+  else if (playerSource === 'kinobox' && !DESKTOP) mountKinobox();
   else mountKodik();
 }
 
 async function mountKodik() {
+  stopCleanPlayer();
+  if (DESKTOP && playerSource === 'clean') playerSource = 'kodik';
   const st = state.modal;
   if (!st) return;
   const el = $('#player-container');
@@ -3692,6 +3759,8 @@ function loadKinoboxOnce() {
 }
 
 async function mountKinobox() {
+  stopCleanPlayer();
+  if (DESKTOP) { playerSource = 'kodik'; mountKodik(); return; }
   const st = state.modal;
   if (!st) return;
   const el = $('#player-container');
@@ -3861,6 +3930,7 @@ async function openModal(id) {
 
 function closeModal() {
   const overlay = $('#overlay');
+  stopCleanPlayer();
   const frame = $('#player-container iframe');
   if (frame) { try { frame.src = 'about:blank'; } catch (e) {} }
   const localVid = $('#dlVideo');
@@ -3917,6 +3987,7 @@ function switchPart(id) {
 }
 
 function openPlayerTab() {
+  if (playerSource === 'clean') { toast('Плеер без рекламы работает прямо на странице', 'err'); return; }
   const src = document.querySelector('#player-container iframe')?.src;
   if (!src) { toast('Плеер ещё не загрузился', 'err'); return; }
   window.open(src, '_blank', 'noopener');
@@ -3924,7 +3995,155 @@ function openPlayerTab() {
 
 function nextPlayerSource() {
   if (playerSource === 'kodik') return nextKodikSource();
+  if (playerSource === 'clean') { setPlayerSource('kinobox'); return; }
   toast('В запасном плеере доступен один рабочий источник — datavex', 'err');
+}
+
+let cleanHls = null;
+function stopCleanPlayer() {
+  if (cleanHls) { try { cleanHls.destroy(); } catch (e) {} cleanHls = null; }
+  const v = document.querySelector('#player-container video.clean-video');
+  if (v) { try { v.pause(); } catch (e) {} }
+}
+let hlsLoaderPromise = null;
+function loadHlsJs() {
+  try { if (window.Hls) return Promise.resolve(window.Hls); } catch (e) {}
+  if (hlsLoaderPromise) return hlsLoaderPromise;
+  hlsLoaderPromise = new Promise(resolve => {
+    let done = false;
+    const finish = (ok) => { if (done) return; done = true; resolve(ok ? (window.Hls || null) : null); };
+    const s = document.createElement('script');
+    try { s.src = new URL('vendor/hls.min.js', document.baseURI).href; } catch (e) { s.src = 'vendor/hls.min.js'; }
+    s.async = true;
+    s.onload = () => finish(!!window.Hls);
+    s.onerror = () => finish(false);
+    setTimeout(() => finish(!!window.Hls), 12000);
+    document.head.appendChild(s);
+  });
+  return hlsLoaderPromise;
+}
+function datavexSeasons(html) {
+  const at = html.indexOf('seasons:');
+  if (at < 0) return null;
+  const i = html.indexOf('[', at);
+  if (i < 0) return null;
+  let depth = 0, inStr = false, esc = false, end = -1;
+  for (let j = i; j < html.length; j++) {
+    const ch = html[j];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+    } else if (ch === '"') inStr = true;
+    else if (ch === '[') depth++;
+    else if (ch === ']') { depth--; if (depth === 0) { end = j; break; } }
+  }
+  if (end < 0) return null;
+  try { const arr = JSON.parse(html.slice(i, end + 1)); return Array.isArray(arr) ? arr : null; } catch (e) { return null; }
+}
+async function mountCleanPlayer() {
+  stopCleanPlayer();
+  const st = state.modal;
+  if (!st) return;
+  const el = $('#player-container');
+  if (!el) return;
+  const m = st.media;
+  const kp = kpFor(m.id) || franchiseKpFor(m.id);
+  const isSeries = isSeriesPart(m);
+  const seasonNo = isSeries ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : 0;
+  const nav = playerNav(m);
+  const ep = nav.explicit ? nav.episode : 1;
+  const mode = 'clean:' + m.id + ':' + (kp || '') + ':' + seasonNo + ':' + ep;
+  if (st.kpMounted === mode && el.querySelector('video,iframe')) return;
+  st.kpMounted = mode;
+  el.classList.remove('kinobox');
+  const meta = $('.player-meta > span', $('#sheet'));
+  const fail = (text, toastText) => {
+    el.innerHTML = '<div class="player-fail-inline">' + esc(text) + '</div>';
+    if (toastText) toast(toastText, 'err');
+  };
+  if (!kp) {
+    fail('Для плеера без рекламы нужен ID Кинопоиска — нажмите «Указать ID» или выберите Kodik.', 'Укажите ID Кинопоиска для плеера без рекламы');
+    if (meta) meta.textContent = 'Плеер без рекламы · нужен ID Кинопоиска';
+    return;
+  }
+  el.innerHTML = '<div class="player-fail-inline">Загружаем плеер без рекламы…</div>';
+  let html = '', fetchOk = false;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 9000);
+    let res;
+    try { res = await fetch('https://api.datavex.ws/embed/movie/' + encodeURIComponent(kp), { headers: { Accept: 'text/html' }, signal: ctrl.signal }); }
+    finally { clearTimeout(timer); }
+    if (res.ok) { html = await res.text(); fetchOk = true; }
+  } catch (e) {}
+  if (!el.isConnected || state.modal !== st || st.kpMounted !== mode) return;
+  if (!fetchOk) {
+    fail('Плеер без рекламы недоступен для этого тайтла — переключитесь на Kinobox или Kodik.', 'Плеер без рекламы не загрузился — попробуйте Kinobox');
+    if (meta) meta.textContent = 'Плеер без рекламы · источник не ответил';
+    return;
+  }
+  const seasons = datavexSeasons(html) || [];
+  let pickSeason = seasons.find(s => s && Number(s.season) === Number(seasonNo) && Array.isArray(s.episodes) && s.episodes.length);
+  if (!pickSeason) pickSeason = seasons.find(s => s && Array.isArray(s.episodes) && s.episodes.length);
+  let epi = null;
+  if (pickSeason) {
+    const list = pickSeason.episodes;
+    epi = list.find(e => e && Number(e.episode) === Number(ep)) || list[Math.min(Math.max(0, Number(ep) - 1), list.length - 1)];
+  }
+  if (!epi || !epi.hls) {
+    fail('В источнике нет этой серии — выберите другой сезон/серию или откройте Kinobox.', 'Серия не найдена у плеера без рекламы');
+    if (meta) meta.textContent = 'Плеер без рекламы · серия не найдена';
+    return;
+  }
+  const src = String(epi.hls).replace(/&amp;/g, '&');
+  st.cleanSrc = src;
+  const poster = String(epi.poster || coverOf(m) || '');
+  el.innerHTML = '<video class="clean-video" id="cleanVideo" controls playsinline preload="metadata" poster="' + esc(poster) + '"></video>';
+  const video = $('#cleanVideo', el);
+  if (!video) return;
+  const onFatal = () => {
+    if (state.modal !== st || st.kpMounted !== mode) return;
+    stopCleanPlayer();
+    fail('Не удалось воспроизвести поток — нажмите «Перезагрузить плеер» или выберите Kinobox.', 'Поток не воспроизвёлся — попробуйте Kinobox');
+    if (meta) meta.textContent = 'Плеер без рекламы · ошибка воспроизведения';
+  };
+  let played = false;
+  const startNative = async () => {
+    if (played) return; played = true;
+    const HlsCtor = await loadHlsJs();
+    if (!el.isConnected || state.modal !== st || st.kpMounted !== mode) return;
+    if (HlsCtor && HlsCtor.isSupported && HlsCtor.isSupported()) {
+      const hls = new HlsCtor({ enableWorker: true });
+      cleanHls = hls;
+      let retried = false;
+      hls.on(HlsCtor.Events.ERROR, (ev, data) => {
+        if (!data || !data.fatal) return;
+        if (!retried && data.type === HlsCtor.ErrorTypes.NETWORK_ERROR) { retried = true; try { hls.startLoad(); return; } catch (e) {} }
+        onFatal();
+      });
+      hls.on(HlsCtor.Events.MANIFEST_PARSED, () => {
+        try {
+          if (hls.audioTracks && hls.audioTracks.length > 1) {
+            const idx = hls.audioTracks.findIndex(t => /rus|ru/i.test(String((t && t.lang) || '') + ' ' + String((t && t.name) || '')));
+            if (idx >= 0) hls.audioTrack = idx;
+          }
+        } catch (e) {}
+        try { video.play().catch(() => {}); } catch (e) {}
+      });
+      hls.loadSource(src);
+      hls.attachMedia(video);
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = src;
+      try { video.play().catch(() => {}); } catch (e) {}
+    } else {
+      onFatal();
+    }
+  };
+  startNative();
+  const labels = epi.audio && Array.isArray(epi.audio.names) ? epi.audio.names.filter(Boolean) : [];
+  const seasonLabel = isSeries ? ('Сезон ' + ((pickSeason && pickSeason.season) || seasonNo) + ' · серия ' + (epi.episode != null ? epi.episode : ep)) : 'Фильм';
+  if (meta) meta.innerHTML = 'Плеер без рекламы · datavex · ' + esc(seasonLabel) + (labels.length ? '<br><small>' + esc(labels.join(' · ')) + '</small>' : '') + '<br><small>ID Кинопоиска: ' + esc(kp) + '</small>';
 }
 function saveKp() {
   const st = state.modal;
@@ -3956,7 +4175,14 @@ function applyPlayerNav() {
   const seasonMap = seasonNumberMap(members);
   const currentSeason = seasonMap.get(st.media.id) || defaultSeasonFor(st.media) || 1;
   let season = Math.max(1, Math.min(99, Number(seasonEl.value) || currentSeason));
-  const episode = Math.max(1, Math.min(9999, Number(epEl.value) || 1));
+  let episode = Math.max(1, Math.min(9999, Number(epEl.value) || 1));
+  const epsCount = Number(st.media.episodes) || 0;
+  if (isSeriesPart(st.media) && epsCount && episode > epsCount) {
+    toast(`В этом сезоне ${epsCount} ${plural(epsCount, ['серия', 'серии', 'серий'])} — проверьте номер`, 'err');
+    episode = Math.min(episode, epsCount) || 1;
+    epEl.value = episode;
+    epEl.focus();
+  }
   if (isSeriesPart(st.media) && season !== currentSeason) {
     const target = members.filter(isSeriesPart).find(x => (seasonMap.get(x.id) || 1) === season);
     if (target && target.id !== st.media.id) {
@@ -3969,9 +4195,10 @@ function applyPlayerNav() {
     }
     season = currentSeason;
   }
+  if (season !== currentSeason) season = currentSeason;
   seasonEl.value = season;
   epEl.value = episode;
-  saveProgress({ season, episode });
+  saveProgress({ season, episode: isSeriesPart(st.media) && (Number(st.media.episodes) || 0) ? Math.min(episode, Number(st.media.episodes)) : episode });
   renderRecent();
   if (playerSource === 'kodik') {
     st.kpMounted = '';
@@ -3996,6 +4223,7 @@ function applyPlayerNav() {
 function renderModal() {
   const st = state.modal;
   if (!st) return;
+  stopCleanPlayer();
   const keepPlayerNode = st.keepPlayerNode || null;
   const m = st.media;
   const isDl = !!st.downloaded;
@@ -4017,16 +4245,16 @@ function renderModal() {
   const facts = isDl ? [
     ['Год', m.seasonYear || '—', 'year'],
     ['Формат', FORMAT_SHORT[m.format] || m.format || '—', 'format'],
-    ['Скачано серий', dlItems.length ? String(dlItems.length) + (m.episodes ? ' из ' + m.episodes : '') : '—', 'episodes'],
-    ['Длительность серии', m.duration ? m.duration + ' мин' : '—', 'duration'],
+    [m.format === 'MOVIE' ? 'Скачано' : 'Скачано серий', m.format === 'MOVIE' ? (dlItems.length ? 'да' : 'нет') : (dlItems.length ? String(dlItems.length) + (m.episodes ? ' из ' + m.episodes : '') : '—'), 'episodes'],
+    [m.format === 'MOVIE' ? 'Длительность' : 'Длительность серии', m.duration ? m.duration + ' мин' : '—', 'duration'],
     ['Озвучка', dlVoices || '—', 'voice'],
     ['Статус', statusRu || '—', 'status'],
     ['Рейтинг', m.averageScore ? scoreText(m) + ' / 10' : '—', 'score']
   ] : [
     ['Год', m.seasonYear || '—', 'year'],
     ['Формат', FORMAT_SHORT[m.format] || m.format || '—', 'format'],
-    ['Серии', m.episodes ? String(m.episodes) : 'неизвестно', 'episodes'],
-    ['Длительность серии', m.duration ? m.duration + ' мин' : '—', 'duration'],
+    ['Серии', m.episodes ? `${m.episodes} ${plural(Number(m.episodes), ['серия', 'серии', 'серий'])}` : 'неизвестно', 'episodes'],
+    [m.format === 'MOVIE' ? 'Длительность' : 'Длительность серии', m.duration ? m.duration + ' мин' : '—', 'duration'],
     ['Статус', statusRu || '—', 'status'],
     ['Студия', studio || '—', 'studio'],
     ['Рейтинг', m.averageScore ? scoreText(m) + ' / 10' : '—', 'score']
@@ -4037,9 +4265,12 @@ function renderModal() {
   const kp = isDl ? '' : kpFor(m.id);
   const manualVisible = st.editingKp;
   const nav = isDl ? { season: 1, episode: 1, savedSeason: 0, savedEpisode: 0, explicit: false } : playerNav(m);
+  const pTabs = DESKTOP
+    ? '<span class="p-tab is-on" aria-current="true">Kodik · без рекламы</span>'
+    : '<button type="button" class="p-tab" data-mact="ptab" data-p="clean">Без рекламы</button><button type="button" class="p-tab" data-mact="ptab" data-p="kodik">Kodik</button><button type="button" class="p-tab" data-mact="ptab" data-p="kinobox">Kinobox</button>';
   const playerHTML = isDl ? '' : `<div class="player">
     <div class="player-bar">
-      <div class="p-ep-row"><span class="p-ep">Плеер</span><button type="button" class="p-tab" data-mact="ptab" data-p="kodik">Kodik</button><button type="button" class="p-tab" data-mact="ptab" data-p="kinobox">Kinobox</button></div>
+      <div class="p-ep-row"><span class="p-ep">Плеер</span>${pTabs}</div>
       ${m.format === 'MOVIE' ? '' : `<div class="p-nav">
         <label class="p-nav-f">сезон<input type="number" min="1" max="99" step="1" value="${nav.savedSeason || ''}" placeholder="авто" data-pnav="season" aria-label="Сезон"></label>
         <label class="p-nav-f">серия<input type="number" min="1" max="9999" step="1" value="${nav.savedEpisode || ''}" placeholder="авто" data-pnav="episode" aria-label="Серия"></label>
@@ -4092,7 +4323,7 @@ function renderModal() {
           ${m.seasonYear ? `<span class="meta-pill">${esc(m.seasonYear)}</span>` : ''}
           ${seasonNo > 1 ? `<span class="meta-pill">Сезон ${seasonNo}</span>` : ''}
           ${m.format ? `<span class="meta-pill">${esc(FORMAT_SHORT[m.format] || m.format)}</span>` : ''}
-          ${m.episodes ? `<span class="meta-pill"><b>${esc(m.episodes)}</b>&nbsp;серий</span>` : ''}
+          ${m.format === 'MOVIE' ? '' : (m.episodes ? `<span class="meta-pill"><b>${esc(m.episodes)}</b>&nbsp;${plural(Number(m.episodes), ['серия', 'серии', 'серий'])}</span>` : '')}
           ${m.averageScore ? `<span class="meta-pill accent">★ ${scoreText(m)}</span>` : ''}
           ${m.status ? `<span class="meta-pill${m.status === 'RELEASING' ? ' live' : ''}">${esc(statusRu || m.status)}</span>` : ''}
         </div>
@@ -4429,7 +4660,8 @@ document.addEventListener('click', (e) => {
     }
     if (action === 'reset') resetAll();
     else if (action === 'go-catalog') { setView('catalog'); }
-    else if (action === 'retry') { state.anilistDown = false; anilistDownAt = 0; hideOffline(); setConn('loading'); refresh(); }
+    else if (action === 'clear-search') { state.q = ''; const si = $('#searchInput'); if (si) si.value = ''; toggleSearchUI(); refresh(); }
+    else if (action === 'retry') { state.anilistDown = false; anilistDownAt = 0; hideOffline(); setConn('loading'); renderSkeletons(); refresh(); }
     else if (action === 'recent-clear') { recent = []; store.write('aniverse.recent.v2', recent); renderRecent(); }
   }
 
@@ -4450,6 +4682,7 @@ document.addEventListener('click', (e) => {
   }
 });
 
+$('#overlay').addEventListener('mousedown', (e) => { if (e.target && e.target.id === 'overlay') closeModal(); });
 $('#overlay').addEventListener('keydown', (e) => {
   const st = state.modal;
   if (e.key === 'Escape') {
@@ -4513,7 +4746,11 @@ function buildSyncPayload() {
   };
 }
 function applySyncPayload(data) {
-  if (!data || typeof data !== 'object') throw new Error('bad');
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('bad');
+  for (const key of ['lib', 'progress']) {
+    if (data[key] != null && (typeof data[key] !== 'object' || Array.isArray(data[key]))) throw new Error('bad');
+  }
+  if (data.recent != null && !Array.isArray(data.recent)) throw new Error('bad');
   const curLib = store.read(K.lib, {}) || {};
   const curProg = store.read(K.progress, {}) || {};
   const curRecent = store.read('aniverse.recent.v2', []) || [];
@@ -4761,7 +4998,7 @@ async function probeAniList() {
   aliProbeBusy = true;
   let ok = false;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 4500);
+  const timer = setTimeout(() => ctrl.abort(), 9000);
   try {
     const res = await fetch(API, {
       method:'POST',
@@ -4780,10 +5017,11 @@ async function probeAniList() {
   aliProbeState = ok;
   updateSettingsUI();
 }
-function setShikimoriEnabled(on, opts = {}) {
+function setShikimoriEnabled(on) {
   const val = !!on;
   if (settings.shikimori === val) { updateSettingsUI(); return; }
   settings.shikimori = val;
+  settings.manual = true;
   saveSettings();
   aliProbeState = null;
   aliHadError = false;
@@ -4809,7 +5047,7 @@ function setShikimoriEnabled(on, opts = {}) {
   renderHero();
   refresh();
   if (val) setTimeout(() => { if (settings.shikimori) probeAniList(); }, 2500);
-  toast(opts.auto ? 'AniList не отвечает — автоматически включён Shikimori' : (val ? 'Включён Shikimori — AniList отключён' : 'Включён AniList — Shikimori отключён'));
+  toast(val ? 'Включён Shikimori — AniList отключён' : 'Включён AniList — Shikimori отключён');
 }
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-settings]');
@@ -4892,13 +5130,16 @@ function updRender() {
   const cur = d.current || '';
   const ver = latest.version || cur;
   const openState = UPD.state || 'idle';
-  if (badge) badge.textContent = mode === 'update' ? 'Доступно обновление' : 'Aniverse · что нового';
-  if (title) title.textContent = mode === 'update' ? 'Найдено обновление' : `Что нового в версии ${ver}`;
+  const isUptodate = openState === 'uptodate';
+  if (badge) badge.textContent = isUptodate ? 'Обновления' : (mode === 'update' ? 'Доступно обновление' : 'Aniverse · что нового');
+  if (title) title.textContent = isUptodate ? 'Установлена последняя версия' : (mode === 'update' ? 'Найдено обновление' : `Что нового в версии ${ver}`);
   if (sub) {
-    if (mode === 'update') {
-      sub.innerHTML = `Ваша версия <b>${esc(cur)}</b>, новая — <b>${esc(ver)}</b>. Загрузка пойдёт в фоне и не остановится, если закрыть карточку.`;
+    if (isUptodate) {
+      sub.innerHTML = `У вас установлена версия <b>${esc(cur)}</b> — это последняя доступная версия Aniverse.`;
+    } else if (mode === 'update') {
+      sub.innerHTML = `Ваша версия <b>${esc(cur)}</b>, новая — <b>${esc(ver)}</b>. Загрузка пойдёт в фоне, окно можно закрыть.`;
     } else {
-      sub.innerHTML = `Установлена последняя версия <b>${esc(cur)}</b>. Вот что появилось в ней.`;
+      sub.innerHTML = `Установлена версия <b>${esc(cur)}</b>. Вот что появилось в ней.`;
     }
   }
   if (notes) notes.innerHTML = updMarkdown(latest.notes || '');
@@ -4923,7 +5164,7 @@ function updRender() {
     const primary = mode === 'update'
       ? (hasAsset ? `<button class="btn btn-primary" type="button" data-upd="update">Обновить до ${esc(ver)}</button>` : `<button class="btn btn-primary" type="button" data-upd="release">Открыть релиз на GitHub</button>`)
       : `<button class="btn btn-primary" type="button" data-upd="close">Понятно</button>`;
-    updSetActions(primary + `<button class="btn btn-ghost" type="button" data-upd="later">Позже</button>` + (latest.htmlUrl ? `<button class="btn btn-ghost" type="button" data-upd="release">Релиз на GitHub</button>` : ''));
+    updSetActions(primary + (mode === 'update' ? `<button class="btn btn-ghost" type="button" data-upd="later">Позже</button>` : '') + (latest.htmlUrl ? `<button class="btn btn-ghost" type="button" data-upd="release">Релиз на GitHub</button>` : ''));
     updSetStatus(mode === 'update' ? 'Обновление можно скачать и установить, не выходя из приложения.' : '');
     const prog = $('#updProgress');
     if (prog) prog.hidden = true;
@@ -4934,7 +5175,7 @@ function showUpdateDialog(info) {
   if (!DESKTOP || !UPD.data) return;
   UPD.info = info || UPD.info || { mode: UPD.data.hasUpdate ? 'update' : 'new' };
   if (UPD.state === 'manifest') UPD.state = 'idle';
-  if (!UPD.state || UPD.state === 'uptodate') UPD.state = 'idle';
+  if (!UPD.state) UPD.state = 'idle';
   UPD.userClosed = false;
   UPD.dockDismissed = false;
   const ov = $('#updOverlay');
@@ -5168,8 +5409,8 @@ function dlFmtSize(bytes) {
   const n = Number(bytes) || 0;
   if (n < 1024) return n + ' Б';
   if (n < 1024 * 1024) return (n / 1024).toFixed(0) + ' КБ';
-  if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' МБ';
-  return (n / 1024 / 1024 / 1024).toFixed(2) + ' ГБ';
+  if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1).replace('.', ',') + ' МБ';
+  return (n / 1024 / 1024 / 1024).toFixed(2).replace('.', ',') + ' ГБ';
 }
 
 function dlCurrentTitle() {
@@ -5317,7 +5558,7 @@ function dlBatchProgress(b) {
   const finished = done + failed;
   let pct = 0;
   if (b.status === 'done') pct = 100;
-  else if (b.status === 'error' || b.cancelled) pct = Math.round(finished / total * 100);
+  else if (b.status === 'error' || b.cancelled) pct = done > 0 && done < total ? Math.round(done / total * 100) : 0;
   else {
     const curFrac = (current && current.status === 'download' && current.total > 0) ? Math.min(1, (Number(current.loaded) || 0) / (Number(current.total) || 1)) : 0;
     pct = Math.max(0, Math.min(99, Math.round(((finished + curFrac) / total) * 100)));
@@ -5361,14 +5602,16 @@ function renderDlDock() {
   document.body.classList.toggle('has-dock', hasDock);
   if (!hasDock) return;
   const title = $('#dlDockTitle');
+  const activeNow = batches.filter(b => b.status === 'active' || b.status === 'starting' || b.status === 'cancelling').length;
+  const updInProgress = UPD.state === 'downloading';
   if (title) {
-    const active = batches.filter(b => b.status === 'active' || b.status === 'starting').length;
-    const updInProgress = UPD.state === 'downloading';
-    if (active) title.textContent = `Загрузки · ${active} в работе`;
-    else if (updInProgress) title.textContent = 'Загрузка обновления';
-    else if (batches.length) title.textContent = 'Загрузки завершены';
+    if (activeNow || updInProgress) title.textContent = `Загрузки · ${activeNow + (updInProgress ? 1 : 0)} в работе`;
+    else if (batches.some(b => b.status === 'done')) title.textContent = 'Загрузки завершены';
+    else if (batches.some(b => b.status === 'error')) title.textContent = 'Ошибка загрузки';
     else if (updHtml) title.textContent = UPD.state === 'done' ? 'Обновление готово' : 'Обновление';
   }
+  const hideBtn = $('#dlDock .dl-dock-head > button');
+  if (hideBtn) hideBtn.hidden = activeNow > 0 || updInProgress;
   const updBox = $('#dlDockUpd');
   if (updBox) updBox.innerHTML = updHtml + pendingHtml;
   const list = $('#dlDockList');
@@ -5730,7 +5973,7 @@ async function refreshDownloads() {
     state.downloadsFiles = (res && res.files) || [];
     state.downloadsError = '';
   } catch (e) {
-    state.downloadsError = 'Не удалось прочитать папку библиотеки. Проверьте доступ к папке и нажмите «Проверить» в настройках.';
+    state.downloadsError = 'Не удалось прочитать папку библиотеки. Проверьте доступ к папке и нажмите «Открыть папку».';
   }
   state.downloadsLoaded = true;
   const count = (state.downloadsFiles || []).length;
@@ -6075,6 +6318,7 @@ async function deleteDownloadedTitle(titleKey, titleName) {
     return false;
   }
   if (state.modal && state.modal.downloaded) closeModal();
+  Object.keys(dlState.batches).forEach(k => { const b = dlState.batches[k]; if (b && b.titleName === name && b.status !== 'active' && b.status !== 'starting') { delete dlState.batches[k]; dlState.batchOrder = dlState.batchOrder.filter(x => x !== k); } });
   await refreshDownloads();
   if (state.view === 'downloads') renderGrid();
   renderDlJobs();
@@ -6085,6 +6329,7 @@ async function deleteDownloadedTitle(titleKey, titleName) {
 async function deleteDownloadedEpisode(rel) {
   const item = findDownloadedItem(rel);
   if (!item) return false;
+  const vid = $('#dlVideo'); if (vid) { try { vid.pause(); } catch (e) {} }
   const ok = await uiConfirm({ title: 'Удалить серию?', text: `Файл «${item.name}» будет удалён с компьютера.`, okLabel: 'Удалить' });
   if (!ok || !DESKTOP || typeof DESKTOP.deleteDownloaded !== 'function') return false;
   const res = await DESKTOP.deleteDownloaded({ rel }).catch(() => ({ ok: false, error: 'network' }));
@@ -6310,8 +6555,9 @@ if (importInputEl) {
       const text = await file.text();
       const parsed = JSON.parse(text);
       const payload = parsed && parsed.aniverse ? parsed.aniverse : parsed;
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload) || (!payload.lib && !payload.progress && !payload.recent)) throw new Error('bad-format');
       const res = applySyncPayload(payload);
-      setSyncStatus(`Готово: ${res.titles} ${plural(res.titles, ['тайтл', 'тайтла', 'тайтлов'])}, ${res.progress} с прогрессом.`);
+      setSyncStatus(`Готово: ${res.titles} ${plural(res.titles, ['тайтл', 'тайтла', 'тайтлов'])}, ${res.progress} ${plural(res.progress, ['тайтл', 'тайтла', 'тайтлов'])} с прогрессом.`);
       toast('Коллекция загружена');
     } catch (err) {
       setSyncStatus('Файл не подошёл — нужен JSON, сохранённый кнопкой «Скачать файл».', true);
@@ -6389,6 +6635,7 @@ if (bootItems.length && !bootFilters && state.sort === 'POPULARITY_DESC') {
 }
 loadAnimeTitles();
 refresh();
+if (typeof window.__imgWatch === 'function') window.__imgWatch();
 initDesktopDownloads();
 initDesktopUpdates();
 setInterval(() => { if (settings.shikimori && !document.hidden) probeAniList(); }, 60000);

@@ -243,8 +243,9 @@ function startLocalServer() {
           }
           res.writeHead(200, { ...baseHeaders, 'Content-Length': String(stat.size) });
           if (req.method === 'HEAD') { res.end(); return; }
+          if (process.env.ANIVERSE_SMOKE === '1') console.log('SRV_MEDIA_SEND ' + rel + ' size=' + stat.size);
           const stream = fs.createReadStream(target);
-          stream.on('error', () => { try { res.destroy(); } catch {} });
+          stream.on('error', (e) => { if (process.env.ANIVERSE_SMOKE === '1') console.log('SRV_MEDIA_ERR ' + rel + ' ' + (e && e.message)); try { res.destroy(); } catch {} });
           stream.pipe(res);
           return;
         }
@@ -315,6 +316,29 @@ async function fetchLatestRelease() {
         'Accept': 'application/vnd.github+json'
       },
       signal: ctrl.signal
+    }).catch(async () => {
+      const https = require('https');
+      return await new Promise((resolve, reject) => {
+        const req = https.get('https://api.github.com/repos/NAME-studio/aniverse/releases/latest', {
+          headers: { 'User-Agent': 'Aniverse/' + app.getVersion(), 'Accept': 'application/vnd.github+json', 'Connection': 'close' },
+          timeout: 8000
+        }, (r) => {
+          const chunks = [];
+          r.on('data', (d) => chunks.push(d));
+          r.on('end', () => {
+            const body = Buffer.concat(chunks).toString('utf8');
+            resolve({
+              status: r.statusCode,
+              ok: r.statusCode >= 200 && r.statusCode < 300,
+              json: async () => JSON.parse(body)
+            });
+          });
+          r.on('error', reject);
+        });
+        req.on('timeout', () => { req.destroy(new Error('timeout')); });
+        req.on('error', reject);
+        ctrl.signal.addEventListener('abort', () => req.destroy(new Error('aborted')), { once: true });
+      });
     });
     if (res.status === 404) {
       const localNotes = localChangelogNotes(app.getVersion());
@@ -501,56 +525,74 @@ async function ensureValidCover(url, target, force) {
   return downloadCover(url, target, force);
 }
 
-async function downloadCover(url, target, force) {
-  if (!url) return false;
+async function downloadCover(url, target, force, media) {
+  const meta = media && typeof media === 'object' ? media : null;
+  const rawUrl = String(url || '').trim();
+  const idMal = meta ? (Number(meta.idMal) || (meta.isShikimori ? Number(meta.id) : 0) || 0) : 0;
+  if (!rawUrl && !idMal) return false;
   if (!force && await ensureValidCoverExists(target) === 'ok') return true;
   const candidates = [];
-  if (isPublicHttpUrl(url, false)) {
+  const add = (u) => { if (u && !candidates.includes(u)) candidates.push(u); };
+  if (rawUrl && isPublicHttpUrl(rawUrl, false)) {
     try {
-      const u = new URL(String(url));
-      const direct = String(url).replace(/^http:\/\//i, 'https://');
+      const u = new URL(rawUrl);
+      const direct = rawUrl.replace(/^http:\/\//i, 'https://');
       const proxy = /weserv\.nl$/i.test(u.hostname) ? '' : 'https://images.weserv.nl/?url=' + encodeURIComponent('https://' + u.hostname + u.pathname + u.search);
       if (/shikimori\./i.test(u.hostname) && proxy) {
-        candidates.push(proxy, direct);
+        add(proxy); add(direct);
       } else {
-        candidates.push(direct);
-        if (proxy) candidates.push(proxy);
+        add(direct);
+        if (proxy && !/anilistcdn\.media|s4\.anilist\.co/i.test(u.hostname)) add(proxy);
       }
     } catch {
-      candidates.push(String(url).replace(/^http:\/\//i, 'https://'));
+      add(rawUrl.replace(/^http:\/\//i, 'https://'));
     }
+  } else if (rawUrl && /^https?:\/\//i.test(rawUrl)) {
+    add(rawUrl.replace(/^http:\/\//i, 'https://'));
+  }
+  if (idMal > 0) {
+    add('https://images.weserv.nl/?url=' + encodeURIComponent('shikimori.one/system/animes/original/' + idMal + '.jpg'));
   }
   for (const candidate of candidates) {
-    try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 12000);
-      let res;
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        res = await fetch(candidate, { headers: { 'User-Agent': UA, 'Accept': 'image/*' }, signal: ctrl.signal, redirect: 'follow' });
-      } finally {
-        clearTimeout(timer);
-      }
-      if (!res.ok) continue;
-      const ct = String(res.headers.get('content-type') || '');
-      if (ct && !/^image\//i.test(ct)) continue;
-      const expected = Number(res.headers.get('content-length')) || 0;
-      if (expected > 15 * 1024 * 1024) continue;
-      const buf = Buffer.from(await res.arrayBuffer());
-      if (expected > 0 && buf.length < expected) continue;
-      if (!isValidImageBuffer(buf)) continue;
-      const part = target + '.part-' + process.pid + '-' + Date.now().toString(36);
-      await fsp.writeFile(part, buf);
-      try {
-        for (let attempt = 0; attempt < 4; attempt++) {
-          try { if (fs.existsSync(target)) await fsp.unlink(target); } catch {}
-          try { await fsp.rename(part, target); break; } catch (e) {
-            if (attempt === 3) { await fsp.unlink(part).catch(() => {}); throw e; }
-            await sleep(150);
-          }
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 7000);
+        let res;
+        try {
+          res = await fetch(candidate + (attempt ? (candidate.includes('?') ? '&' : '?') + 'r=' + attempt : ''), {
+            headers: { 'User-Agent': UA, 'Accept': 'image/*', 'Accept-Encoding': 'identity', 'Cache-Control': 'no-cache' },
+            signal: ctrl.signal,
+            redirect: 'follow'
+          });
+        } finally {
+          clearTimeout(timer);
         }
-      } catch {}
-      return true;
-    } catch {}
+        if (res.status >= 500 || res.status === 429) { if (attempt === 0) { await sleep(350); continue; } continue; }
+        if (!res.ok) break;
+        const ct = String(res.headers.get('content-type') || '');
+        if (ct && !/^image\//i.test(ct)) break;
+        const expected = Number(res.headers.get('content-length')) || 0;
+        if (expected > 15 * 1024 * 1024) break;
+        const buf = Buffer.from(await res.arrayBuffer());
+        if (expected > 0 && buf.length < expected) { if (attempt === 0) continue; break; }
+        if (!isValidImageBuffer(buf)) break;
+        const part = target + '.part-' + process.pid + '-' + Date.now().toString(36);
+        await fsp.writeFile(part, buf);
+        try {
+          for (let renameTry = 0; renameTry < 4; renameTry++) {
+            try { if (fs.existsSync(target)) await fsp.unlink(target); } catch {}
+            try { await fsp.rename(part, target); break; } catch (e) {
+              if (renameTry === 3) { await fsp.unlink(part).catch(() => {}); throw e; }
+              await sleep(150);
+            }
+          }
+        } catch {}
+        return true;
+      } catch (e) {
+        if (attempt === 0 && !(e && e.name === 'AbortError')) { await sleep(250); continue; }
+      }
+    }
   }
   return false;
 }
@@ -566,7 +608,9 @@ async function ensureValidCoverExists(target) {
 }
 
 async function downloadUrlToFile(url, target, opts = {}) {
-  if (!isPublicHttpUrl(url, false)) throw new Error('bad_url');
+  const smokeLocal = process.env.ANIVERSE_SMOKE === '1' && process.env.ANIVERSE_FAKE_MP4 && url === process.env.ANIVERSE_FAKE_MP4;
+  if (smokeLocal) { await fsp.mkdir(path.dirname(target), { recursive: true }); const partPath = target + '.part'; await fsp.copyFile(new URL(url).pathname.replace(/^\/([A-Za-z]:)/, ''), partPath); const sz = (await fsp.stat(partPath)).size; try { if (fs.existsSync(target)) await fsp.unlink(target); } catch {} await fsp.rename(partPath, target); if (opts.onProgress) opts.onProgress(sz, sz); return sz; }
+  if (!smokeLocal && !isPublicHttpUrl(url, false)) throw new Error('bad_url');
   const ctrl = opts.ctrl;
   const res = await fetch(url, {
     headers: { 'User-Agent': UA, 'Referer': 'https://kodikplayer.com/' },
@@ -585,7 +629,11 @@ async function downloadUrlToFile(url, target, opts = {}) {
   try {
     const reader = res.body.getReader();
     for (;;) {
-      const { done, value } = await reader.read();
+      let idleTimer = null;
+      const { done, value } = await Promise.race([
+        reader.read(),
+        new Promise((_, reject) => { idleTimer = setTimeout(() => reject(new Error('stalled')), 30000); })
+      ]).finally(() => { if (idleTimer) clearTimeout(idleTimer); });
       if (done) break;
       if (streamError) throw streamError;
       loaded += value.byteLength;
@@ -597,6 +645,7 @@ async function downloadUrlToFile(url, target, opts = {}) {
     }
   } catch (e) {
     try { out.destroy(); } catch {}
+    try { await reader.cancel(); } catch {}
     try { await fsp.unlink(part); } catch {}
     throw e;
   }
@@ -711,6 +760,7 @@ async function downloadSegments(segments, baseUrl, target, opts = {}) {
     }
   } catch (e) {
     try { out.destroy(); } catch {}
+    try { await reader.cancel(); } catch {}
     try { await fsp.unlink(part); } catch {}
     throw e;
   }
@@ -812,6 +862,13 @@ async function runDownloadBatch(task, send, log) {
   const seasonDir = path.join(titleDir, isMovie ? 'Фильм' : `Сезон ${season}`);
   const metaPath = path.join(titleDir, 'aniverse.json');
   let coverAttempted = false;
+  let coverPromise = null;
+  try {
+    if (task.coverUrl || (task.media && (Number(task.media.idMal) || Number(task.media.id)))) {
+      coverAttempted = true;
+      coverPromise = downloadCover(String(task.coverUrl || ''), path.join(titleDir, 'cover.jpg'), false, task.media || {}).catch(() => false);
+    }
+  } catch {}
 
   for (const ep of episodes) {
     if (taskState.cancelled) break;
@@ -825,7 +882,14 @@ async function runDownloadBatch(task, send, log) {
     try {
       send({ ...base, type: 'stage', stage: 'resolve', message: `Поиск потока: ${episodeLabel}` });
       trace('resolve-start ep=' + ep);
-      const resolved = await resolveKodik({
+
+      let resolveFn = resolveKodik;
+      try {
+        if (process.env.ANIVERSE_SMOKE === '1' && process.env.ANIVERSE_FAKE_MP4) {
+          resolveFn = async () => ({ ok: true, kind: 'mp4', downloadUrl: process.env.ANIVERSE_FAKE_MP4, translation: 'Тест', quality: 240 });
+        }
+      } catch {}
+      const resolved = await resolveFn({
         shikimoriId: task.shikimoriId,
         title: task.searchTitle || titleName,
         wantType: task.wantType,
@@ -896,10 +960,9 @@ async function runDownloadBatch(task, send, log) {
       await fsp.mkdir(titleDir, { recursive: true });
       if (!coverAttempted) {
         coverAttempted = true;
-        if (task.coverUrl) {
-          try { await downloadCover(String(task.coverUrl), path.join(titleDir, 'cover.jpg')); } catch {}
-        }
+        coverPromise = downloadCover(String(task.coverUrl || ''), path.join(titleDir, 'cover.jpg'), false, task.media || { idMal: task.shikimoriId, isShikimori: true }).catch(() => false);
       }
+      if (coverPromise) { try { await coverPromise; } catch {} }
       const item = {
         key: isMovie ? 'movie' : `s${season}e${ep}`,
         season: isMovie ? 0 : season,
@@ -982,21 +1045,23 @@ async function scanLibrary() {
     const coverPath = path.join(root, titleKey, 'cover.jpg');
     let coverState = await ensureValidCoverExists(coverPath);
     let coverOk = coverState === 'ok';
-    if (coverState === 'bad') {
+    if (coverState !== 'ok') {
       const media = meta.media && typeof meta.media === 'object' ? meta.media : {};
-      let src = String(media.coverUrl || '').trim();
-      if (!src && Number(media.idMal) > 0) src = `https://shikimori.one/system/animes/original/${Number(media.idMal)}.jpg`;
-      if (src) {
-        try { coverOk = await downloadCover(src, coverPath, true); } catch {}
-      }
+      try { coverOk = await downloadCover(String(media.coverUrl || '').trim(), coverPath, true, media); } catch {}
       if (!coverOk) { try { await fsp.unlink(coverPath); } catch {} }
     }
+    if (!coverOk && !titleMap.has(titleKey)) {
+      const staleCover = meta.cover && !fs.existsSync(coverPath);
+      if (staleCover) { meta.cover = ''; try { await writeMetaAtomic(metaPath, meta); } catch {} }
+    }
+    let mergedMedia = meta.media && typeof meta.media === 'object' ? { ...meta.media } : null;
+    if (coverOk && mergedMedia && !mergedMedia.coverUrl && meta.coverUrl) mergedMedia.coverUrl = meta.coverUrl;
     const entry = {
       key: titleKey,
       title: meta.title || titleKey,
       originalTitle: meta.originalTitle || '',
       cover: coverOk ? `/${titleKey}/cover.jpg` : '',
-      media: meta.media && typeof meta.media === 'object' ? meta.media : null,
+      media: mergedMedia,
       items: []
     };
     titleMap.set(titleKey, entry);
@@ -1056,11 +1121,149 @@ async function scanLibrary() {
     .map((t) => ({
       ...t,
       coverUrl: t.cover ? `http://127.0.0.1:${localPort}/media/${mediaToken}/${t.cover.split('/').filter(Boolean).map(encodeURIComponent).join('/')}` : '',
+      externalCoverUrl: (!t.cover && t.media && String(t.media.coverUrl || '').trim()) || '',
       items: t.items.sort((a, b) => (a.season - b.season) || (a.episode - b.episode) || a.name.localeCompare(b.name, 'ru'))
     }))
     .filter((t) => t.items.length > 0)
     .sort((a, b) => String(a.title).localeCompare(String(b.title), 'ru'));
+  await enrichTitles(titles);
   return { root, files, dirs, titles };
+}
+
+let enrichRunning = null;
+async function enrichTitles(titles) {
+  const need = titles.filter((t) => {
+    const m = t.media || {};
+    if (!t.coverUrl && !t.externalCoverUrl) return true;
+    if (!t.media) return true;
+    if (!String(m.description || '').trim()) return true;
+    if (!Array.isArray(m.genres) || !m.genres.length) return true;
+    if (!m.studio) return true;
+    return false;
+  });
+  if (!need.length) return;
+  if (enrichRunning) { try { await enrichRunning; } catch {} }
+  enrichRunning = (async () => {
+    for (const t of need) {
+      const m = t.media || {};
+      const idMal = Number(m.idMal) || (m.isShikimori ? Number(m.id) : 0) || 0;
+      const anilistId = Number(m.id) || 0;
+      let found = null;
+      if (idMal > 0 || anilistId > 0) {
+        try { found = await fetchAniListMeta(idMal, anilistId); } catch {}
+      }
+      if (!found && idMal > 0) {
+        try { found = await fetchShikimoriMeta(idMal); } catch {}
+      }
+      if (!found) continue;
+      const metaPath = path.join(await ensureLibraryDir(), t.key, 'aniverse.json');
+      let changed = false;
+      await withMetaLock(metaPath, async () => {
+        const meta = await readMeta(metaPath);
+        const cur = meta.media && typeof meta.media === 'object' ? meta.media : {};
+        const next = { ...cur };
+        if (!String(cur.description || '').trim() && found.description) { next.description = found.description; changed = true; }
+        if ((!Array.isArray(cur.genres) || !cur.genres.length) && found.genres && found.genres.length) { next.genres = found.genres; changed = true; }
+        if (!cur.studio && found.studio) { next.studio = found.studio; changed = true; }
+        if (!cur.seasonYear && found.seasonYear) { next.seasonYear = found.seasonYear; changed = true; }
+        if (!cur.episodes && found.episodes) { next.episodes = found.episodes; changed = true; }
+        if (!cur.duration && found.duration) { next.duration = found.duration; changed = true; }
+        if (!cur.averageScore && found.averageScore) { next.averageScore = found.averageScore; changed = true; }
+        if (!cur.coverUrl && found.coverUrl) { next.coverUrl = found.coverUrl; changed = true; }
+        if (!cur.idMal && found.idMal) { next.idMal = found.idMal; changed = true; }
+        if (!cur.titleOriginal && found.titleOriginal) { next.titleOriginal = found.titleOriginal; changed = true; }
+        if (!cur.titleName && found.titleName) { next.titleName = found.titleName; changed = true; }
+        if (changed) {
+          meta.media = next;
+          meta.updatedAt = Date.now();
+          await writeMetaAtomic(metaPath, meta);
+        }
+      });
+      if (changed) {
+        t.media = { ...(t.media || {}), ...(await readMeta(metaPath)).media };
+      }
+      if (!t.coverUrl) {
+        try {
+          const coverPath = path.join(await ensureLibraryDir(), t.key, 'cover.jpg');
+          if (await downloadCover(String((t.media && t.media.coverUrl) || ''), coverPath, true, t.media)) {
+            t.coverUrl = `http://127.0.0.1:${localPort}/media/${mediaToken}/${encodeURIComponent(t.key)}/cover.jpg`;
+            t.externalCoverUrl = '';
+          }
+        } catch {}
+      }
+    }
+  })();
+  try { await enrichRunning; } catch {} finally { enrichRunning = null; }
+}
+
+async function httpsJson(url, timeout = 8000) {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeout);
+    try {
+      const res = await fetch(url, { headers: { 'User-Agent': UA, 'Accept': 'application/json' }, signal: ctrl.signal, redirect: 'follow' });
+      if (!res.ok) return null;
+      return await res.json();
+    } finally { clearTimeout(timer); }
+  } catch { return null; }
+}
+
+async function fetchAniListMeta(idMal, anilistId) {
+  const query = 'query($idMal:Int,$id:Int){Media(idMal:$idMal,id:$id,type:ANIME){id idMal title{romaji english native} description(asHtml:false) genres seasonYear format episodes duration averageScore coverImage{extraLarge large} studios(isMain:true){nodes{name}}}}';
+  const body = JSON.stringify({ query, variables: { idMal: idMal || null, id: idMal ? null : (anilistId || null) } });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'User-Agent': UA }, body, signal: ctrl.signal });
+    if (!res.ok) return null;
+    const j = await res.json();
+    const m = j && j.data && j.data.Media;
+    if (!m) return null;
+    return {
+      id: Number(m.id) || 0,
+      idMal: Number(m.idMal) || 0,
+      description: String(m.description || '').replace(/<[^>]+>/g, '').trim(),
+      genres: Array.isArray(m.genres) ? m.genres.slice(0, 10) : [],
+      seasonYear: m.seasonYear || null,
+      episodes: m.episodes || null,
+      duration: m.duration || null,
+      averageScore: Number(m.averageScore) || 0,
+      coverUrl: (m.coverImage && (m.coverImage.extraLarge || m.coverImage.large)) || '',
+      studio: (m.studios && m.studios.nodes && m.studios.nodes[0] && m.studios.nodes[0].name) || '',
+      titleName: (m.title && (m.title.romaji || m.title.english)) || '',
+      titleOriginal: (m.title && (m.title.romaji || m.title.english)) || ''
+    };
+  } catch { return null; } finally { clearTimeout(timer); }
+}
+
+async function fetchShikimoriMeta(idMal) {
+  const headers = { 'User-Agent': UA, 'Accept': 'application/json' };
+  let m = null;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6000);
+    try {
+      const res = await fetch('https://shikimori.one/api/animes/' + encodeURIComponent(idMal), { headers, signal: ctrl.signal });
+      if (res.ok) m = await res.json();
+    } finally { clearTimeout(timer); }
+  } catch {}
+  if (!m) m = await httpsJson('https://api.jikan.moe/v4/anime/' + encodeURIComponent(idMal), 8000);
+  if (!m) return null;
+  const jikan = m.data && typeof m.data === 'object' ? m.data : null;
+  const src = jikan || m;
+  const desc = String(src.description || (src.synopsis) || '').replace(/<[^>]+>/g, '').replace(/\r/g, '').trim();
+  const cover = String(src.image && (src.image.original || src.image.preview) || (jikan && jikan.images && jikan.images.jpg && (jikan.images.jpg.large_image_url || jikan.images.jpg.image_url)) || '');
+  return {
+    description: desc,
+    genres: Array.isArray(src.genres) ? src.genres.map((g) => (typeof g === 'string' ? g : g && g.name)).filter(Boolean) : [],
+    seasonYear: src.year || src.season_year || null,
+    episodes: src.episodes || null,
+    duration: src.duration || null,
+    averageScore: src.score ? Math.round(Number(src.score) * 10) : 0,
+    coverUrl: cover,
+    titleName: src.name || src.title || '',
+    titleOriginal: src.japanese && src.japanese[0] ? src.japanese[0] : ''
+  };
 }
 
 function registerIpc() {
@@ -1645,14 +1848,16 @@ function createWindow() {
             season: 1,
             episodes: [Number(process.env.ANIVERSE_SMOKE_EPISODE || 2)],
             isMovie: false,
-            media: { id: 30, idMal: 30, format: 'TV', episodes: 26, duration: 24, seasonYear: 1995, averageScore: 83, status: 'FINISHED', genres: ['Action', 'Drama'], titleName: 'Евангелион', titleRu: 'Евангелион', titleOriginal: 'Neon Genesis Evangelion', description: 'Синдзи Икари попадает в Еву-01.', coverUrl: '', studio: 'Gainax' }
+            media: { id: 30, idMal: 30, format: 'TV', episodes: 26, duration: 24, seasonYear: 1995, averageScore: 83, status: 'FINISHED', genres: ['Action', 'Drama'], titleName: 'Евангелион', titleRu: 'Евангелион', titleOriginal: 'Neon Genesis Evangelion', description: 'Синдзи Икари попадает в Еву-01.', coverUrl: process.env.ANIVERSE_SMOKE_COVER || '', studio: 'Gainax' }
           }, (p) => {
             if (p && (p.type === 'done' || p.type === 'error' || p.type === 'batch' || p.type === 'stage')) {
               console.log('SMOKE_DL ' + JSON.stringify(p));
             }
           }, (m) => console.log('SMOKE_TRACE ' + Date.now() + ' ' + m));
           const scan = await scanLibrary();
-          console.log('SMOKE_DL_SCAN ' + JSON.stringify({ titles: scan.titles.length, files: scan.files.map(f => f.rel + ':' + f.size) }));
+          const covPath = scan.titles[0] ? path.join(scan.root, scan.titles[0].key, 'cover.jpg') : '';
+          const covLen = covPath && fs.existsSync(covPath) ? fs.statSync(covPath).size : 0;
+          console.log('SMOKE_DL_SCAN ' + JSON.stringify({ titles: scan.titles.length, files: scan.files.map(f => f.rel + ':' + f.size), cover: scan.titles[0] ? !!scan.titles[0].cover : false, coverBytes: covLen, media: scan.titles[0] ? scan.titles[0].media : null }));
           if (process.env.ANIVERSE_SMOKE_CLEAN === '1') {
             for (const f of scan.files) {
               if (/Серия 2/.test(f.rel) && f.rel.includes('Сезон 1') && Number(f.size) < 5 * 1024 * 1024) { try { await fsp.unlink(f.path); } catch {} }
