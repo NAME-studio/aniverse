@@ -1092,6 +1092,11 @@ const ICON = {
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const IMG_PROXY = (u, w = 300, q = 82) => 'https://wsrv.nl/?url=' + encodeURIComponent(String(u || '').replace(/^https?:\/\//i, '')) + '&w=' + w + '&output=webp&q=' + q;
 const IMG_PROXY2 = (u, w = 300, q = 82) => 'https://images.weserv.nl/?url=' + encodeURIComponent(String(u || '').replace(/^https?:\/\//i, '')) + '&w=' + w + '&output=webp&q=' + q;
+function shikiFallbackCover(m, width = 300) {
+  const id = Number((m && (m.idMal || (m.isShikimori ? m.id : 0))) || 0);
+  if (!id) return '';
+  return IMG_PROXY('https://shikimori.one/system/animes/original/' + id + '.jpg', width || 300, 80);
+}
 function coverImg(src, opts = {}) {
   if (!src) return '';
   const srcStr = String(src);
@@ -1122,14 +1127,13 @@ window.__imgWatch = function() {
   setInterval(() => {
     document.querySelectorAll('img[data-watch-at]:not([data-err-step="9"])').forEach(img => {
       if (img.complete && img.naturalWidth > 0) { img.dataset.errStep = '9'; return; }
-      if (img.complete && img.naturalWidth === 0) { img.dataset.watchAt = String(Date.now()); return; }
-      if (Date.now() - Number(img.dataset.watchAt || 0) > 15000) {
-        img.dataset.errStep = '9';
-        img.onerror = null;
-        img.style.display = 'none';
+      if (img.complete && img.naturalWidth === 0) { img.dataset.watchAt = String(Date.now()); window.__imgErr(img); return; }
+      if (Date.now() - Number(img.dataset.watchAt || 0) > 7000) {
+        img.dataset.watchAt = String(Date.now());
+        window.__imgErr(img);
       }
     });
-  }, 5000);
+  }, 4000);
 };
 window.__imgErr = function(img) {
   const step = Number(img.dataset.errStep || 0);
@@ -1138,6 +1142,7 @@ window.__imgErr = function(img) {
   if (step <= 1 && img.dataset.proxy && !isAniList) { img.dataset.errStep = '2'; img.src = img.dataset.proxy; return; }
   if (step <= 2 && img.dataset.proxy2 && !isAniList) { img.dataset.errStep = '3'; img.src = img.dataset.proxy2; return; }
   if (step <= 1 && isAniList && img.dataset.proxy) { img.dataset.errStep = '2'; img.src = img.dataset.proxy; return; }
+  img.dataset.errStep = '9';
   img.onerror = null;
   img.style.display = 'none';
 };
@@ -1279,13 +1284,15 @@ const rawCardCoverOf = (m) => m?.coverImage?.rawLarge || '';
 const rawThumbCoverOf = (m) => m?.coverImage?.rawMedium || '';
 const rawCoverOf = (m) => m?.coverImage?.rawExtra || '';
 const bannerOf = (m) => m?.bannerImage || coverOf(m);
-const bgStack = (url) => {
+const bgStack = (url, m) => {
   if (!url) return '';
   const layers = [`url('${esc(url)}')`];
   if (/shikimori\.(co|site|one|io|me)\//i.test(url) && !/wsrv\.nl|images\.weserv\.nl/i.test(url)) {
     layers.push(`url('${esc(IMG_PROXY(url, 600, 70))}')`);
     layers.push(`url('${esc(IMG_PROXY2(url, 600, 70))}')`);
   }
+  const fb = m ? shikiFallbackCover(m, 600) : '';
+  if (fb) layers.push(`url('${esc(fb)}')`);
   return `background-image:${layers.join(',')}`;
 };
 const scoreText = (m) => m?.averageScore ? (m.averageScore / 10).toFixed(1) : '—';
@@ -2202,7 +2209,7 @@ async function gql(query, variables, attempt = 0) {
   }
   clearTimeout(timer);
   if (res.status === 429) {
-    if (attempt < 1) { await new Promise(r => setTimeout(r, 1700)); return gql(query, variables, attempt + 1); }
+    if (attempt < 2) { await new Promise(r => setTimeout(r, attempt === 0 ? 2200 : 5000)); return gql(query, variables, attempt + 1); }
     const err = new Error('rate'); err.kind = 'rate'; throw err;
   }
   if (!res.ok) {
@@ -2709,7 +2716,7 @@ function cardHTML(m, group, opts = {}) {
   return `<article class="card${fav ? ' is-fav' : ''}${done ? ' is-done' : ''}${m.isLocal ? ' is-local' : ''}" data-id="${esc(m.id)}" data-ids="${esc(ids)}">
     <div class="poster">
       <div class="poster-ph" style="${phStyle(m)}"><span aria-hidden="true">${esc(initials(t))}</span></div>
-      ${cover ? coverImg(cover, { alt: `Обложка: ${t}`, fallback: rawCardCoverOf(m) || undefined }) : ''}
+      ${cover ? coverImg(cover, { alt: `Обложка: ${t}`, fallback: shikiFallbackCover(m, 300) || rawCardCoverOf(m) || undefined }) : ''}
       ${score ? `<span class="badge-score${m.averageScore < 60 ? ' is-low' : ''}">★ ${score}</span>` : ''}
       ${badge ? `<span class="badge-seasons">${badge}</span>` : ''}
       <div class="card-actions">
@@ -2910,7 +2917,7 @@ function renderRecent() {
     if (!bits.length && m.seasonYear) bits.push(String(m.seasonYear));
     const cover = thumbCoverOf(m);
     return `<div class="recent-card" data-recent="${esc(m.id)}" role="button" tabindex="0">
-      ${cover ? coverImg(cover, { cls:'recent-poster', alt:'', fallback: rawThumbCoverOf(m) || undefined }) : `<span class="recent-poster ph" style="${phStyle(m)}" aria-hidden="true">${esc(initials(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m)))}</span>`}
+      ${cover ? coverImg(cover, { cls:'recent-poster', alt:'', fallback: shikiFallbackCover(m, 200) || rawThumbCoverOf(m) || undefined }) : `<span class="recent-poster ph" style="${phStyle(m)}" aria-hidden="true">${esc(initials(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m)))}</span>`}
       <span class="recent-body">
         <span class="recent-title">${esc(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m))}</span>
         <span class="recent-sub">${esc(bits.join(' · ') || 'Продолжить')}</span>
@@ -3053,7 +3060,7 @@ function renderHero(items) {
   const heroFav = groupIsFav(heroMembers);
   const heroSeries = groupSeasonCount(heroMembers) || 0;
   hero.innerHTML = `<div class="hero-card">
-    <div class="hero-media" style="${banner ? bgStack(banner) : phStyle(m)}"></div>
+    <div class="hero-media" style="${banner ? bgStack(banner, m) : phStyle(m)}"></div>
     <div class="hero-body">
       <span class="eyebrow"><i></i>${isLocalHero ? 'Локальная подборка' : heroIsShiki ? 'Популярно на Shikimori' : 'Популярно на AniList'}</span>
       <h2 class="hero-title">${esc(t)}</h2>
@@ -3072,7 +3079,7 @@ function renderHero(items) {
       <div class="hero-dots">${state.hero.map((_, i) => `<button type="button" data-hero="idx" data-i="${i}" aria-label="Показать тайтл ${i + 1}" aria-current="${i === state.heroIdx}"></button>`).join('')}</div>
     </div>
     ${thumbItems.length ? `<div class="hero-thumbs">${state.hero.map((x, i) => ({ x, i })).filter(o => coverOf(o.x)).map(({ x, i }) => `<button class="hero-thumb" type="button" data-hero="idx" data-i="${i}" aria-current="${i === state.heroIdx}" aria-label="${esc(titleOf(x))}">
-      ${cardCoverOf(x) ? coverImg(cardCoverOf(x), { alt:'', fallback: rawCardCoverOf(x) || undefined }) : ''}<span>${esc(titleOf(x))}</span></button>`).join('')}</div>` : ''}
+      ${cardCoverOf(x) ? coverImg(cardCoverOf(x), { alt:'', fallback: shikiFallbackCover(x, 200) || rawCardCoverOf(x) || undefined }) : ''}<span>${esc(titleOf(x))}</span></button>`).join('')}</div>` : ''}
   </div>`;
   if (!m.isLocal && !RU[m.id]?.d && !locCache[m.id]?.d) {
     ensureDescription(m).then(() => {
@@ -3231,10 +3238,12 @@ async function loadPage(append, silent) {
       toast('Не удалось подгрузить ещё тайтлы. Попробуйте ещё раз чуть позже.', 'err');
     }
   } finally {
-    state.loading = false;
-    const gEl = $('#grid'); if (gEl) gEl.classList.remove('is-loading');
-    $('#sentinel').hidden = !(state.view === 'catalog' && state.hasNext && !state.offline && state.items.length > 0);
-    if (state.pendingRefresh) { state.pendingRefresh = false; refresh(); }
+    if ((state.epoch || 0) === loadEpoch) {
+      state.loading = false;
+      const gEl = $('#grid'); if (gEl) gEl.classList.remove('is-loading');
+      $('#sentinel').hidden = !(state.view === 'catalog' && state.hasNext && !state.offline && state.items.length > 0);
+      if (state.pendingRefresh) { state.pendingRefresh = false; refresh(); }
+    }
   }
 }
 
@@ -4355,11 +4364,11 @@ function renderModal() {
   const keepScroll = sheetEl.scrollTop;
   sheetEl.innerHTML = `
     <button class="sheet-close" type="button" data-mact="close" aria-label="Закрыть">${ICON.close}</button>
-    <div class="sheet-banner"><div class="bg" style="${banner ? bgStack(banner) : phStyle(m)}"></div></div>
+    <div class="sheet-banner"><div class="bg" style="${banner ? bgStack(banner, m) : phStyle(m)}"></div></div>
     <div class="sheet-head">
       <div class="sheet-poster">
         <div class="poster-ph" style="${phStyle(m)}"><span>${esc(initials(t))}</span></div>
-        ${cover ? coverImg(cover, { alt: `Обложка: ${t}`, eager:true, fallback: rawCoverOf(m) || undefined }) : ''}
+        ${cover ? coverImg(cover, { alt: `Обложка: ${t}`, eager:true, fallback: shikiFallbackCover(m, 600) || rawCoverOf(m) || undefined }) : ''}
       </div>
       <div class="sheet-info">
         <h2 class="sheet-title" id="mTitle">${esc(t)}</h2>
@@ -5074,6 +5083,7 @@ function setShikimoriEnabled(on) {
   state.anilistDown = false; anilistDownAt = 0;
   state.forceShikimori = false;
   state.offline = false;
+  state.loading = false;
   state.pendingRefresh = false;
   state.epoch = (state.epoch || 0) + 1;
   extraMedia.clear();
@@ -6736,6 +6746,8 @@ initDesktopDownloads();
 initDesktopUpdates();
 setInterval(() => { if (settings.shikimori && !document.hidden) probeAniList(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && settings.shikimori) probeAniList(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.offline && !state.loading) { state.anilistDown = false; anilistDownAt = 0; loadPage(false, true); } });
+window.addEventListener('online', () => { if (state.offline && !state.loading) { state.anilistDown = false; anilistDownAt = 0; loadPage(false, true); } });
 if (settings.shikimori) setTimeout(() => { if (settings.shikimori) probeAniList(); }, 3500);
 </script>
 </body>
