@@ -4744,15 +4744,8 @@ document.addEventListener('click', (e) => {
   }
 });
 
-$('#overlay').addEventListener('mousedown', (e) => { if (e.target && e.target.id === 'overlay') closeModal(); });
 $('#overlay').addEventListener('keydown', (e) => {
   const st = state.modal;
-  if (e.key === 'Escape') {
-    e.preventDefault();
-    if (st && st.editingKp) { st.editingKp = false; mountPlayer(); return; }
-    closeModal();
-    return;
-  }
   if (e.target.id === 'kpInput' && e.key === 'Enter') { e.preventDefault(); saveKp(); return; }
   if (e.key !== 'Tab') return;
   const focusables = $$('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])', $('#sheet'))
