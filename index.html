@@ -2742,7 +2742,7 @@ function libraryItems() {
   const shiki = franchiseBucket() === 'shikimori';
   return Object.values(lib).filter(e => {
     if (state.view === 'favorites' && !e.fav) return false;
-    if (state.view === 'watched' && !entryHasProgress(e.id, e)) return false;
+    if (state.view === 'watched' && !e.done) return false;
     if (q) {
       const hay = `${e.titleRu || ''} ${e.titleRomaji || ''}`.toLowerCase().replace(/ё/g, 'е');
       if (!hay.includes(q)) return false;
@@ -2841,10 +2841,7 @@ function updateCounts() {
     if (!e) return;
     const rid = canonicalEntryId(e);
     if (e.fav) favRoots.add(ufFind(rid));
-    if (entryHasProgress(e.id, e)) watchedRoots.add(ufFind(rid));
-  });
-  Object.keys(progress).forEach(id => {
-    if (Number(progress[id]?.episode) > 0 && (lib[id] || mediaById(Number(id)))) watchedRoots.add(ufFind(Number(id)));
+    if (e.done) watchedRoots.add(ufFind(rid));
   });
   const favs = favRoots.size;
   const watched = watchedRoots.size;
@@ -3711,6 +3708,7 @@ async function mountKodik() {
     qs = [`season=${kSeason}&episode=${ep}`];
   }
   const url = ('https:' + pick.link).replace(/^https?:https?:/, 'https:') + (qs.length ? (pick.link.includes('?') ? '&' : '?') + qs.join('&') : '');
+  st.kodikLastEp = '';
   el.innerHTML = `<iframe class="kodik-frame" src="${esc(url)}" title="Плеер Kodik" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
   const tr = pick.translation?.title || '';
   const counter = results.length > 1 ? ` · вариант ${idx + 1}/${results.length}${tr ? ' · ' + tr : ''}` : (tr ? ' · ' + tr : '');
@@ -4472,7 +4470,6 @@ function handleModalAct(act, el) {
   if (act === 'fav') return toggleFav(st.media, modalGroupMembers());
   if (act === 'done') return toggleDone(st.media, modalGroupMembers());
   if (act === 'play') {
-    try { const e = ensureEntry(st.media); if (e && !e.addedAt) e.addedAt = Date.now(); saveLib(); } catch (err) {}
     pushRecent(st.media.id);
     const player = $('.player', $('#sheet'));
     if (player) player.scrollIntoView({ block:'center', behavior:'smooth' });
@@ -4598,17 +4595,22 @@ window.addEventListener('message', (e) => {
       if (vk && vk !== kodikVoice) { kodikVoice = vk; store.write('aniverse.voice.v1', kodikVoice); }
     }
     if (ep > 0) {
-      const prev = progress[m.id] || {};
-      const catalogSeason = isSeriesPart(m) ? (seasonNumberMap(modalGroupMembers()).get(m.id) || prev.season || 1) : 0;
-      if (Number(prev.episode) !== ep) {
-        const next = { ...prev, episode: ep, updatedAt: Date.now() };
-        if (catalogSeason) next.season = catalogSeason;
-        try { const e = ensureEntry(m); if (e && !e.addedAt) e.addedAt = Date.now(); saveLib(); } catch (err) {}
-        progress[m.id] = next;
-        store.write(K.progress, progress);
-        renderRecent();
-        updateCounts();
-        if (state.view === 'catalog') updateCard(m.id);
+      const catalogSeason = isSeriesPart(m) ? (seasonNumberMap(modalGroupMembers()).get(m.id) || (progress[m.id] || {}).season || 1) : 0;
+      const epKey = String(data.value.season != null ? data.value.season : '') + ':' + String(ep);
+      const firstAuto = !st.kodikLastEp;
+      if (firstAuto) st.kodikLastEp = epKey;
+      if (!firstAuto && st.kodikLastEp !== epKey) {
+        st.kodikLastEp = epKey;
+        const prev = progress[m.id] || {};
+        if (Number(prev.episode) !== ep) {
+          const next = { ...prev, episode: ep, updatedAt: Date.now() };
+          if (catalogSeason) next.season = catalogSeason;
+          progress[m.id] = next;
+          store.write(K.progress, progress);
+          renderRecent();
+          updateCounts();
+          if (state.view === 'catalog') updateCard(m.id);
+        }
       }
       const epField = $('[data-pnav="episode"]', $('#sheet'));
       if (epField) epField.value = ep;
