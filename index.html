@@ -1093,9 +1093,15 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&
 const IMG_PROXY = (u, w = 300, q = 82) => 'https://wsrv.nl/?url=' + encodeURIComponent(String(u || '').replace(/^https?:\/\//i, '')) + '&w=' + w + '&output=webp&q=' + q;
 const IMG_PROXY2 = (u, w = 300, q = 82) => 'https://images.weserv.nl/?url=' + encodeURIComponent(String(u || '').replace(/^https?:\/\//i, '')) + '&w=' + w + '&output=webp&q=' + q;
 function shikiFallbackCover(m, width = 300) {
-  const id = Number((m && (m.idMal || (m.isShikimori ? m.id : 0))) || 0);
+  if (!m || !m.isShikimori) return '';
+  const id = Number(m.idMal || m.id || 0);
   if (!id) return '';
   return IMG_PROXY('https://shikimori.one/system/animes/original/' + id + '.jpg', width || 300, 80);
+}
+function anilistRetryCover(url) {
+  const s = String(url || '');
+  if (!/anilistcdn\.media|s4\.anilist\.co/i.test(s)) return '';
+  return s + (s.includes('?') ? '&' : '?') + 'retry=1';
 }
 function coverImg(src, opts = {}) {
   if (!src) return '';
@@ -1291,7 +1297,7 @@ const bgStack = (url, m) => {
     layers.push(`url('${esc(IMG_PROXY(url, 600, 70))}')`);
     layers.push(`url('${esc(IMG_PROXY2(url, 600, 70))}')`);
   }
-  const fb = m ? shikiFallbackCover(m, 600) : '';
+  const fb = m ? (m.isShikimori ? shikiFallbackCover(m, 600) : anilistRetryCover(url)) : '';
   if (fb) layers.push(`url('${esc(fb)}')`);
   return `background-image:${layers.join(',')}`;
 };
@@ -2716,7 +2722,7 @@ function cardHTML(m, group, opts = {}) {
   return `<article class="card${fav ? ' is-fav' : ''}${done ? ' is-done' : ''}${m.isLocal ? ' is-local' : ''}" data-id="${esc(m.id)}" data-ids="${esc(ids)}">
     <div class="poster">
       <div class="poster-ph" style="${phStyle(m)}"><span aria-hidden="true">${esc(initials(t))}</span></div>
-      ${cover ? coverImg(cover, { alt: `Обложка: ${t}`, fallback: shikiFallbackCover(m, 300) || rawCardCoverOf(m) || undefined }) : ''}
+      ${cover ? coverImg(cover, { alt: `Обложка: ${t}`, fallback: shikiFallbackCover(m, 300) || anilistRetryCover(rawCardCoverOf(m)) || undefined }) : ''}
       ${score ? `<span class="badge-score${m.averageScore < 60 ? ' is-low' : ''}">★ ${score}</span>` : ''}
       ${badge ? `<span class="badge-seasons">${badge}</span>` : ''}
       <div class="card-actions">
@@ -2914,7 +2920,7 @@ function renderRecent() {
     if (!bits.length && m.seasonYear) bits.push(String(m.seasonYear));
     const cover = thumbCoverOf(m);
     return `<div class="recent-card" data-recent="${esc(m.id)}" role="button" tabindex="0">
-      ${cover ? coverImg(cover, { cls:'recent-poster', alt:'', fallback: shikiFallbackCover(m, 200) || rawThumbCoverOf(m) || undefined }) : `<span class="recent-poster ph" style="${phStyle(m)}" aria-hidden="true">${esc(initials(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m)))}</span>`}
+      ${cover ? coverImg(cover, { cls:'recent-poster', alt:'', fallback: shikiFallbackCover(m, 200) || anilistRetryCover(rawThumbCoverOf(m)) || undefined }) : `<span class="recent-poster ph" style="${phStyle(m)}" aria-hidden="true">${esc(initials(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m)))}</span>`}
       <span class="recent-body">
         <span class="recent-title">${esc(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m))}</span>
         <span class="recent-sub">${esc(bits.join(' · ') || 'Продолжить')}</span>
@@ -3076,7 +3082,7 @@ function renderHero(items) {
       <div class="hero-dots">${state.hero.map((_, i) => `<button type="button" data-hero="idx" data-i="${i}" aria-label="Показать тайтл ${i + 1}" aria-current="${i === state.heroIdx}"></button>`).join('')}</div>
     </div>
     ${thumbItems.length ? `<div class="hero-thumbs">${state.hero.map((x, i) => ({ x, i })).filter(o => coverOf(o.x)).map(({ x, i }) => `<button class="hero-thumb" type="button" data-hero="idx" data-i="${i}" aria-current="${i === state.heroIdx}" aria-label="${esc(titleOf(x))}">
-      ${cardCoverOf(x) ? coverImg(cardCoverOf(x), { alt:'', fallback: shikiFallbackCover(x, 200) || rawCardCoverOf(x) || undefined }) : ''}<span>${esc(titleOf(x))}</span></button>`).join('')}</div>` : ''}
+      ${cardCoverOf(x) ? coverImg(cardCoverOf(x), { alt:'', fallback: shikiFallbackCover(x, 200) || anilistRetryCover(rawCardCoverOf(x)) || undefined }) : ''}<span>${esc(titleOf(x))}</span></button>`).join('')}</div>` : ''}
   </div>`;
   if (!m.isLocal && !RU[m.id]?.d && !locCache[m.id]?.d) {
     ensureDescription(m).then(() => {
@@ -4366,7 +4372,7 @@ function renderModal() {
     <div class="sheet-head">
       <div class="sheet-poster">
         <div class="poster-ph" style="${phStyle(m)}"><span>${esc(initials(t))}</span></div>
-        ${cover ? coverImg(cover, { alt: `Обложка: ${t}`, eager:true, fallback: shikiFallbackCover(m, 600) || rawCoverOf(m) || undefined }) : ''}
+        ${cover ? coverImg(cover, { alt: `Обложка: ${t}`, eager:true, fallback: shikiFallbackCover(m, 600) || anilistRetryCover(rawCoverOf(m)) || undefined }) : ''}
       </div>
       <div class="sheet-info">
         <h2 class="sheet-title" id="mTitle">${esc(t)}</h2>
