@@ -41,6 +41,7 @@ body{
   font-size:15px;line-height:1.5;overflow-x:hidden;-webkit-font-smoothing:antialiased;
 }
 body.locked{overflow:hidden}
+html:has(body.locked){overflow:hidden}
 body::before{
   content:"";position:fixed;top:0;right:0;bottom:0;left:0;z-index:-3;pointer-events:none;
   background:
@@ -59,10 +60,11 @@ svg{display:block}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 :focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:8px}
 ::selection{background:rgba(139,92,246,.55);color:#fff}
-*{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent}
-::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:99px;border:2px solid transparent;background-clip:content-box}
-::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.28);background-clip:content-box}
+*{scrollbar-width:thin;scrollbar-color:rgba(167,139,250,.26) transparent}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(167,139,250,.26);border-radius:999px}
+::-webkit-scrollbar-thumb:hover{background:rgba(167,139,250,.48)}
 
 .aurora{position:fixed;top:0;right:0;bottom:0;left:0;z-index:-2;pointer-events:none;overflow:hidden;opacity:.9}
 .aurora i{position:absolute;display:block;width:46vw;height:46vw;border-radius:50%;filter:blur(90px);opacity:.35;animation:drift 34s ease-in-out infinite}
@@ -131,7 +133,7 @@ svg{display:block}
 .switch[aria-checked="true"] i{transform:translateX(20px)}
 .sync-overlay{position:fixed;top:0;right:0;bottom:0;left:0;z-index:120;display:grid;place-items:center;padding:20px;background:rgba(4,3,8,.82);opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
 .sync-overlay[aria-hidden="false"]{opacity:1;visibility:visible}
-.sync-panel{position:relative;width:min(520px,100%);max-height:86vh;overflow:auto;padding:22px;border-radius:20px;background:linear-gradient(180deg,#151222,#0d0b16);border:1px solid var(--line-strong);box-shadow:0 40px 120px -40px #000}
+.sync-panel{position:relative;width:min(520px,100%);max-height:86vh;overflow-x:hidden;overflow-y:auto;padding:22px;border-radius:20px;background:linear-gradient(180deg,#151222,#0d0b16);border:1px solid var(--line-strong);box-shadow:0 40px 120px -40px #000}
 .sync-panel h2{font-size:19px;font-weight:800;letter-spacing:-.02em}
 .sync-close{position:absolute;top:12px;right:12px;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid var(--line-strong);color:#fff}
 .sync-hint{font-size:12px;color:var(--muted);margin-top:7px;line-height:1.5}
@@ -208,7 +210,7 @@ svg{display:block}
 .btn-sm{height:36px;padding:0 14px;border-radius:10px;font-size:13px}
 .btn svg{flex:none}
 .layout{display:grid;grid-template-columns:286px minmax(0,1fr);gap:30px;align-items:start;margin-top:30px}
-.filters{position:sticky;top:92px;padding:20px;border-radius:20px;background:linear-gradient(180deg,rgba(24,21,40,.86),rgba(14,12,24,.86));border:1px solid var(--line);box-shadow:0 30px 60px -40px #000;max-height:calc(100vh - 116px);overflow:auto}
+.filters{position:sticky;top:92px;padding:20px;border-radius:20px;background:linear-gradient(180deg,rgba(24,21,40,.86),rgba(14,12,24,.86));border:1px solid var(--line);box-shadow:0 30px 60px -40px #000;max-height:calc(100vh - 116px);overflow-x:hidden;overflow-y:auto}
 body.has-dock .filters{max-height:calc(100vh - 290px)}
 body.has-dock .main{padding-bottom:180px}
 .filters-head{display:flex;align-items:center;gap:12px;margin-bottom:18px}
@@ -325,7 +327,7 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 .filters-backdrop{position:fixed;top:0;right:0;bottom:0;left:0;z-index:85;background:rgba(4,3,8,.6);backdrop-filter:blur(4px)}
 .overlay{position:fixed;top:0;right:0;bottom:0;left:0;z-index:170;display:grid;place-items:center;padding:24px;background:rgba(4,3,8,.74);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;visibility:hidden;transition:opacity .22s,visibility .22s}
 .overlay[aria-hidden="false"]{opacity:1;visibility:visible}
-.sheet{position:relative;width:min(1100px,100%);max-height:min(92vh,940px);overflow:auto;border-radius:26px;background:linear-gradient(180deg,#151222 0%,#0d0b16 60%,#0b0a13 100%);
+.sheet{position:relative;width:min(1100px,100%);max-height:min(92vh,940px);overflow-x:hidden;overflow-y:auto;border-radius:26px;background:linear-gradient(180deg,#151222 0%,#0d0b16 60%,#0b0a13 100%);
   border:1px solid var(--line-strong);box-shadow:0 50px 140px -40px #000;transform:translateY(16px) scale(.99);transition:transform .26s cubic-bezier(.2,.8,.3,1);outline:none}
 .overlay[aria-hidden="false"] .sheet{transform:none}
 .sheet-close{position:sticky;top:14px;z-index:7;display:grid;place-items:center;width:38px;height:38px;margin:14px 14px -52px auto;border-radius:50%;color:#fff;background:rgba(8,6,14,.72);border:1px solid rgba(255,255,255,.24);backdrop-filter:blur(10px);transition:background .16s,transform .16s}
@@ -618,6 +620,8 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 .dl-field select{padding-right:28px;cursor:pointer;background-position:right 8px center}
 .dl-field.wide input{width:158px}
 .dl-field.wide select{width:210px}
+.dl-field select#dlSeason{width:100%}
+.dl-field:has(#dlSeason){flex:1 1 100%}
 .btn-download{border-color:rgba(201,184,255,.5)!important;color:#efeaff!important;background:linear-gradient(135deg,rgba(139,92,246,.22),rgba(240,66,139,.14))!important}
 .dl-note{color:var(--muted);font-size:11.5px;margin-top:8px;line-height:1.45}
 .dl-jobs{display:flex;flex-direction:column;gap:8px;margin-top:12px}
@@ -665,7 +669,8 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 @keyframes dlpulse{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1)}}
 .dl-dock-head button{font-size:11px;color:var(--muted);border-bottom:1px dashed var(--line-strong)}
 .dl-dock-head button:hover{color:#fff}
-.dl-dock-list{display:flex;flex-direction:column;gap:8px;max-height:38vh;overflow:auto}
+.dl-dock-list{display:flex;flex-direction:column;gap:8px;max-height:38vh;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none}
+.dl-dock-list::-webkit-scrollbar{display:none;width:0;height:0}
 .dl-dock .dl-job{background:rgba(255,255,255,.03)}
 .dl-dock .dl-job-name{font-size:12px}
 .dl-dock .dl-job-status{font-size:10.5px}
@@ -675,8 +680,10 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 .dl-dock-upd button{font-size:11px;color:#c9b8ff;border-bottom:1px dashed rgba(201,184,255,.45)}
 .upd-overlay{position:fixed;top:0;right:0;bottom:0;left:0;z-index:185;display:none;align-items:center;justify-content:center;background:rgba(4,3,10,.84);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:18px}
 .upd-overlay.is-open{display:flex}
-.upd-box{position:relative;isolation:isolate;width:min(540px,100%);max-height:88vh;overflow-y:auto;overflow-x:hidden;border-radius:24px;border:1px solid rgba(201,184,255,.22);background:linear-gradient(160deg,#17132b 0%,#0d0b18 55%,#130d1d 100%);box-shadow:0 40px 90px -30px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.03);padding:26px 26px 22px;animation:updIn .25s ease}
+.upd-box{position:relative;isolation:isolate;width:min(540px,100%);max-height:88vh;overflow-y:auto;overflow-x:hidden;border-radius:24px;border:1px solid rgba(201,184,255,.22);background:linear-gradient(160deg,#17132b 0%,#0d0b18 55%,#130d1d 100%);box-shadow:0 40px 90px -30px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.03);padding:26px 26px 22px;animation:updIn .25s ease;scrollbar-width:none;-ms-overflow-style:none}
 @keyframes updIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+.upd-box::-webkit-scrollbar,.upd-box *::-webkit-scrollbar,.sheet::-webkit-scrollbar,.sync-panel::-webkit-scrollbar,.filters::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+.upd-box,.upd-box *,.sheet,.sync-panel,.filters{scrollbar-width:none;-ms-overflow-style:none}
 .upd-glow{position:absolute;left:0;right:0;bottom:0;height:180px;border-radius:0 0 24px 24px;background:radial-gradient(ellipse at center,rgba(139,92,246,.35),transparent 65%);pointer-events:none;z-index:0}
 .upd-close{position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--muted);background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:18px;line-height:1}
 .upd-close:hover{color:#fff}
@@ -684,7 +691,7 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 .upd-box h2{font-size:24px;font-weight:800;letter-spacing:-.02em;margin-bottom:6px;overflow-wrap:anywhere}
 .upd-sub{color:var(--muted);font-size:13px;line-height:1.5;margin-bottom:14px;overflow-wrap:anywhere}
 .upd-sub b{color:#e9e4ff;font-weight:600}
-.upd-notes{position:relative;z-index:1;max-height:none;overflow:visible;padding:14px 15px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:13px;line-height:1.55;color:#d8d3ea;margin-bottom:16px}
+.upd-notes{position:relative;z-index:1;max-height:none;overflow:visible;padding:14px 15px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:13px;line-height:1.55;color:#d8d3ea;margin-bottom:16px;overflow-wrap:anywhere}
 .upd-notes h4{font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:#c9b8ff;margin:10px 0 6px}
 .upd-notes h4:first-child{margin-top:0}
 .upd-notes ul{margin:0 0 8px;padding-left:18px;display:flex;flex-direction:column;gap:4px}
@@ -1011,6 +1018,9 @@ const RU = {
   99147:{t:'Атака титанов: 3 сезон',d:'Разведкорпус раскрывает политический заговор внутри стен и готовится вернуть стену Мария.'},
   21856:{t:'Моя геройская академия: 2 сезон',d:'Первый спортивный фестиваль Юэй, стажировки у героев и первое серьёзное столкновение со злодеями.'},
   110277:{t:'Атака титанов: Финальный сезон',d:'Эрен и разведкорпус выходят за море: врагом оказывается весь мир, а не только титаны.'},
+  131681:{t:'Атака титанов: Финальный сезон — часть 2',d:'Эрен и его союзники готовят план, который должен положить конец войне, но цена оказывается слишком высокой.'},
+  146984:{t:'Атака титанов: Финал — заключительная глава, часть 1',d:'Финальная схватка за будущее человечества: союзники и враги сходятся в последней битве.'},
+  162314:{t:'Атака титанов: Финал — заключительная глава, часть 2',d:'Развязка истории Эрена и его друзей: последний выбор определит судьбу мира.'},
   127230:{t:'Человек-бензопила',d:'Дэндзи мечтает об обычной жизни, но становится охотником на демонов с бензопилой вместо сердца.'},
   101759:{t:'Обещанный Неверленд',d:'Дети приюта узнают, что их растят как еду для демонов, и готовят побег.'},
   21507:{t:'Моб Психо 100',d:'Шизуо Моб — школьник с огромной психической силой, который хочет просто жить спокойно и быть нужным.'},
@@ -3365,8 +3375,25 @@ function modalGroupMembers() {
   return members;
 }
 
+function franchiseSeriesList(parts) {
+  const list = Array.isArray(parts) ? parts.filter(Boolean) : [];
+  const include = new Set(list.filter(x => x.format === 'TV' || x.format === 'TV_SHORT').map(x => x.id));
+  if (!include.size) return sortParts(list.filter(isSeriesPart));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    list.forEach(x => {
+      if (!x || include.has(x.id) || x.format !== 'SPECIAL') return;
+      const edges = (x.relations && x.relations.edges) || [];
+      const linked = edges.some(e => e && (e.relationType === 'PREQUEL' || e.relationType === 'SEQUEL') && e.node && include.has(Number(e.node.id)));
+      if (linked) { include.add(x.id); changed = true; }
+    });
+  }
+  return sortParts(list.filter(x => include.has(x.id)));
+}
+
 function seasonNumberMap(parts) {
-  const seriesList = sortParts(parts.filter(isSeriesPart));
+  const seriesList = franchiseSeriesList(parts);
   const map = new Map();
   let nextN = 1;
   let lastN = 0;
@@ -3403,7 +3430,8 @@ function stripFranchiseBase(full, bases) {
 function partsHTMLFor(m) {
   const parts = sortParts(modalGroupMembers());
   if (parts.length < 2) return '';
-  const seriesList = sortParts(parts.filter(isSeriesPart));
+  const seriesList = franchiseSeriesList(parts);
+  const seriesIds = new Set(seriesList.map(x => x.id));
   const franchiseBases = [baseTitleOf(seriesList[0] || m), seriesList[0]?.title?.romaji, m.title?.romaji].filter(Boolean);
   const seasonNumbers = seasonNumberMap(parts);
   const seasonBuckets = {};
@@ -3420,13 +3448,20 @@ function partsHTMLFor(m) {
     const idx = bucket.findIndex(y => y.id === x.id);
     const full = tidyTitle(titleOf(x));
     const short = stripFranchiseBase(full, franchiseBases);
+    const finaleBucket = bucket.filter(y => y.format === 'SPECIAL' || /kanketsu|последн|заключительн|final chapters/i.test(tidyTitle(titleOf(y))));
+    const finaleIdx = finaleBucket.findIndex(y => y.id === x.id);
+    const isFinale = finaleIdx >= 0 && bucket.length > 1;
+    if (isFinale) {
+      labels.set(x.id, `Сезон ${n} · финал` + (finaleBucket.length > 1 ? ` · часть ${finaleIdx + 1}` : ''));
+      return;
+    }
     const generic = !short || /сезон|season|часть|part/i.test(short);
     const extra = generic ? '' : ` · ${short}`;
     labels.set(x.id, (bucket.length > 1 && idx >= 0 ? `Сезон ${n} · часть ${idx + 1}` : `Сезон ${n}`) + extra);
   });
   const cleanParts = [];
   parts.forEach(x => {
-    if (isSeriesPart(x)) { cleanParts.push(x); return; }
+    if (isSeriesPart(x) || seriesIds.has(x.id)) { cleanParts.push(x); return; }
     const key = [titleOf(x), x.episodes || '', x.seasonYear || ''].join('|').toLowerCase();
     if (seenOther.has(key)) return;
     seenOther.add(key);
@@ -3442,8 +3477,8 @@ function partsHTMLFor(m) {
   const partLabel = (x) => labels.get(x.id) || (isSeriesPart(x) ? `Сезон ${seasonNumbers.get(x.id) || 1}` : '');
   const kindRank = { MOVIE:0, OVA:1, SPECIAL:2, ONA:3 };
   const ordered = cleanParts.slice().sort((a, b) => {
-    const sa = isSeriesPart(a) ? 0 : 1;
-    const sb = isSeriesPart(b) ? 0 : 1;
+    const sa = (isSeriesPart(a) || seriesIds.has(a.id)) ? 0 : 1;
+    const sb = (isSeriesPart(b) || seriesIds.has(b.id)) ? 0 : 1;
     if (sa !== sb) return sa - sb;
     if (!sa) return (seasonNumbers.get(a.id) - seasonNumbers.get(b.id)) || ((a.seasonYear || 9999) - (b.seasonYear || 9999)) || (a.id - b.id);
     const ka = kindRank[a.format] ?? 4;
@@ -3454,7 +3489,7 @@ function partsHTMLFor(m) {
         <div class="parts">${ordered.map(x => `<button class="part-item${x.id === m.id ? ' is-current' : ''}" type="button" data-mact="member" data-id="${x.id}" title="${esc(tidyTitle(titleOf(x)))}">
           <span class="part-year">${esc(String(x.seasonYear || '—'))}</span>
           <span class="part-name">${esc(partLabel(x))}</span>
-          <span class="part-kind">${x.episodes > 1 && !isFilmPart(x) ? esc(String(x.episodes)) + ' эп.' : ''}</span>
+          <span class="part-kind">${x.episodes >= 1 && !isFilmPart(x) ? esc(String(x.episodes)) + ' эп.' : ''}</span>
         </button>`).join('')}</div>`;
 }
 
@@ -3891,7 +3926,7 @@ async function openModal(id) {
     state.modal.media = { ...m, ...data.Media, relations: data.Media?.relations || m.relations };
     indexFranchise([state.modal.media]);
     hydrateFranchise([state.modal.media]);
-    if (gotMal && playerSource === 'kodik' && !state.modal.editingKp) {
+    if (gotMal && (playerSource === 'kodik' || playerSource === 'clean') && !state.modal.editingKp) {
       state.modal.kpMounted = '';
       mountPlayer();
     }
@@ -3921,8 +3956,11 @@ async function openModal(id) {
     if (!state.modal || state.modal.media.id !== m.id) return;
     ensureDescription(state.modal.media);
     if (!hadKp && kpFor(m.id) && !state.modal.editingKp) {
-      if (playerSource === 'kinobox') mountPlayer();
+      if (playerSource === 'kinobox' || playerSource === 'clean') mountPlayer();
       else updatePlayerMeta();
+    } else if (!kpFor(m.id) && playerSource === 'clean' && !state.modal.editingKp) {
+      setPlayerSource('kodik', true);
+      toast('Для этого тайтла нет ID Кинопоиска — включён Kodik');
     }
   });
   ensureRussianTitles(groupTitles);
@@ -4063,8 +4101,13 @@ async function mountCleanPlayer() {
     if (toastText) toast(toastText, 'err');
   };
   if (!kp) {
-    fail('Для плеера без рекламы нужен ID Кинопоиска — нажмите «Указать ID» или выберите Kodik.', 'Укажите ID Кинопоиска для плеера без рекламы');
-    if (meta) meta.textContent = 'Плеер без рекламы · нужен ID Кинопоиска';
+    fail('Подбираем ID Кинопоиска…', '');
+    if (meta) meta.textContent = 'Плеер без рекламы · ищем ID Кинопоиска';
+    setTimeout(() => {
+      if (state.modal !== st || st.kpMounted !== mode || playerSource !== 'clean' || kpFor(m.id)) return;
+      toast('Для этого тайтла нет ID Кинопоиска — включён Kodik');
+      setPlayerSource('kodik', true);
+    }, 9000);
     return;
   }
   el.innerHTML = '<div class="player-fail-inline">Загружаем плеер без рекламы…</div>';
@@ -4079,8 +4122,9 @@ async function mountCleanPlayer() {
   } catch (e) {}
   if (!el.isConnected || state.modal !== st || st.kpMounted !== mode) return;
   if (!fetchOk) {
-    fail('Плеер без рекламы недоступен для этого тайтла — переключитесь на Kinobox или Kodik.', 'Плеер без рекламы не загрузился — попробуйте Kinobox');
-    if (meta) meta.textContent = 'Плеер без рекламы · источник не ответил';
+    if (state.modal !== st || st.kpMounted !== mode) return;
+    toast('Плеер без рекламы недоступен для этого тайтла — включён Kodik');
+    setPlayerSource('kodik', true);
     return;
   }
   const seasons = datavexSeasons(html) || [];
@@ -4092,8 +4136,9 @@ async function mountCleanPlayer() {
     epi = list.find(e => e && Number(e.episode) === Number(ep)) || list[Math.min(Math.max(0, Number(ep) - 1), list.length - 1)];
   }
   if (!epi || !epi.hls) {
-    fail('В источнике нет этой серии — выберите другой сезон/серию или откройте Kinobox.', 'Серия не найдена у плеера без рекламы');
-    if (meta) meta.textContent = 'Плеер без рекламы · серия не найдена';
+    if (state.modal !== st || st.kpMounted !== mode) return;
+    toast('В источнике без рекламы нет этой серии — включён Kodik');
+    setPlayerSource('kodik', true);
     return;
   }
   const src = String(epi.hls).replace(/&amp;/g, '&');
@@ -4105,8 +4150,8 @@ async function mountCleanPlayer() {
   const onFatal = () => {
     if (state.modal !== st || st.kpMounted !== mode) return;
     stopCleanPlayer();
-    fail('Не удалось воспроизвести поток — нажмите «Перезагрузить плеер» или выберите Kinobox.', 'Поток не воспроизвёлся — попробуйте Kinobox');
-    if (meta) meta.textContent = 'Плеер без рекламы · ошибка воспроизведения';
+    toast('Плеер без рекламы не смог воспроизвести поток — включён Kodik', 'err');
+    setPlayerSource('kodik', true);
   };
   let played = false;
   const startNative = async () => {
@@ -4574,7 +4619,7 @@ document.addEventListener('change', (e) => {
       dlPopulateVoices(st);
       const part = dlSeasonPart(target.value);
       const hint = $('#dlVoiceHint', $('#sheet'));
-      if (hint && part && part.episodes) { hint.hidden = false; hint.textContent = `В сезоне ${part.season}: ${part.episodes} ${plural(part.episodes, ['серия', 'серии', 'серий'])}`; }
+      if (hint && part && part.episodes) { hint.hidden = false; hint.textContent = `${part.label || ('Сезон ' + part.season)}: ${part.episodes} ${plural(part.episodes, ['серия', 'серии', 'серий'])}`; }
     }
   }
   if (target && target.id === 'dlEpisodes') {
@@ -5124,20 +5169,25 @@ function updRender() {
   if (!ov) return;
   const d = UPD.data || { current: '', latest: { version: '' } };
   let mode = UPD.info && UPD.info.mode ? UPD.info.mode : (d.hasUpdate ? 'update' : 'new');
-  if (mode === 'update' && UPD.state !== 'idle' && UPD.state !== 'downloading' && UPD.state !== 'done' && UPD.state !== 'error') mode = UPD.state === 'manifest' ? 'new' : mode;
+  if (mode === 'update' && UPD.state !== 'idle' && UPD.state !== 'downloading' && UPD.state !== 'installing' && UPD.state !== 'done' && UPD.state !== 'error') mode = UPD.state === 'manifest' ? 'new' : mode;
   const badge = $('#updBadge'), title = $('#updTitle'), sub = $('#updSub'), notes = $('#updNotes');
   const latest = d.latest || {};
   const cur = d.current || '';
   const ver = latest.version || cur;
   const openState = UPD.state || 'idle';
   const isUptodate = openState === 'uptodate';
-  if (badge) badge.textContent = isUptodate ? 'Обновления' : (mode === 'update' ? 'Доступно обновление' : 'Aniverse · что нового');
-  if (title) title.textContent = isUptodate ? 'Установлена последняя версия' : (mode === 'update' ? 'Найдено обновление' : `Что нового в версии ${ver}`);
+  const isDownloading = openState === 'downloading';
+  const isInstalling = openState === 'installing';
+  const isReady = openState === 'done';
+  if (badge) badge.textContent = isUptodate ? 'Обновления' : (isInstalling ? 'Установка обновления' : (isDownloading ? 'Загрузка обновления' : (isReady ? 'Готово к установке' : (mode === 'update' ? 'Доступно обновление' : 'Aniverse · что нового'))));
+  if (title) title.textContent = isUptodate ? 'Установлена последняя версия' : (isInstalling ? 'Устанавливаем обновление' : (isDownloading ? `Загружается Aniverse ${ver}` : (isReady ? `Aniverse ${ver} готов` : (mode === 'update' ? 'Найдено обновление' : `Что нового в версии ${ver}`))));
   if (sub) {
     if (isUptodate) {
       sub.innerHTML = `У вас установлена версия <b>${esc(cur)}</b> — это последняя доступная версия Aniverse.`;
+    } else if (isInstalling) {
+      sub.innerHTML = `Обновление устанавливается без мастера установки. Aniverse перезапустится автоматически.`;
     } else if (mode === 'update') {
-      sub.innerHTML = `Ваша версия <b>${esc(cur)}</b>, новая — <b>${esc(ver)}</b>. Загрузка пойдёт в фоне, окно можно закрыть.`;
+      sub.innerHTML = `Ваша версия <b>${esc(cur)}</b>, новая — <b>${esc(ver)}</b>. Загрузка идёт прямо в приложении, окно можно свернуть.`;
     } else {
       sub.innerHTML = `Установлена версия <b>${esc(cur)}</b>. Вот что появилось в ней.`;
     }
@@ -5149,8 +5199,12 @@ function updRender() {
     updSetProgress(pct, pct + '%');
     updSetActions(`<button class="btn btn-ghost" type="button" data-upd="later">Свернуть</button>`);
     if (!UPD.statusText) updSetStatus('Загрузка обновления…');
+  } else if (openState === 'installing') {
+    updSetProgress(100, '100%');
+    updSetActions(`<button class="btn btn-primary" type="button" disabled>Устанавливаем…</button>`);
+    if (!UPD.statusText) updSetStatus('Aniverse перезапустится автоматически.');
   } else if (openState === 'done') {
-    updSetActions(`<button class="btn btn-primary" type="button" data-upd="install">Установить сейчас</button><button class="btn btn-ghost" type="button" data-upd="later">Позже</button>`);
+    updSetActions(`<button class="btn btn-primary" type="button" data-upd="install">Установить и перезапустить</button><button class="btn btn-ghost" type="button" data-upd="later">Позже</button>`);
   } else if (openState === 'error') {
     updSetActions(`<button class="btn btn-primary" type="button" data-upd="update">Повторить</button><button class="btn btn-ghost" type="button" data-upd="later">Позже</button>`);
   } else if (openState === 'manifest') {
@@ -5205,7 +5259,8 @@ function updDockHTML() {
   if (info.mode !== 'update' && st !== 'downloading') return '';
   let label = `Обновление ${ver}`, sub = '', pct = 0, canInstall = false;
   if (st === 'downloading') { label = `Загружается Aniverse ${ver}`; sub = UPD.statusText || 'Загрузка обновления…'; pct = UPD.percent || 0; }
-  else if (st === 'done') { label = `Aniverse ${ver} готов к установке`; sub = 'Установщик скачан, можно установить сейчас.'; pct = 100; canInstall = true; }
+  else if (st === 'installing') { label = `Устанавливаем Aniverse ${ver}`; sub = 'Aniverse перезапустится автоматически…'; pct = 100; }
+  else if (st === 'done') { label = `Aniverse ${ver} готов к установке`; sub = 'Нажмите «Установить» — Aniverse перезапустится сам.'; pct = 100; canInstall = true; }
   else if (st === 'error') { label = `Ошибка загрузки обновления ${ver}`; sub = UPD.statusText || 'Попробуйте ещё раз.'; pct = UPD.percent || 0; }
   return `<div class="dl-dock-upd">
     <div class="dl-dock-upd-top"><b>${esc(label)}</b><span>${pct ? pct + '%' : ''}</span></div>
@@ -5247,8 +5302,16 @@ async function updLaunchInstaller() {
   if (!DESKTOP) return;
   try {
     if (UPD.filePath && DESKTOP.launchInstaller) {
+      UPD.state = 'installing';
+      UPD.statusText = 'Устанавливаем обновление… Aniverse перезапустится автоматически.';
+      if (updDialogOpen()) updRender();
+      renderDlDock();
       const r = await DESKTOP.launchInstaller(UPD.filePath);
-      if (r && r.ok) { updSetStatus('Установщик открыт. Завершите установку и запустите Aniverse заново.'); toast('Установщик обновления открыт'); return; }
+      if (r && r.ok) { return; }
+      UPD.state = 'done';
+      updSetStatus('Не удалось запустить установку: ' + ((r && r.error) || 'ошибка') + '. Нажмите «Установить и перезапустить» ещё раз.');
+      if (updDialogOpen()) updRender();
+      renderDlDock();
     }
     const url = UPD.data && UPD.data.latest && UPD.data.latest.htmlUrl;
     if (url && DESKTOP.openExternal) DESKTOP.openExternal(url).catch(() => {});
@@ -5281,20 +5344,26 @@ function updHandleProgress(p) {
     UPD.filePath = p.filePath || '';
     UPD.pendingPrompt = false;
     updSetProgress(100, '100%');
-    updSetStatus(UPD.openedAfterDownload ? 'Установщик обновления запущен.' : 'Загрузка завершена.');
+    updSetStatus(UPD.openedAfterDownload ? 'Устанавливаем обновление… Aniverse перезапустится автоматически.' : 'Загрузка завершена.');
     if (updDialogOpen()) { updRender(); updSetStatus(UPD.statusText); }
     renderDlDock();
-  } else if (p.type === 'launched') {
-    UPD.state = 'done';
+  } else if (p.type === 'installing') {
+    UPD.state = 'installing';
     UPD.openedAfterDownload = true;
     UPD.pendingPrompt = false;
-    updSetStatus('Установщик открыт. Можно закрыть Aniverse и завершить установку.');
-    toast('Установщик обновления открыт');
-    if (updDialogOpen()) { updRender(); updSetStatus(UPD.statusText); }
+    UPD.statusText = 'Устанавливаем обновление… Aniverse перезапустится автоматически.';
+    toast('Устанавливаем обновление…');
+    if (updDialogOpen()) updRender();
+    renderDlDock();
+  } else if (p.type === 'launched') {
+    UPD.state = 'installing';
+    UPD.openedAfterDownload = true;
+    UPD.pendingPrompt = false;
+    if (updDialogOpen()) updRender();
     renderDlDock();
   } else if (p.type === 'open-failed') {
     UPD.state = 'done';
-    updSetStatus('Установщик скачан, но не открылся автоматически: ' + (p.error || '') + '. Нажмите «Установить сейчас» ещё раз.');
+    updSetStatus('Обновление скачано, но установка не запустилась: ' + (p.error || '') + '. Нажмите «Установить и перезапустить» ещё раз.');
     if (updDialogOpen()) updRender();
     renderDlDock();
   } else if (p.type === 'error') {
@@ -5434,26 +5503,36 @@ function dlCurrentTitle() {
 function dlCatalogSeasons() {
   const st = state.modal;
   const m = st && st.media;
-  if (!m) return [{ season: 1, episodes: 0, mediaId: 0 }];
+  if (!m) return [{ season: 1, episodes: 0, mediaId: 0, label: 'Сезон 1' }];
   const members = modalGroupMembers();
   const map = seasonNumberMap(members);
-  const out = [];
-  members.filter(x => x && isSeriesPart(x)).forEach(x => {
+  const seriesList = franchiseSeriesList(members);
+  const bucketBySeason = {};
+  seriesList.forEach(x => {
     const sNo = Number(map.get(x.id)) || defaultSeasonFor(x) || 1;
-    const eps = Number(x.episodes) || 0;
-    const ex = out.find(o => o.season === sNo);
-    if (ex) {
-      if (eps > (ex.episodes || 0)) { ex.episodes = eps; ex.mediaId = x.id; }
-    } else out.push({ season: sNo, episodes: eps, mediaId: x.id });
+    (bucketBySeason[sNo] = bucketBySeason[sNo] || []).push(x);
   });
-  if (!out.length) out.push({ season: Math.max(1, Number(defaultSeasonFor(m)) || 1), episodes: Number(m.episodes) || 0, mediaId: m.id });
-  return out.sort((a, b) => a.season - b.season);
+  const out = seriesList.map((x, order) => {
+    const sNo = Number(map.get(x.id)) || defaultSeasonFor(x) || 1;
+    const bucket = bucketBySeason[sNo] || [x];
+    const idx = bucket.findIndex(y => y.id === x.id);
+    const bucketFinals = bucket.filter(y => y.format === 'SPECIAL' || /kanketsu|последн|заключительн|final chapters/i.test(tidyTitle(titleOf(y))));
+    const finalIdx = bucketFinals.findIndex(y => y.id === x.id);
+    let label = bucket.length > 1 && idx >= 0 ? `Сезон ${sNo} · часть ${idx + 1}` : `Сезон ${sNo}`;
+    if (finalIdx >= 0 && bucket.length > 1) label = `Сезон ${sNo} · финал` + (bucketFinals.length > 1 ? ` · часть ${finalIdx + 1}` : '');
+    return { season: sNo, episodes: Number(x.episodes) || 0, mediaId: x.id, label, order };
+  });
+  if (!out.length) {
+    const sNo = Math.max(1, Number(defaultSeasonFor(m)) || 1);
+    out.push({ season: sNo, episodes: Number(m.episodes) || 0, mediaId: m.id, label: `Сезон ${sNo}`, order: 0 });
+  }
+  return out.sort((a, b) => (a.season - b.season) || (a.order - b.order));
 }
 
 function dlSeasonPart(season) {
   const list = dlCatalogSeasons();
-  const wanted = Number(season) || 0;
-  return list.find(x => x.season === wanted) || list[0] || { season: 1, episodes: 0, mediaId: 0 };
+  const key = String(season == null ? '' : season);
+  return list.find(x => String(x.mediaId) === key) || list.find(x => x.season === Number(season)) || list[0] || { season: 1, episodes: 0, mediaId: 0, label: 'Сезон 1' };
 }
 
 function dlPanelHTML(st) {
@@ -5462,8 +5541,15 @@ function dlPanelHTML(st) {
   const open = !!(st && st.dlOpen);
   const isSeries = info.isSeries;
   const seasons = isSeries ? dlCatalogSeasons() : [];
-  const defaultSeason = seasons.some(x => x.season === Number(info.season)) ? Number(info.season) : (seasons[0] ? seasons[0].season : 1);
-  const seasonOpts = seasons.map(x => `<option value="${x.season}"${x.season === defaultSeason ? ' selected' : ''}>Сезон ${x.season}${x.episodes ? ' · ' + x.episodes + ' серий' : ''}</option>`).join('');
+  const curId = Number(info.media && info.media.id) || 0;
+  const curPart = seasons.find(x => Number(x.mediaId) === curId) || seasons.find(x => x.season === Number(info.season)) || seasons[0];
+  const defaultKey = curPart ? String(curPart.mediaId || curPart.season) : '1';
+  const seasonOpts = seasons.map(x => {
+    const key = String(x.mediaId || x.season);
+    const label = x.label || ('Сезон ' + x.season);
+    const eps = x.episodes ? ' · ' + x.episodes + ' ' + plural(x.episodes, ['серия', 'серии', 'серий']).replace('серий', 'эп.').replace('серии', 'эп.').replace('серия', 'эп.') : '';
+    return `<option value="${key}"${key === defaultKey ? ' selected' : ''}>${esc(label + eps)}</option>`;
+  }).join('');
   return `<div class="dl-panel" id="dlPanel"${open ? '' : ' hidden'}>
     <h4>${isSeries ? 'Скачать серии офлайн' : 'Скачать фильм офлайн'}</h4>
     <div class="dl-grid">
@@ -5824,12 +5910,21 @@ async function dlPopulateVoices(st) {
     });
     if (dlPopulateVoices.seq !== reqId || !document.contains(sel)) return;
     st.dlInfo = res && typeof res === 'object' ? res : null;
+    const startBtn = $('[data-mact="dl-start"]', panel);
     if (res && res.ok && Array.isArray(res.sources) && res.sources.length) {
+      if (startBtn) startBtn.disabled = false;
       const cur = res.sources.find(s => String(s.title || '') === String(res.translation || ''));
       dlSetVoiceOptions(sel, res.sources, cur ? dlVoiceValue(cur) : (kodikVoice || ''));
     } else {
+      const code = res && res.error || '';
       sel.innerHTML = '<option value="">Озвучка выбрана автоматически</option>';
-      setHint(res && res.error === 'episode_not_found' ? 'У выбранной озвучки нет этой серии — при скачивании попробуем подобрать подходящую.' : 'Не удалось загрузить список озвучек — при скачивании озвучка будет выбрана автоматически.');
+      if (code === 'not_found' || code === 'season_not_found') {
+        if (startBtn) startBtn.disabled = true;
+        setHint('Kodik не нашёл эту часть — скачать её нельзя, но можно смотреть онлайн в плеере.');
+      } else {
+        if (startBtn) startBtn.disabled = false;
+        setHint(code === 'episode_not_found' ? 'У выбранной озвучки нет этой серии — при скачивании попробуем подобрать подходящую.' : 'Не удалось загрузить список озвучек — при скачивании озвучка будет выбрана автоматически.');
+      }
     }
   } catch (e) {
     if (document.contains(sel)) sel.innerHTML = '<option value="">Озвучка выбрана автоматически</option>';
@@ -5871,14 +5966,15 @@ async function startDownloadFromModal(el) {
   const seasonEl = $('#dlSeason', $('#sheet'));
   const epEl = $('#dlEpisodes', $('#sheet'));
   const voiceEl = $('#dlVoice', $('#sheet'));
-  const season = info.isSeries ? Math.max(1, Math.min(99, Number(seasonEl && seasonEl.value) || 1)) : 0;
+  const partKey = seasonEl ? String(seasonEl.value || '') : '';
   const seasonsList = info.isSeries ? dlCatalogSeasons() : [];
-  const chosenPart = info.isSeries ? (seasonsList.find(x => x.season === season) || null) : null;
+  const chosenPart = info.isSeries ? (seasonsList.find(x => String(x.mediaId) === partKey) || seasonsList.find(x => x.season === Number(partKey)) || null) : null;
   if (info.isSeries && seasonsList.length && !chosenPart) {
     toast('Выберите сезон из списка', 'err');
     if (seasonEl) seasonEl.focus();
     return;
   }
+  const season = info.isSeries ? Math.max(1, Math.min(99, Number(chosenPart && chosenPart.season) || Number(partKey) || 1)) : 0;
   const targetMedia = (chosenPart && chosenPart.mediaId && mediaById(chosenPart.mediaId)) || m;
   const targetInfo = { media: targetMedia, isSeries: info.isSeries, titleName: info.isSeries ? baseTitleOf(targetMedia) : titleOf(targetMedia), originalTitle: altTitleOf(targetMedia) || '', season, episode: 1 };
   let episodesInput = info.isSeries ? String((epEl && epEl.value) || '').trim() : '';
@@ -5921,8 +6017,8 @@ async function startDownloadFromModal(el) {
     season,
     episodes: info.isSeries ? episodesInput : [0],
     isMovie: !info.isSeries,
-    allowedSeasons: seasonsList.map(x => x.season),
-    episodesBySeason: Object.fromEntries(seasonsList.map(x => [x.season, x.episodes || 0])),
+    allowedSeasons: chosenPart ? [season] : seasonsList.map(x => x.season),
+    episodesBySeason: { [season]: Number((chosenPart && chosenPart.episodes) || targetMedia.episodes || 0) },
     media: dlMediaSnapshot(targetMedia, targetInfo)
   };
   dlState.starting = true;

@@ -5,6 +5,7 @@ const fsp = require('node:fs/promises');
 const http = require('node:http');
 const crypto = require('node:crypto');
 const { Readable } = require('node:stream');
+const { spawn } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { resolveKodik, isAdUrl, ensureHttpsUrl, UA } = require('./kodik');
 
@@ -1321,6 +1322,27 @@ function registerIpc() {
     return { ok: true, current: cur, latest, hasUpdate: compareVersions(rel.version, cur) > 0, asset };
   });
 
+  function launchInstallerSilently(installerPath, onEvent) {
+    return new Promise((resolve) => {
+      try {
+        if (!installerPath || !fs.existsSync(installerPath)) return resolve({ ok: false, error: 'installer_not_found' });
+        if (onEvent) { try { onEvent({ type: 'installing', filePath: installerPath }); } catch {} }
+        const child = spawn(installerPath, ['/S', '--force-run'], { detached: true, stdio: 'ignore', windowsHide: true });
+        let done = false;
+        child.once('error', (e) => { if (!done) { done = true; resolve({ ok: false, error: e && e.message ? e.message : String(e) }); } });
+        child.once('spawn', () => {
+          if (done) return;
+          done = true;
+          try { child.unref(); } catch {}
+          setTimeout(() => { try { app.quit(); } catch {} }, 700);
+          resolve({ ok: true });
+        });
+      } catch (e) {
+        resolve({ ok: false, error: e && e.message ? e.message : String(e) });
+      }
+    });
+  }
+
   ipcMain.handle('update:launch', async (_event, filePath) => {
     const dir = path.join(app.getPath('downloads'), 'Aniverse');
     let target = String(filePath || '');
@@ -1328,12 +1350,7 @@ function registerIpc() {
     const resolved = target ? path.resolve(target) : '';
     const valid = !!resolved && resolved.startsWith(dir + path.sep) && /\.exe$/i.test(resolved) && fs.existsSync(resolved);
     if (!valid) return { ok: false, error: 'installer_not_found' };
-    try {
-      const err = await shell.openPath(resolved);
-      return { ok: !err, error: err || '' };
-    } catch (e) {
-      return { ok: false, error: e && e.message ? e.message : String(e) };
-    }
+    return await launchInstallerSilently(resolved);
   });
 
   ipcMain.handle('update:download', async (event, payload) => {
@@ -1359,8 +1376,8 @@ function registerIpc() {
         send({ type: 'done', loaded: size, size, name: finalName, version, filePath: target });
         if (openAfter) {
           try {
-            const err = await shell.openPath(target);
-            if (err) send({ type: 'open-failed', error: err, filePath: target, version });
+            const r = await launchInstallerSilently(target, (ev) => send({ ...ev, filePath: target, version }));
+            if (!r.ok) send({ type: 'open-failed', error: r.error || 'install_failed', filePath: target, version });
             else send({ type: 'launched', filePath: target, version });
           } catch (e) {
             send({ type: 'open-failed', error: e && e.message ? e.message : String(e), filePath: target, version });
