@@ -1106,6 +1106,121 @@ select{height:40px;border-radius:11px;background-color:rgba(255,255,255,.035)}
 }
 .cat-head{margin-top:26px}
 @media (max-width:620px){.cat-head{margin-top:18px}}
+
+/* 0.4.10 fixes: pictures, rails, bigger cards, mobile */
+body.in-desktop .site-only{display:none !important}
+.top-download{height:38px;padding:0 13px;border-radius:11px;font-size:12.5px;gap:6px;flex:none;white-space:nowrap}
+.top-download span{display:inline}
+.banner-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:none;position:relative;z-index:1}
+.hero-chip{flex-direction:row;align-items:center;gap:11px;padding:9px 12px 9px 9px;flex:1 1 200px;max-width:252px}
+.hero-chip-pic{width:46px;height:64px;border-radius:10px;object-fit:cover;flex:none;background:#171528;border:1px solid rgba(255,255,255,.15);box-shadow:0 8px 18px -10px #000}
+.hero-chip-pic.ph{display:grid;place-items:center;font-family:var(--font-display);font-size:13px;font-weight:800;color:rgba(255,255,255,.55)}
+.hero-chip-copy{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.hero-chip-title{min-height:0;font-size:13.5px;line-height:1.22}
+.hero-chip-meta{font-size:10.5px}
+.hero-chip::after{display:none !important}
+.hero-download{white-space:nowrap}
+
+.sec-head{align-items:center}
+.sec-actions,.rec-tools{display:flex;align-items:center;gap:8px;flex:none}
+.rail-btn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#ece7f7;background:rgba(255,255,255,.055);border:1px solid var(--line);transition:background .18s,border-color .18s,transform .18s,opacity .18s}
+.rail-btn:hover{background:rgba(124,108,246,.3);border-color:rgba(180,166,255,.55);transform:translateY(-1px)}
+.rail-btn:disabled{opacity:.3;pointer-events:none}
+.row .card{flex:0 0 clamp(186px, 19vw, 244px)}
+.grid{grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:30px 22px}
+.grid.spotlight{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr)) !important}
+.grid.spotlight .card:nth-child(n){grid-column:auto !important}
+.grid.spotlight .card .poster{aspect-ratio:2/3 !important}
+
+.genre-card{background:#151320;justify-content:flex-end;min-height:132px}
+.genre-card::before{display:none}
+.genre-card .genre-bg{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover;z-index:0;margin:0;transition:transform .55s cubic-bezier(.2,.8,.2,1);filter:saturate(115%) brightness(1.06) contrast(1.02)}
+.genre-card:hover .genre-bg{transform:scale(1.07)}
+.genre-card .genre-shade{position:absolute;top:0;right:0;bottom:0;left:0;z-index:0;margin:0;background:linear-gradient(180deg,rgba(6,6,12,.02) 0%,rgba(6,6,12,.24) 45%,rgba(6,6,12,.9) 100%);pointer-events:none}
+.genre-card .genre-count{position:relative;z-index:1;margin:0 0 5px;font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:rgba(255,255,255,.72);text-shadow:0 1px 8px rgba(0,0,0,.7)}
+.genre-card b{position:relative;z-index:1;font-size:17px;text-shadow:0 2px 14px rgba(0,0,0,.75)}
+
+@media (max-width:1280px){
+  .top-download{width:40px;padding:0;justify-content:center}
+  .top-download span{display:none}
+}
+@media (max-width:920px){
+  .hero-download{display:none !important}
+  .sec-head{flex-direction:row;align-items:flex-end;flex-wrap:wrap;gap:10px}
+  .sec-head p{display:none}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:22px 14px}
+  .grid.spotlight{grid-template-columns:repeat(auto-fill,minmax(168px,1fr)) !important}
+  .row .card{flex:0 0 170px}
+  .genre-card{min-height:112px}
+}
+@media (max-width:620px){
+  .topbar{position:sticky;top:0}
+  .topbar-inner{padding:8px 12px;gap:8px}
+  .brand-mark{width:34px;height:34px;border-radius:11px}
+  .brand-text strong{font-size:16px}
+  .top-download{display:inline-flex;order:2;margin-left:auto;width:38px;height:38px;border-radius:11px;padding:0;box-shadow:none}
+  .top-download span{display:none}
+  .sync-open{order:3;margin-left:0;width:38px;height:38px}
+  .search{order:4;flex:1 1 100%;max-width:none}
+  .search input{height:40px;font-size:13.5px;padding:0 38px 0 38px}
+  body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  .main{padding:0 14px}
+  .hero-wrap .hero{margin-top:12px}
+  .hero-card{min-height:310px !important;height:auto !important;border-radius:20px}
+  .hero-body{padding:18px 16px 16px;max-width:none}
+  .hero-title{font-size:26px !important;margin:8px 0 10px !important;line-height:1.04 !important;letter-spacing:-.03em}
+  .hero-alt,.hero-desc{display:none !important}
+  .hero-meta{gap:5px;margin-bottom:10px}
+  .hero-meta .meta-pill{height:23px;font-size:10.5px;padding:0 8px}
+  .hero-actions{margin-top:12px;gap:8px}
+  .hero-actions .btn{height:40px;padding:0 14px;font-size:12.5px}
+  .hero-dots{margin-top:14px}
+  .hero-chips{margin-top:12px;gap:8px;padding:2px 14px 8px 0;margin-right:-14px;scroll-snap-type:x mandatory}
+  .hero-chip{flex:0 0 178px;max-width:178px;padding:8px 10px 8px 8px;gap:9px;border-radius:14px;scroll-snap-align:start}
+  .hero-chip-pic{width:42px;height:58px;border-radius:9px}
+  .hero-chip-title{font-size:12.5px}
+  .hero-chip-score{height:20px;font-size:10px;padding:0 6px}
+  .hero-chip-idx{font-size:10px}
+  .home-recents{margin-top:18px}
+  .home-recents .recent-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .home-recents .recent-head h2{font-size:18px}
+  .home-recents .rec-tools{gap:6px}
+  .home-recents .recent-clear{font-size:10.5px}
+  .home-recents .recent-card{flex:0 0 236px;max-width:236px;padding:8px;border-radius:14px}
+  .home-recents .recent-poster{width:44px;height:60px;border-radius:9px}
+  .sec{margin-top:28px}
+  .sec-head{margin-bottom:12px}
+  .sec-head h2{font-size:21px}
+  .rail-btn{width:34px;height:34px;border-radius:10px}
+  .rail-btn svg{width:16px;height:16px}
+  .row{gap:12px;padding:4px 14px 14px 0;margin-right:-14px;scroll-padding-right:14px}
+  .row .card{flex:0 0 142px}
+  .grid,.grid.spotlight{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:20px 10px}
+  .poster,.card,.card-hit{border-radius:15px}
+  .card-title{font-size:13px}
+  .card-sub{font-size:10.5px}
+  .genre-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .genre-card{min-height:96px;padding:11px 12px;border-radius:14px}
+  .genre-card b{font-size:14px}
+  .genre-card .genre-count{font-size:9px;letter-spacing:.08em}
+  .stats{gap:8px;margin-top:26px}
+  .stat{padding:14px;border-radius:15px}
+  .stat b{font-size:23px}
+  .stat span{font-size:9px}
+  .banner{margin-top:26px;padding:18px;border-radius:18px;gap:14px}
+  .banner b{font-size:19px}
+  .banner p{font-size:12px}
+  .banner-actions{width:100%}
+  .banner-actions .btn{flex:1 1 auto;justify-content:center;height:42px;font-size:12.5px}
+  .tabbar{height:calc(64px + env(safe-area-inset-bottom));padding:4px 6px env(safe-area-inset-bottom)}
+  .tabbar button{border-radius:14px;min-height:52px;gap:3px;font-size:9.5px;transition:background .18s,color .18s}
+  .tabbar button[aria-pressed="true"]{background:linear-gradient(180deg,rgba(124,108,246,.2),rgba(124,108,246,.04));color:#fff}
+  .tabbar button[aria-pressed="true"] svg{color:#e3b873}
+  .tabbar button:focus,.tabbar button:focus-visible{outline:none}
+  .tabbar .tab-count{top:5px;right:calc(50% - 21px)}
+  .view-head{margin-top:14px}
+  .cat-head{margin-top:16px}
+}
 </style>
 
 </head>
@@ -1121,7 +1236,7 @@ select{height:40px;border-radius:11px;background-color:rgba(255,255,255,.035)}
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
       </span>
-      <span class="brand-text"><strong>Aniverse</strong><small>локальный каталог</small></span>
+      <span class="brand-text"><strong>Aniverse</strong></span>
     </a>
 
     <form class="search" id="searchForm" role="search" autocomplete="off">
@@ -1140,6 +1255,11 @@ select{height:40px;border-radius:11px;background-color:rgba(255,255,255,.035)}
       <button type="button" data-view="watched" aria-pressed="false">Просмотрено <span class="nav-count" id="watchedCount">0</span></button>
       <button type="button" data-view="downloads" aria-pressed="false" id="navDownloads" hidden>Скачанное <span class="nav-count" id="dlCount">0</span></button>
     </nav>
+
+    <a class="top-download btn btn-primary btn-sm site-only" href="https://github.com/NAME-studio/aniverse/releases/latest" target="_blank" rel="noopener" data-download-app title="Скачать приложение Aniverse для Windows">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16"/></svg>
+      <span>Скачать</span>
+    </a>
 
     <button class="icon-btn sync-open" type="button" id="syncOpen" data-sync="open" aria-label="Настройки" title="Настройки: источник, импорт и экспорт">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
@@ -1282,6 +1402,17 @@ select{height:40px;border-radius:11px;background-color:rgba(255,255,255,.035)}
       <p class="settings-note" id="aliProbeNote"></p>
     </div>
     <div class="settings-block">
+      <h3>Фильтр контента</h3>
+      <div class="settings-row">
+        <div>
+          <strong>Скрывать хентай</strong>
+          <p>Скрывает только хентай (эротические 18+ тайтлы) в поиске, каталоге и лентах. Обычные тайтлы с рейтингом 18+, например «Атака титанов» или «Человек-бензопила», остаются на месте.</p>
+        </div>
+        <button class="switch" id="hentaiToggle" type="button" role="switch" aria-checked="false" aria-label="Скрывать хентай" data-settings="toggle-hentai"><i></i></button>
+      </div>
+      <p class="settings-note" id="hentaiNote">Выключен — показываются все тайтлы.</p>
+    </div>
+    <div class="settings-block">
       <h3>Синхронизация сайта и приложения</h3>
       <p class="sync-hint">Один код для сайта и приложения: избранное, просмотренное, «Смотрю сейчас» и прогресс сезонов/серий. Введите одинаковый код в приложении и на сайте.</p>
       <div class="link-row">
@@ -1385,7 +1516,7 @@ select{height:40px;border-radius:11px;background-color:rgba(255,255,255,.035)}
 
 <script>
 const API = 'https://graphql.anilist.co';
-const K = { lib:'aniverse.library.v1', cache:'aniverse.cache.v1', filters:'aniverse.filters.v1', kp:'aniverse.kinopoisk.v1', loc:'aniverse.localization.v2', progress:'aniverse.progress.v1' };
+const K = { lib:'aniverse.library.v1', cache:'aniverse.cache.v1', filters:'aniverse.filters.v1', kp:'aniverse.kinopoisk.v1', loc:'aniverse.localization.v2', progress:'aniverse.progress.v1', home:'aniverse.home.v1' };
 
 const GENRES = [
   ['Action','Экшен'],['Adventure','Приключения'],['Comedy','Комедия'],['Drama','Драма'],
@@ -1600,10 +1731,10 @@ function saveProgress(patch) {
 const savedFilters = store.read(K.filters, {}) || {};
 const SETTINGS_KEY = 'aniverse.settings.v1';
 const rawSettings = store.read(SETTINGS_KEY, {}) || {};
-const settings = { shikimori: !!rawSettings.shikimori, manual: !!rawSettings.manual };
+const settings = { shikimori: !!rawSettings.shikimori, manual: !!rawSettings.manual, hideHentai: rawSettings.hideHentai === undefined ? true : !!rawSettings.hideHentai };
 const legacyAutoShiki = settings.shikimori && !settings.manual;
 if (legacyAutoShiki) settings.shikimori = false;
-function saveSettings() { store.write(SETTINGS_KEY, { shikimori: !!settings.shikimori, manual: !!settings.manual }); }
+function saveSettings() { store.write(SETTINGS_KEY, { shikimori: !!settings.shikimori, manual: !!settings.manual, hideHentai: !!settings.hideHentai }); }
 if (legacyAutoShiki) saveSettings();
 let srcHintTimer = null;
 let aliHadError = false;
@@ -1614,7 +1745,7 @@ const state = {
   view:'home', q:'', genres:[], year:'', format:'', status:'', sort:'POPULARITY_DESC',
   items:[], page:0, hasNext:true, loading:false, offline:false,
   hero:[], heroIdx:0, modal:null, emptyHint:'', heroPaused:false, epoch:0, forceShikimori:false,
-  downloads:[], downloadsRoot:'', downloadsLoaded:false, downloadsError:''
+  downloads:[], downloadsRoot:'', downloadsLoaded:false, downloadsError:'', homeData:null
 };
 if (savedFilters && typeof savedFilters === 'object') {
   if (Array.isArray(savedFilters.genres)) state.genres = savedFilters.genres.filter(g => GENRE_RU[g]);
@@ -1685,7 +1816,7 @@ const altTitleOf = (m) => {
 const descOf = (m) => RU[m.id]?.d || locCache[m.id]?.d || stripHtml(m?.description) || '';
 const coverOf = (m) => m?.coverImage?.extraLarge || m?.coverImage?.large || m?.cover || '';
 const isSmallScreen = () => { try { return window.matchMedia('(max-width:700px)').matches; } catch (e) { return window.innerWidth <= 700; } };
-const cardCoverOf = (m) => m?.coverImage?.large || m?.coverImage?.extraLarge || m?.cover || '';
+const cardCoverOf = (m) => m?.coverImage?.extraLarge || m?.coverImage?.large || m?.cover || '';
 const thumbCoverOf = (m) => m?.coverImage?.medium || m?.coverImage?.large || m?.cover || '';
 const rawCardCoverOf = (m) => m?.coverImage?.rawLarge || '';
 const rawThumbCoverOf = (m) => m?.coverImage?.rawMedium || '';
@@ -2512,6 +2643,17 @@ function groupEpisodesTotal(members) {
 }
 const isSeriesPart = (m) => !!m && (m.format === 'TV' || m.format === 'TV_SHORT');
 const isFilmPart = (m) => !!m && m.format === 'MOVIE';
+function isHentaiMedia(m) {
+  if (!m || typeof m !== 'object') return false;
+  const g = (m.genres || []).map(x => String(x).toLowerCase());
+  if (g.includes('hentai')) return true;
+  const tags = (m.tags || []).map(t => String((t && t.name) || t || ''));
+  if (tags.some(t => /^hentai$/i.test(t))) return true;
+  const t = String((m.title && (m.title.ru || m.title.romaji || m.title.english || m.title.native)) || m.titleRu || '').toLowerCase();
+  return /(^|[^a-zа-я])(хентай|hentai)([^a-zа-я]|$)/i.test(t);
+}
+function isHentaiAllowed(m) { return !(settings.hideHentai && isHentaiMedia(m)); }
+function filterHentai(list) { if (!settings.hideHentai || !Array.isArray(list)) return list || []; return list.filter(isHentaiAllowed); }
 function isPromo(m) {
   if (!m) return false;
   if (m.format !== 'SPECIAL' && m.format !== 'ONA' && m.format !== 'OVA' && m.format !== 'TV_SHORT') return false;
@@ -2548,13 +2690,14 @@ const partKind = (m) => (isSeriesPart(m) ? 'сезон' : isFilmPart(m) ? 'фи�
 const sortParts = (members) => members.slice().sort((a, b) => ((a.seasonYear || 9999) - (b.seasonYear || 9999)) || (a.id - b.id));
 function groupIsFav(members) { return members.some(m => libEntryFor(m)?.fav); }
 function groupIsDone(members) { return members.some(m => libEntryFor(m)?.done); }
-const MEDIA_FIELDS = `id idMal title{romaji english native} coverImage{extraLarge large medium color} bannerImage genres episodes duration status seasonYear format averageScore popularity studios(isMain:true){nodes{name}} nextAiringEpisode{episode}`;
+const MEDIA_FIELDS = `id idMal title{romaji english native} coverImage{extraLarge large medium color} bannerImage genres tags{name rank isMediaSpoiler} isAdult episodes duration status seasonYear format averageScore popularity studios(isMain:true){nodes{name}} nextAiringEpisode{episode}`;
 const DETAIL_FIELDS = `${MEDIA_FIELDS} description(asHtml:false) relations{edges{relationType node{id type format}}}`;
 const LIST_FIELDS = `${MEDIA_FIELDS} relations{edges{relationType node{id type format}}}`;
 function listRequest(v) {
   const defs = ['$page:Int', '$perPage:Int', '$sort:[MediaSort]'];
-  const args = ['type:ANIME', 'isAdult:false', 'sort:$sort'];
+  const args = ['type:ANIME', 'sort:$sort'];
   const variables = { page:v.page, perPage:v.perPage, sort:v.sort };
+  if (v.isAdult != null) { defs.push('$isAdult:Boolean'); args.push('isAdult:$isAdult'); variables.isAdult = !!v.isAdult; }
   if (v.search) { defs.push('$search:String'); args.push('search:$search'); variables.search = v.search; }
   if (v.ids && v.ids.length) { defs.push('$ids:[Int]'); args.push('id_in:$ids'); variables.ids = v.ids; }
   if (v.genres && v.genres.length) { defs.push('$genres:[String]'); args.push('genre_in:$genres'); variables.genres = v.genres; }
@@ -2566,7 +2709,7 @@ function listRequest(v) {
     variables
   };
 }
-const Q_HERO = `query{Page(page:1,perPage:5){media(type:ANIME,isAdult:false,sort:POPULARITY_DESC){${DETAIL_FIELDS}}}}`;
+const Q_HERO = `query{Page(page:1,perPage:10){media(type:ANIME,sort:POPULARITY_DESC){${DETAIL_FIELDS}}}}`;
 const Q_BY_IDS = `query($ids:[Int]){Page(page:1,perPage:60){media(id_in:$ids,type:ANIME){${MEDIA_FIELDS} relations{edges{relationType node{id type format}}}}}}`;
 
 let extrasPending = false; let extrasPendingList = null;
@@ -3070,7 +3213,8 @@ function buildVars(page) {
     year: state.year ? Number(state.year) : null,
     format: state.format || null,
     status: state.status || null,
-    sort:[state.sort]
+    sort:[state.sort],
+    isAdult: null
   };
 }
 
@@ -3135,7 +3279,7 @@ function renderSkeletons() {
 function cardHTML(m, group, opts = {}) {
   const members = group && group.members.length ? group.members : [m];
   const count = members.length;
-  const t = isSeriesPart(m) ? baseTitleOf(m) : titleOf(m);
+  const t = opts.rawTitle ? titleOf(m) : (isSeriesPart(m) ? baseTitleOf(m) : titleOf(m));
   const cover = cardCoverOf(m);
   const fav = groupIsFav(members);
   const done = groupIsDone(members);
@@ -3160,7 +3304,7 @@ function cardHTML(m, group, opts = {}) {
       : filmCount ? `${filmCount} ${plural(filmCount, ['фильм', 'фильма', 'фильмов'])}` : ''
     : '';
   const ids = members.map(x => x.id).join(',');
-  const label = count > 1 ? `${t} — ${partsLabel(members)}` : t;
+  const label = count > 1 && !opts.rawTitle ? `${t} — ${partsLabel(members)}` : t;
   return `<article class="card${fav ? ' is-fav' : ''}${done ? ' is-done' : ''}${m.isLocal ? ' is-local' : ''}" data-id="${esc(m.id)}" data-ids="${esc(ids)}">
     <div class="poster">
       <div class="poster-ph" style="${phStyle(m)}"><span aria-hidden="true">${esc(initials(t))}</span></div>
@@ -3217,33 +3361,113 @@ function libraryItems() {
   }).filter(Boolean);
 }
 
+let homeLoading = false, homeRetryTimer = null;
+function homeDedupe(list) {
+  const seen = new Set();
+  const out = [];
+  (list || []).forEach(m => {
+    if (!m || !m.id || !isHentaiAllowed(m) || isPromo(m)) return;
+    const key = baseTitleOf(m) || titleOf(m) || String(m.id);
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(m);
+  });
+  return out;
+}
+async function loadHomeData() {
+  if (settings.shikimori || homeLoading) return;
+  homeLoading = true;
+  try {
+    const yearNow = new Date().getFullYear();
+    const clean = arr => filterHentai((arr || []).filter(m => m && !isPromo(m)));
+    const q = `query{tr:Page(page:1,perPage:14){media(type:ANIME,sort:TRENDING_DESC){${MEDIA_FIELDS}}} tp:Page(page:1,perPage:14){media(type:ANIME,sort:SCORE_DESC){${MEDIA_FIELDS}}} f26:Page(page:1,perPage:14){media(type:ANIME,sort:START_DATE_DESC,seasonYear:${yearNow}){${MEDIA_FIELDS}}} f25:Page(page:1,perPage:14){media(type:ANIME,sort:START_DATE_DESC,seasonYear:${yearNow - 1}){${MEDIA_FIELDS}}}}`;
+    const data = await gql(q);
+    const trending = homeDedupe(clean(data?.tr?.media)).slice(0, 14);
+    const top = homeDedupe(clean(data?.tp?.media)).slice(0, 14);
+    const f26 = homeDedupe(clean(data?.f26?.media)).slice(0, 8);
+    const seen = new Set(f26.map(m => baseTitleOf(m) || titleOf(m)));
+    const f25 = homeDedupe(clean(data?.f25?.media)).filter(m => !seen.has(baseTitleOf(m) || titleOf(m))).slice(0, 6);
+    const fresh = f26.concat(f25);
+    if (!trending.length && !top.length && !fresh.length) return;
+    state.homeData = { at: Date.now(), year: yearNow, trending, top, fresh };
+    store.write(K.home, state.homeData);
+    if (homeRetryTimer) { clearTimeout(homeRetryTimer); homeRetryTimer = null; }
+    if (state.view === 'home') renderHome();
+  } catch (e) {
+    if (!homeRetryTimer) homeRetryTimer = setTimeout(() => { homeRetryTimer = null; if (!state.homeData || Date.now() - (state.homeData.at || 0) > 60000) loadHomeData(); }, 45000);
+  }
+  finally { homeLoading = false; }
+}
+function updateRailButtons() {
+  $$('.sec, .home-recents').forEach(sec => {
+    const row = $('.row, .recent-row', sec);
+    if (!row) return;
+    const max = row.scrollWidth - row.clientWidth;
+    $$('[data-rail-dir]', sec).forEach(btn => {
+      const dir = Number(btn.dataset.railDir) || 1;
+      btn.disabled = max <= 4 || (dir < 0 ? row.scrollLeft <= 4 : row.scrollLeft >= max - 4);
+    });
+  });
+}
 function renderHome() {
   const root = $('#home');
   if (!root) return;
-  const groups = buildGroups(state.items || []);
-  if (!groups.length) {
+  const live = state.homeData || {};
+  const groups = buildGroups(filterHentai(state.items || []));
+  const hasLive = (live.trending && live.trending.length) || (live.top && live.top.length) || (live.fresh && live.fresh.length);
+  if (!groups.length && !hasLive) {
     root.innerHTML = `<div class="empty"><div class="empty-ico">${ICON.play}</div><h3>Собираем подборки</h3><p>Каталог загружается — тренды, рейтинги и жанры появятся через мгновение.</p></div>`;
     return;
   }
-  const byPop = groups.slice().sort((a, b) => ((b.rep.popularity || 0) - (a.rep.popularity || 0)) || ((b.rep.averageScore || 0) - (a.rep.averageScore || 0)));
-  const byScore = groups.filter(g => g.rep.averageScore).slice().sort((a, b) => (b.rep.averageScore || 0) - (a.rep.averageScore || 0));
-  const byFresh = groups.slice().sort((a, b) => ((b.rep.seasonYear || 0) - (a.rep.seasonYear || 0)) || ((b.rep.averageScore || 0) - (a.rep.averageScore || 0)));
-  const shelf = (title, subtitle, list) => list.length ? `<section class="sec">
-    <div class="sec-head"><div><h2>${title}</h2><p>${subtitle}</p></div></div>
-    <div class="row">${list.slice(0, 10).map(g => cardHTML(g.rep, g)).join('')}</div>
+  const railBtns = `<div class="sec-actions"><button class="rail-btn" type="button" data-rail-dir="-1" aria-label="Пролистать назад"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button class="rail-btn" type="button" data-rail-dir="1" aria-label="Пролистать вперёд"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>`;
+  const liveEntries = arr => (Array.isArray(arr) ? arr : []).filter(m => m && isHentaiAllowed(m)).map(m => ({ m, group:null }));
+  const groupEntries = arr => (arr || []).filter(g => g && isHentaiAllowed(g.rep)).map(g => ({ m:g.rep, group:g }));
+  const renderEntry = entry => entry.group ? cardHTML(entry.m, entry.group) : cardHTML(entry.m, null, { rawTitle:true });
+  const byPop = groupEntries(groups.slice().sort((a, b) => ((b.rep.popularity || 0) - (a.rep.popularity || 0)) || ((b.rep.averageScore || 0) - (a.rep.averageScore || 0))));
+  const byScore = groupEntries(groups.filter(g => g.rep.averageScore).slice().sort((a, b) => (b.rep.averageScore || 0) - (a.rep.averageScore || 0)));
+  const yearNow = new Date().getFullYear();
+  const byFresh = groupEntries(groups.filter(g => (Number(g.rep.seasonYear) || 0) >= yearNow - 1).slice().sort((a, b) => ((b.rep.seasonYear || 0) - (a.rep.seasonYear || 0)) || ((b.rep.averageScore || 0) - (a.rep.averageScore || 0))));
+  const liveTrending = liveEntries(live.trending);
+  const liveTop = liveEntries(live.top);
+  const liveFresh = liveEntries(live.fresh);
+  const trending = liveTrending.length ? liveTrending : byPop;
+  const top = liveTop.length ? liveTop : byScore;
+  const fresh = liveFresh.length ? liveFresh : byFresh;
+  const shelf = (title, subtitle, entries) => entries.length ? `<section class="sec">
+    <div class="sec-head"><div><h2>${title}</h2><p>${subtitle}</p></div>${railBtns}</div>
+    <div class="row">${entries.slice(0, 14).map(renderEntry).join('')}</div>
   </section>` : '';
-  const genreCounts = {};
-  groups.forEach(g => (g.rep.genres || []).forEach(gn => { if (GENRE_RU[gn]) genreCounts[gn] = (genreCounts[gn] || 0) + 1; }));
-  const topGenres = Object.entries(genreCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const poolMap = new Map();
+  [...(Array.isArray(live.trending) ? live.trending : []), ...(Array.isArray(live.top) ? live.top : []), ...(Array.isArray(live.fresh) ? live.fresh : []), ...(state.items || [])].forEach(m => {
+    if (m && m.id && !poolMap.has(m.id) && isHentaiAllowed(m) && !isPromo(m)) poolMap.set(m.id, m);
+  });
+  const pool = [...poolMap.values()];
+  const genreMap = {};
+  pool.forEach(m => (m.genres || []).forEach(gn => {
+    if (!GENRE_RU[gn]) return;
+    if (!genreMap[gn]) genreMap[gn] = { count:0, covers:[] };
+    genreMap[gn].count++;
+    const cv = cardCoverOf(m);
+    if (cv && genreMap[gn].covers.length < 3 && !genreMap[gn].covers.includes(cv)) genreMap[gn].covers.push(cv);
+  }));
+  const topGenres = Object.entries(genreMap).sort((a, b) => b[1].count - a[1].count).slice(0, 8);
   const palette = [['#352860', '#141124'], ['#4a2438', '#1b1018'], ['#1e3a4a', '#0c1720'], ['#3b3220', '#17130c'], ['#243a2e', '#0c1410'], ['#3d2330', '#170f15'], ['#282a52', '#111226'], ['#40301f', '#18120c']];
-  const genreHtml = topGenres.length ? `<div class="genre-grid">${topGenres.map(([g, c], i) => `<button class="genre-card" type="button" data-home-genre="${esc(g)}" style="--g1:${palette[i % palette.length][0]};--g2:${palette[i % palette.length][1]}">
-    <span>${c} ${plural(c, ['тайтл', 'тайтла', 'тайтлов'])}</span><b>${esc(GENRE_RU[g] || g)}</b></button>`).join('')}</div>` : '';
-  const totalTitles = groups.length;
-  const totalEpisodes = groups.reduce((s, g) => s + (g.rep.episodes || 0), 0);
-  const totalGenres = Object.keys(genreCounts).length;
-  const scoreVals = groups.map(g => Number(g.rep.averageScore) || 0).filter(Boolean);
+  const genreHtml = topGenres.length ? `<div class="genre-grid">${topGenres.map(([g, info], i) => {
+    const cover = info.covers[0] || '';
+    return `<button class="genre-card" type="button" data-home-genre="${esc(g)}" style="--g1:${palette[i % palette.length][0]};--g2:${palette[i % palette.length][1]}">
+      ${cover ? coverImg(cover, { cls:'genre-bg', alt:'' }) : ''}
+      <span class="genre-shade"></span>
+      <span class="genre-count">${info.count} ${plural(info.count, ['тайтл', 'тайтла', 'тайтлов'])}</span>
+      <b>${esc(GENRE_RU[g] || g)}</b>
+    </button>`;
+  }).join('')}</div>` : '';
+  const statPool = pool.length ? pool : groups.map(g => g.rep);
+  const totalTitles = statPool.length;
+  const totalEpisodes = statPool.reduce((sum, m) => sum + (Number(m.episodes) || 0), 0);
+  const scoreVals = statPool.map(m => Number(m.averageScore) || 0).filter(Boolean);
   const avgScore = scoreVals.length ? (scoreVals.reduce((a, b) => a + b, 0) / scoreVals.length / 10).toFixed(1) : '—';
-  const homeRecent = (recent || []).map(id => mediaById(id)).filter(Boolean).slice(0, 10);
+  const totalGenres = Object.keys(genreMap).length;
+  const homeRecent = (recent || []).map(id => mediaById(id)).filter(Boolean).filter(m => isHentaiAllowed(m)).slice(0, 10);
   let recentHtml = '';
   if (homeRecent.length) {
     const cards = homeRecent.map(m => {
@@ -3261,15 +3485,15 @@ function renderHome() {
       </div>`;
     }).join('');
     recentHtml = `<section class="home-recents">
-      <div class="recent-head"><h2>Продолжить просмотр</h2><button class="recent-clear" type="button" data-act="recent-clear">Очистить</button></div>
+      <div class="recent-head"><h2>Продолжить просмотр</h2><div class="rec-tools">${railBtns}<button class="recent-clear" type="button" data-act="recent-clear">Очистить</button></div></div>
       <div class="recent-row">${cards}</div>
     </section>`;
   }
   root.innerHTML = `
     ${recentHtml}
-    ${shelf('В тренде недели', 'Самые популярные тайтлы каталога — начните с них.', byPop)}
-    ${shelf('Высокий рейтинг', 'Лучшие оценки сообщества AniList.', byScore)}
-    ${shelf('Свежие релизы', 'Новинки и недавние сезоны.', byFresh)}
+    ${shelf('В тренде недели', 'Живые тренды AniList — обновляются автоматически.', trending)}
+    ${shelf('Высокий рейтинг', 'Лучшие оценки сообщества AniList.', top)}
+    ${shelf('Свежие релизы', `Реально свежие тайтлы ${yearNow - 1}–${yearNow} годов из AniList.`, fresh)}
     ${genreHtml ? `<section class="sec"><div class="sec-head"><div><h2>Жанры и <em>настроения</em></h2><p>Быстрый вход в подборки: выберите настроение — мы применим фильтр в каталоге.</p></div></div>${genreHtml}</section>` : ''}
     <div class="stats">
       <div class="stat gold"><b>${totalTitles}</b><span>тайтлов в подборке</span></div>
@@ -3277,7 +3501,8 @@ function renderHome() {
       <div class="stat"><b>★ ${avgScore}</b><span>средний рейтинг</span></div>
       <div class="stat"><b>${totalGenres}</b><span>жанров</span></div>
     </div>
-    <div class="banner"><div><b>Aniverse всегда с собой</b><p>Приложение для Windows: скачивайте серии для офлайн-просмотра, а избранное и прогресс синхронизируйте с сайтом по одному коду.</p></div><button class="btn btn-primary" type="button" data-sync="open">Синхронизировать</button></div>`;
+    <div class="banner"><div><b>Aniverse всегда с собой</b><p>Приложение для Windows: скачивайте серии для офлайн-просмотра, а избранное и прогресс синхронизируйте с сайтом по одному коду.</p></div><div class="banner-actions"><a class="btn btn-primary site-only" href="${appDownloadUrl}" target="_blank" rel="noopener" data-download-app>Скачать приложение</a><button class="btn btn-ghost" type="button" data-sync="open">Синхронизация</button></div></div>`;
+  setTimeout(updateRailButtons, 60);
 }
 
 function renderGrid() {
@@ -3327,8 +3552,7 @@ function renderGrid() {
   } else {
     grid.innerHTML = isCatalog ? list.map(g => cardHTML(g.rep, g)).join('') : list.map(item => cardHTML(item.m, item.group, { forget:true })).join('');
   }
-  const noFilters = !state.q.trim() && !state.genres.length && !state.year && !state.format && !state.status;
-  grid.classList.toggle('spotlight', isCatalog && noFilters && list.length >= 3);
+  grid.classList.remove('spotlight');
 
   const n = list.length;
   $('#resultCount').textContent = (!n && state.offline && isCatalog) ? '' : (isCatalog
@@ -3422,8 +3646,7 @@ function renderRecent() {
   const sec = $('#recentSection');
   const row = $('#recentRow');
   if (!sec || !row) return;
-  const quiet = state.view === 'home' && !state.q.trim() && !state.genres.length && !state.year && !state.format && !state.status;
-  const items = quiet ? recent.map(mediaById).filter(Boolean).slice(0, 10) : [];
+  const items = recent.map(mediaById).filter(Boolean).filter(m => isHentaiAllowed(m)).slice(0, 10);
   if (items.length < 1) {
     sec.hidden = true;
     row.innerHTML = '';
@@ -3606,6 +3829,7 @@ function renderHero(items) {
       <div class="hero-actions">
         <button class="btn btn-primary" type="button" data-hero="open">${ICON.play} Смотреть</button>
         <button class="btn btn-ghost${heroFav ? ' is-on' : ''}" type="button" data-hero="fav" aria-pressed="${heroFav}">${ICON.heart} ${heroFav ? 'В избранном' : 'В избранное'}</button>
+        <a class="btn btn-ghost hero-download site-only" href="${appDownloadUrl}" target="_blank" rel="noopener" data-download-app><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16"/></svg> Скачать приложение</a>
       </div>
       <div class="hero-dots">${state.hero.map((_, i) => `<button type="button" data-hero="idx" data-i="${i}" aria-label="Показать тайтл ${i + 1}" aria-current="${i === state.heroIdx}"></button>`).join('')}</div>
     </div>
@@ -3614,10 +3838,17 @@ function renderHero(items) {
     const ct = titleOf(x);
     const score = x.averageScore ? scoreText(x) : '';
     const chipMeta = [x.seasonYear || '', FORMAT_SHORT[x.format] || ''].filter(Boolean).join(' · ');
+    const chipCover = cardCoverOf(x);
+    const pic = chipCover
+      ? coverImg(chipCover, { cls:'hero-chip-pic', alt:'', fallback: shikiFallbackCover(x, 200) || anilistRetryCover(rawCardCoverOf(x)) || undefined })
+      : `<span class="hero-chip-pic ph" style="${phStyle(x)}" aria-hidden="true">${esc(initials(ct))}</span>`;
     return `<button class="hero-chip${i === state.heroIdx ? ' is-active' : ''}" type="button" data-hero="idx" data-i="${i}" aria-label="Показать «${esc(ct)}»">
-      <span class="hero-chip-top"><span class="hero-chip-idx">${String(i + 1).padStart(2, '0')}</span>${score ? `<span class="hero-chip-score">★ ${esc(score)}</span>` : ''}</span>
-      <span class="hero-chip-title">${esc(ct)}</span>
-      <span class="hero-chip-meta">${esc(chipMeta || 'Смотреть')}</span>
+      ${pic}
+      <span class="hero-chip-copy">
+        <span class="hero-chip-top"><span class="hero-chip-idx">${String(i + 1).padStart(2, '0')}</span>${score ? `<span class="hero-chip-score">★ ${esc(score)}</span>` : ''}</span>
+        <span class="hero-chip-title">${esc(ct)}</span>
+        <span class="hero-chip-meta">${esc(chipMeta || 'Смотреть')}</span>
+      </span>
     </button>`;
   }).join('')}</div>` : ''}`;
   if (!m.isLocal && !RU[m.id]?.d && !locCache[m.id]?.d) {
@@ -3650,7 +3881,7 @@ async function loadHero() {
       try {
         const data = await gql(Q_HERO);
         if ((state.epoch || 0) !== epochAtStart || settings.shikimori) return;
-        const media = (data.Page?.media || []).filter(Boolean);
+        const media = filterHentai((data.Page?.media || []).filter(Boolean)).slice(0, 5);
         if (media.length) {
           state.heroIdx = 0;
           state.heroSource = 'anilist';
@@ -3665,7 +3896,7 @@ async function loadHero() {
     if (state.dataSource === 'anilist') {
       state.anilistDown = false;
       if (state.hero.length && state.hero.every(x => x && !x.isShikimori && !x.isLocal)) { state.heroSource = 'anilist'; return; }
-      const fromItems = state.items.filter(x => x && !x.isShikimori).slice(0, 5);
+      const fromItems = filterHentai(state.items.filter(x => x && !x.isShikimori)).slice(0, 5);
       if (fromItems.length) {
         state.heroIdx = 0;
         state.heroSource = 'anilist';
@@ -3711,7 +3942,7 @@ async function loadPage(append, silent) {
     const req = listRequest(buildVars(page));
     const data = await gql(req.query, req.variables);
     if ((state.epoch || 0) !== loadEpoch || settings.shikimori) return;
-    const media = (data.Page?.media || []).filter(Boolean).filter(m => !isPromo(m));
+    const media = (data.Page?.media || []).filter(Boolean).filter(m => !isPromo(m)).filter(isHentaiAllowed);
     hideOffline();
     setConn('online');
     if (!append) resetFranchise();
@@ -3729,7 +3960,7 @@ async function loadPage(append, silent) {
     renderGrid();
     const heroBad = state.heroSource === 'shikimori' || !state.hero.length || state.hero.some(x => x && (x.isShikimori || x.isLocal));
     if (heroBad) {
-      state.hero = state.items.filter(x => x && !x.isShikimori).slice(0, 5);
+      state.hero = filterHentai(state.items.filter(x => x && !x.isShikimori)).slice(0, 5);
       state.heroIdx = 0;
       if (state.hero.length) renderHero();
     } else if (!append && state.hero.length) {
@@ -3812,6 +4043,7 @@ function filterOfflineItems(list) {
   if (state.year) out = out.filter(m => String(m.seasonYear || '') === String(state.year));
   if (state.format) out = out.filter(m => (m.format || '') === state.format);
   if (state.status) out = out.filter(m => (m.status || '') === state.status);
+  out = filterHentai(out);
   return out;
 }
 
@@ -4970,6 +5202,7 @@ function setView(view) {
   $$('#nav [data-view], #tabbar [data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
   document.body.dataset.view = view;
   if (view === 'home') {
+    if (!state.homeData || Date.now() - (state.homeData.at || 0) > 10 * 60 * 1000) loadHomeData();
     renderGrid();
   } else if (view === 'downloads') {
     if (!state.downloadsLoaded) renderGrid();
@@ -5205,6 +5438,18 @@ document.addEventListener('click', (e) => {
         if (!members.some(x => x.id === m.id)) members.push(m);
         toggleFav(m, members);
       }
+    }
+    return;
+  }
+
+  const railBtn = e.target.closest('[data-rail-dir]');
+  if (railBtn) {
+    const sec = railBtn.closest('.sec, .home-recents');
+    const row = sec && sec.querySelector('.row, .recent-row');
+    if (row) {
+      const dir = Number(railBtn.dataset.railDir) || 1;
+      row.scrollBy({ left: dir * Math.max(280, Math.round(row.clientWidth * 0.78)), behavior:'smooth' });
+      setTimeout(updateRailButtons, 420);
     }
     return;
   }
@@ -5821,6 +6066,18 @@ function updateSettingsUI() {
       : 'Выключен — используется только AniList.';
     note.className = 'settings-note' + (settings.shikimori ? ' ok' : '');
   }
+  const ht = $('#hentaiToggle');
+  const hn = $('#hentaiNote');
+  if (ht) {
+    ht.setAttribute('aria-checked', String(!!settings.hideHentai));
+    ht.setAttribute('aria-label', settings.hideHentai ? 'Показывать хентай' : 'Скрывать хентай');
+  }
+  if (hn) {
+    hn.textContent = settings.hideHentai
+      ? 'Включён — хентай скрыт из поиска, каталога и лент. 18+ без хентая остаётся.'
+      : 'Выключен — показываются все тайтлы.';
+    hn.className = 'settings-note' + (settings.hideHentai ? ' ok' : '');
+  }
   if (probe) {
     if (!settings.shikimori) { probe.textContent = ''; probe.className = 'settings-note'; }
     else if (aliProbeState === true) { probe.textContent = 'AniList сейчас отвечает — можно выключить Shikimori и вернуться на AniList.'; probe.className = 'settings-note ok'; }
@@ -5852,6 +6109,15 @@ async function probeAniList() {
   if (!settings.shikimori) return;
   aliProbeState = ok;
   updateSettingsUI();
+}
+function setHentaiHidden(on) {
+  settings.hideHentai = !!on;
+  saveSettings();
+  updateSettingsUI();
+  if (state.view === 'catalog') { refresh(); return; }
+  renderGrid();
+  if (state.hero.length) renderHero();
+  toast(settings.hideHentai ? 'Хентай скрыт' : 'Хентай снова показывается');
 }
 function setShikimoriEnabled(on) {
   const val = !!on;
@@ -5891,11 +6157,26 @@ document.addEventListener('click', (e) => {
   if (!btn) return;
   const act = btn.dataset.settings;
   if (act === 'toggle-shikimori') setShikimoriEnabled(!settings.shikimori);
+  else if (act === 'toggle-hentai') setHentaiHidden(!settings.hideHentai);
   else if (act === 'use-anilist') { closeSync(); setShikimoriEnabled(false); }
   else if (act === 'enable-shikimori') setShikimoriEnabled(true);
   else if (act === 'open-settings') openSync();
 });
 const DESKTOP = (typeof window !== 'undefined' && window.aniverseDesktop) ? window.aniverseDesktop : null;
+if (DESKTOP) document.body.classList.add('in-desktop');
+let appDownloadUrl = 'https://github.com/NAME-studio/aniverse/releases/latest';
+(function initAppDownloadLink() {
+  if (DESKTOP) return;
+  fetch('https://api.github.com/repos/NAME-studio/aniverse/releases/latest', { headers:{ Accept:'application/vnd.github+json' } })
+    .then(r => r.ok ? r.json() : null)
+    .then(j => {
+      const asset = ((j && j.assets) || []).find(a => /^Aniverse-Setup-.*\.exe$/i.test(a.name || ''));
+      if (!asset || !asset.browser_download_url) return;
+      appDownloadUrl = asset.browser_download_url;
+      $$('[data-download-app]').forEach(a => { a.href = appDownloadUrl; });
+    })
+    .catch(() => {});
+})();
 const dlState = { jobs: {}, order: [], batches: {}, batchOrder: [], dockHidden: false };
 let localPlaying = null;
 
@@ -7519,7 +7800,13 @@ document.addEventListener('keydown', (e) => {
 });
 window.addEventListener('resize', () => {
   if (window.innerWidth > 920 && document.body.classList.contains('filters-open')) closeFilters();
+  updateRailButtons();
 });
+document.addEventListener('scroll', (e) => {
+  const t = e.target;
+  if (t && t.classList && (t.classList.contains('row') || t.classList.contains('recent-row'))) updateRailButtons();
+}, true);
+setTimeout(updateRailButtons, 400);
 
 $('#hero').addEventListener('pointerenter', () => { state.heroPaused = true; });
 $('#hero').addEventListener('pointerleave', () => { state.heroPaused = false; });
@@ -7568,8 +7855,16 @@ if (bootItems.length && !bootFilters && state.sort === 'POPULARITY_DESC') {
   renderHero();
 }
 loadAnimeTitles();
+try {
+  const cachedHome = store.read(K.home, null);
+  if (cachedHome && Array.isArray(cachedHome.trending) && cachedHome.trending.length) state.homeData = cachedHome;
+} catch (e) {}
 refresh();
 initCloudSync();
+loadHomeData();
+setInterval(() => { if (!document.hidden) loadHomeData(); }, 15 * 60 * 1000);
+window.addEventListener('online', () => { if (document.hidden === false) loadHomeData(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.homeData && Date.now() - (state.homeData.at || 0) > 10 * 60 * 1000) loadHomeData(); });
 if (typeof window.__imgWatch === 'function') window.__imgWatch();
 initDesktopDownloads();
 initDesktopUpdates();
