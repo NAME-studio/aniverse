@@ -1126,9 +1126,9 @@ body.in-desktop .site-only{display:none !important}
 .rail-btn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#ece7f7;background:rgba(255,255,255,.055);border:1px solid var(--line);transition:background .18s,border-color .18s,transform .18s,opacity .18s}
 .rail-btn:hover{background:rgba(124,108,246,.3);border-color:rgba(180,166,255,.55);transform:translateY(-1px)}
 .rail-btn:disabled{opacity:.3;pointer-events:none}
-.row .card{flex:0 0 clamp(186px, 19vw, 244px)}
-.grid{grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:30px 22px}
-.grid.spotlight{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr)) !important}
+.row .card{flex:0 0 clamp(154px, 15vw, 192px)}
+.grid{grid-template-columns:repeat(auto-fill,minmax(174px,1fr));gap:24px 18px}
+.grid.spotlight{display:grid;grid-template-columns:repeat(auto-fill,minmax(174px,1fr)) !important}
 .grid.spotlight .card:nth-child(n){grid-column:auto !important}
 .grid.spotlight .card .poster{aspect-ratio:2/3 !important}
 
@@ -1220,6 +1220,15 @@ body.in-desktop .site-only{display:none !important}
   .tabbar .tab-count{top:5px;right:calc(50% - 21px)}
   .view-head{margin-top:14px}
   .cat-head{margin-top:16px}
+  .row .card{flex:0 0 132px}
+}
+.card.is-fav .poster::after,.card.is-fav .poster::before{display:none !important;content:none !important}
+.badge-hentai{position:absolute;left:10px;bottom:10px;z-index:2;height:22px;padding:0 8px;border-radius:7px;display:inline-flex;align-items:center;
+  font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fff;
+  background:linear-gradient(135deg,#b91c1c,#e11d48);border:1px solid rgba(255,255,255,.28);box-shadow:0 6px 14px -8px #000;backdrop-filter:blur(6px)}
+@media (max-width:620px){
+  .badge-hentai{left:6px;bottom:8px;height:19px;padding:0 6px;font-size:8.5px}
+  .row .card{flex:0 0 132px}
 }
 </style>
 
@@ -1402,17 +1411,6 @@ body.in-desktop .site-only{display:none !important}
       <p class="settings-note" id="aliProbeNote"></p>
     </div>
     <div class="settings-block">
-      <h3>Фильтр контента</h3>
-      <div class="settings-row">
-        <div>
-          <strong>Скрывать хентай</strong>
-          <p>Скрывает только хентай (эротические 18+ тайтлы) в поиске, каталоге и лентах. Обычные тайтлы с рейтингом 18+, например «Атака титанов» или «Человек-бензопила», остаются на месте.</p>
-        </div>
-        <button class="switch" id="hentaiToggle" type="button" role="switch" aria-checked="false" aria-label="Скрывать хентай" data-settings="toggle-hentai"><i></i></button>
-      </div>
-      <p class="settings-note" id="hentaiNote">Выключен — показываются все тайтлы.</p>
-    </div>
-    <div class="settings-block">
       <h3>Синхронизация сайта и приложения</h3>
       <p class="sync-hint">Один код для сайта и приложения: избранное, просмотренное, «Смотрю сейчас» и прогресс сезонов/серий. Введите одинаковый код в приложении и на сайте.</p>
       <div class="link-row">
@@ -1516,7 +1514,7 @@ body.in-desktop .site-only{display:none !important}
 
 <script>
 const API = 'https://graphql.anilist.co';
-const K = { lib:'aniverse.library.v1', cache:'aniverse.cache.v1', filters:'aniverse.filters.v1', kp:'aniverse.kinopoisk.v1', loc:'aniverse.localization.v2', progress:'aniverse.progress.v1', home:'aniverse.home.v1' };
+const K = { lib:'aniverse.library.v1', cache:'aniverse.cache.v1', filters:'aniverse.filters.v2', kp:'aniverse.kinopoisk.v1', loc:'aniverse.localization.v2', progress:'aniverse.progress.v1', home:'aniverse.home.v1' };
 
 const GENRES = [
   ['Action','Экшен'],['Adventure','Приключения'],['Comedy','Комедия'],['Drama','Драма'],
@@ -1731,10 +1729,10 @@ function saveProgress(patch) {
 const savedFilters = store.read(K.filters, {}) || {};
 const SETTINGS_KEY = 'aniverse.settings.v1';
 const rawSettings = store.read(SETTINGS_KEY, {}) || {};
-const settings = { shikimori: !!rawSettings.shikimori, manual: !!rawSettings.manual, hideHentai: rawSettings.hideHentai === undefined ? true : !!rawSettings.hideHentai };
+const settings = { shikimori: !!rawSettings.shikimori, manual: !!rawSettings.manual };
 const legacyAutoShiki = settings.shikimori && !settings.manual;
 if (legacyAutoShiki) settings.shikimori = false;
-function saveSettings() { store.write(SETTINGS_KEY, { shikimori: !!settings.shikimori, manual: !!settings.manual, hideHentai: !!settings.hideHentai }); }
+function saveSettings() { store.write(SETTINGS_KEY, { shikimori: !!settings.shikimori, manual: !!settings.manual }); }
 if (legacyAutoShiki) saveSettings();
 let srcHintTimer = null;
 let aliHadError = false;
@@ -1936,11 +1934,23 @@ const mediaFromLib = (e, force) => {
   };
 };
 const extraMedia = new Map();
+const homeMediaById = (n) => {
+  const hd = state.homeData;
+  if (!hd) return null;
+  for (const k of ['trending', 'top', 'fresh']) {
+    const found = (hd[k] || []).find(x => x && x.id === n);
+    if (found) return found;
+  }
+  return null;
+};
 const mediaById = (id) => {
   const n = Number(id);
+  const offline = offlineItems().find(x => x.id === n);
+  if (offline) return offline;
   const direct = state.items.find(x => x.id === n)
     || state.hero.find(x => x.id === n)
-    || extraMedia.get(n);
+    || extraMedia.get(n)
+    || homeMediaById(n);
   if (direct) return direct;
   if (lib[n]) return mediaFromLib(lib[n]);
   if (franchiseBucket() === 'shikimori') {
@@ -2063,6 +2073,7 @@ function applyAnimeTitlesToCache() {
   const all = new Map();
   state.items.forEach(m => all.set(m.id, m));
   (state.hero || []).forEach(m => { if (m && m.id) all.set(m.id, m); });
+  if (state.homeData) ['trending', 'top', 'fresh'].forEach(k => (state.homeData[k] || []).forEach(m => { if (m && m.id) all.set(m.id, m); }));
   extraMedia.forEach((m, id) => all.set(id, m));
   if (state.modal) all.set(state.modal.media.id, state.modal.media);
   Object.values(lib).forEach(e => {
@@ -2652,8 +2663,8 @@ function isHentaiMedia(m) {
   const t = String((m.title && (m.title.ru || m.title.romaji || m.title.english || m.title.native)) || m.titleRu || '').toLowerCase();
   return /(^|[^a-zа-я])(хентай|hentai)([^a-zа-я]|$)/i.test(t);
 }
-function isHentaiAllowed(m) { return !(settings.hideHentai && isHentaiMedia(m)); }
-function filterHentai(list) { if (!settings.hideHentai || !Array.isArray(list)) return list || []; return list.filter(isHentaiAllowed); }
+function isHentaiAllowed(m) { return true; }
+function filterHentai(list) { return list || []; }
 function isPromo(m) {
   if (!m) return false;
   if (m.format !== 'SPECIAL' && m.format !== 'ONA' && m.format !== 'OVA' && m.format !== 'TV_SHORT') return false;
@@ -3213,8 +3224,7 @@ function buildVars(page) {
     year: state.year ? Number(state.year) : null,
     format: state.format || null,
     status: state.status || null,
-    sort:[state.sort],
-    isAdult: null
+    sort:[state.sort]
   };
 }
 
@@ -3311,6 +3321,7 @@ function cardHTML(m, group, opts = {}) {
       ${cover ? coverImg(cover, { alt: `Обложка: ${t}`, fallback: shikiFallbackCover(m, 300) || anilistRetryCover(rawCardCoverOf(m)) || undefined }) : ''}
       ${score ? `<span class="badge-score${m.averageScore < 60 ? ' is-low' : ''}">★ ${score}</span>` : ''}
       ${badge ? `<span class="badge-seasons">${badge}</span>` : ''}
+      ${isHentaiMedia(m) ? '<span class="badge-hentai">Хентай</span>' : ''}
       <div class="card-actions">
         <button class="icon-btn" type="button" data-act="fav" aria-pressed="${fav}" aria-label="${fav ? 'Убрать из избранного' : 'В избранное'}" title="Избранное">${ICON.heart}</button>
         <button class="icon-btn" type="button" data-act="done" aria-pressed="${done}" aria-label="${done ? 'Снять отметку «просмотрено»' : 'Отметить просмотренным'}" title="Просмотрено">${ICON.check}</button>
@@ -3380,18 +3391,28 @@ async function loadHomeData() {
   try {
     const yearNow = new Date().getFullYear();
     const clean = arr => filterHentai((arr || []).filter(m => m && !isPromo(m)));
-    const q = `query{tr:Page(page:1,perPage:14){media(type:ANIME,sort:TRENDING_DESC){${MEDIA_FIELDS}}} tp:Page(page:1,perPage:14){media(type:ANIME,sort:SCORE_DESC){${MEDIA_FIELDS}}} f26:Page(page:1,perPage:14){media(type:ANIME,sort:START_DATE_DESC,seasonYear:${yearNow}){${MEDIA_FIELDS}}} f25:Page(page:1,perPage:14){media(type:ANIME,sort:START_DATE_DESC,seasonYear:${yearNow - 1}){${MEDIA_FIELDS}}}}`;
-    const data = await gql(q);
-    const trending = homeDedupe(clean(data?.tr?.media)).slice(0, 14);
-    const top = homeDedupe(clean(data?.tp?.media)).slice(0, 14);
-    const f26 = homeDedupe(clean(data?.f26?.media)).slice(0, 8);
+    const pageQ = (sort, extra = '', per = 14) => `query{Page(page:1,perPage:${per}){media(type:ANIME,sort:${sort}${extra}){${MEDIA_FIELDS}}}}`;
+    const results = await Promise.allSettled([
+      gql(pageQ('TRENDING_DESC', '', 14)),
+      gql(pageQ('SCORE_DESC', '', 14)),
+      gql(pageQ('POPULARITY_DESC', `,seasonYear:${yearNow}`, 30)),
+      gql(pageQ('POPULARITY_DESC', `,seasonYear:${yearNow - 1}`, 16))
+    ]);
+    const pick = i => (results[i].status === 'fulfilled' ? (results[i].value?.Page?.media || []) : []);
+    const trending = homeDedupe(clean(pick(0))).slice(0, 14);
+    const top = homeDedupe(clean(pick(1))).slice(0, 14);
+    const f26 = homeDedupe(clean(pick(2))).slice(0, 30);
     const seen = new Set(f26.map(m => baseTitleOf(m) || titleOf(m)));
-    const f25 = homeDedupe(clean(data?.f25?.media)).filter(m => !seen.has(baseTitleOf(m) || titleOf(m))).slice(0, 6);
+    const f25 = homeDedupe(clean(pick(3))).filter(m => !seen.has(baseTitleOf(m) || titleOf(m))).slice(0, 12);
     const fresh = f26.concat(f25);
     if (!trending.length && !top.length && !fresh.length) return;
     state.homeData = { at: Date.now(), year: yearNow, trending, top, fresh };
     store.write(K.home, state.homeData);
     if (homeRetryTimer) { clearTimeout(homeRetryTimer); homeRetryTimer = null; }
+    const homeList = trending.concat(top, fresh);
+    applyAnimeTitlesToCache();
+    prefetchLocalization(homeList);
+    ensureRussianTitles(homeList);
     if (state.view === 'home') renderHome();
   } catch (e) {
     if (!homeRetryTimer) homeRetryTimer = setTimeout(() => { homeRetryTimer = null; if (!state.homeData || Date.now() - (state.homeData.at || 0) > 60000) loadHomeData(); }, 45000);
@@ -3433,9 +3454,9 @@ function renderHome() {
   const trending = liveTrending.length ? liveTrending : byPop;
   const top = liveTop.length ? liveTop : byScore;
   const fresh = liveFresh.length ? liveFresh : byFresh;
-  const shelf = (title, subtitle, entries) => entries.length ? `<section class="sec">
+  const shelf = (title, subtitle, entries, max = 14) => entries.length ? `<section class="sec">
     <div class="sec-head"><div><h2>${title}</h2><p>${subtitle}</p></div>${railBtns}</div>
-    <div class="row">${entries.slice(0, 14).map(renderEntry).join('')}</div>
+    <div class="row">${entries.slice(0, max).map(renderEntry).join('')}</div>
   </section>` : '';
   const poolMap = new Map();
   [...(Array.isArray(live.trending) ? live.trending : []), ...(Array.isArray(live.top) ? live.top : []), ...(Array.isArray(live.fresh) ? live.fresh : []), ...(state.items || [])].forEach(m => {
@@ -3493,7 +3514,7 @@ function renderHome() {
     ${recentHtml}
     ${shelf('В тренде недели', 'Живые тренды AniList — обновляются автоматически.', trending)}
     ${shelf('Высокий рейтинг', 'Лучшие оценки сообщества AniList.', top)}
-    ${shelf('Свежие релизы', `Реально свежие тайтлы ${yearNow - 1}–${yearNow} годов из AniList.`, fresh)}
+    ${shelf('Свежие релизы', `Реально свежие и популярные тайтлы ${yearNow - 1}–${yearNow} годов из AniList.`, fresh, 42)}
     ${genreHtml ? `<section class="sec"><div class="sec-head"><div><h2>Жанры и <em>настроения</em></h2><p>Быстрый вход в подборки: выберите настроение — мы применим фильтр в каталоге.</p></div></div>${genreHtml}</section>` : ''}
     <div class="stats">
       <div class="stat gold"><b>${totalTitles}</b><span>тайтлов в подборке</span></div>
@@ -4043,7 +4064,6 @@ function filterOfflineItems(list) {
   if (state.year) out = out.filter(m => String(m.seasonYear || '') === String(state.year));
   if (state.format) out = out.filter(m => (m.format || '') === state.format);
   if (state.status) out = out.filter(m => (m.status || '') === state.status);
-  out = filterHentai(out);
   return out;
 }
 
@@ -6066,18 +6086,6 @@ function updateSettingsUI() {
       : 'Выключен — используется только AniList.';
     note.className = 'settings-note' + (settings.shikimori ? ' ok' : '');
   }
-  const ht = $('#hentaiToggle');
-  const hn = $('#hentaiNote');
-  if (ht) {
-    ht.setAttribute('aria-checked', String(!!settings.hideHentai));
-    ht.setAttribute('aria-label', settings.hideHentai ? 'Показывать хентай' : 'Скрывать хентай');
-  }
-  if (hn) {
-    hn.textContent = settings.hideHentai
-      ? 'Включён — хентай скрыт из поиска, каталога и лент. 18+ без хентая остаётся.'
-      : 'Выключен — показываются все тайтлы.';
-    hn.className = 'settings-note' + (settings.hideHentai ? ' ok' : '');
-  }
   if (probe) {
     if (!settings.shikimori) { probe.textContent = ''; probe.className = 'settings-note'; }
     else if (aliProbeState === true) { probe.textContent = 'AniList сейчас отвечает — можно выключить Shikimori и вернуться на AniList.'; probe.className = 'settings-note ok'; }
@@ -6109,15 +6117,6 @@ async function probeAniList() {
   if (!settings.shikimori) return;
   aliProbeState = ok;
   updateSettingsUI();
-}
-function setHentaiHidden(on) {
-  settings.hideHentai = !!on;
-  saveSettings();
-  updateSettingsUI();
-  if (state.view === 'catalog') { refresh(); return; }
-  renderGrid();
-  if (state.hero.length) renderHero();
-  toast(settings.hideHentai ? 'Хентай скрыт' : 'Хентай снова показывается');
 }
 function setShikimoriEnabled(on) {
   const val = !!on;
@@ -6157,7 +6156,6 @@ document.addEventListener('click', (e) => {
   if (!btn) return;
   const act = btn.dataset.settings;
   if (act === 'toggle-shikimori') setShikimoriEnabled(!settings.shikimori);
-  else if (act === 'toggle-hentai') setHentaiHidden(!settings.hideHentai);
   else if (act === 'use-anilist') { closeSync(); setShikimoriEnabled(false); }
   else if (act === 'enable-shikimori') setShikimoriEnabled(true);
   else if (act === 'open-settings') openSync();
