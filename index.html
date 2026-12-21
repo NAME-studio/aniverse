@@ -1132,11 +1132,16 @@ body.in-desktop .site-only{display:none !important}
 .grid.spotlight .card:nth-child(n){grid-column:auto !important}
 .grid.spotlight .card .poster{aspect-ratio:2/3 !important}
 
-.genre-card{background:#151320;justify-content:flex-end;min-height:132px}
+.genre-card{background:#151320;justify-content:flex-end;min-height:132px;isolation:isolate}
 .genre-card::before{display:none}
-.genre-card .genre-bg{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover;z-index:0;margin:0;transition:transform .55s cubic-bezier(.2,.8,.2,1);filter:saturate(115%) brightness(1.06) contrast(1.02)}
+.genre-card .genre-art{position:absolute;top:0;right:0;bottom:0;left:0;z-index:0;overflow:hidden}
+.genre-card .genre-art svg{width:100%;height:100%;display:block}
+.genre-card .genre-bg{z-index:1}
+.genre-card .genre-shade{z-index:2}
+.genre-card .genre-count,.genre-card b{z-index:3}
+.genre-card .genre-bg{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover;z-index:1;margin:0;transition:transform .55s cubic-bezier(.2,.8,.2,1),opacity .3s;filter:saturate(115%) brightness(1.06) contrast(1.02)}
 .genre-card:hover .genre-bg{transform:scale(1.07)}
-.genre-card .genre-shade{position:absolute;top:0;right:0;bottom:0;left:0;z-index:0;margin:0;background:linear-gradient(180deg,rgba(6,6,12,.02) 0%,rgba(6,6,12,.24) 45%,rgba(6,6,12,.9) 100%);pointer-events:none}
+.genre-card .genre-shade{position:absolute;top:0;right:0;bottom:0;left:0;z-index:2;margin:0;background:linear-gradient(180deg,rgba(6,6,12,.02) 0%,rgba(6,6,12,.24) 45%,rgba(6,6,12,.9) 100%);pointer-events:none}
 .genre-card .genre-count{position:relative;z-index:1;margin:0 0 5px;font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:rgba(255,255,255,.72);text-shadow:0 1px 8px rgba(0,0,0,.7)}
 .genre-card b{position:relative;z-index:1;font-size:17px;text-shadow:0 2px 14px rgba(0,0,0,.75)}
 
@@ -1641,7 +1646,7 @@ function coverImg(src, opts = {}) {
   const shiki = /shikimori\./i.test(srcStr);
   const fb = opts.fallback || '';
   const isAniListCdn = /anilistcdn\.media|s4\.anilist\.co/i.test(srcStr);
-  const proxy = (!isProxy && !isLocal && !isAniListCdn) ? IMG_PROXY(srcStr, opts.width || 300) : '';
+  const proxy = (!isProxy && !isLocal) ? IMG_PROXY(srcStr, opts.width || 300) : '';
   const proxy2 = (!isProxy && !isLocal && (shiki || opts.proxy2)) ? IMG_PROXY2(srcStr, opts.width || 300) : '';
   const attrs = [
     `src="${esc(srcStr)}"`,
@@ -1675,9 +1680,9 @@ window.__imgErr = function(img) {
   const step = Number(img.dataset.errStep || 0);
   if (step === 0 && img.dataset.fallback) { img.dataset.errStep = '1'; img.src = img.dataset.fallback; return; }
   const isAniList = /anilistcdn/i.test(img.dataset.srcHost || '');
-  if (step <= 1 && img.dataset.proxy && !isAniList) { img.dataset.errStep = '2'; img.src = img.dataset.proxy; return; }
-  if (step <= 2 && img.dataset.proxy2 && !isAniList) { img.dataset.errStep = '3'; img.src = img.dataset.proxy2; return; }
-  if (step <= 1 && isAniList && img.dataset.proxy) { img.dataset.errStep = '2'; img.src = img.dataset.proxy; return; }
+  if (step <= 2 && img.dataset.proxy) { img.dataset.errStep = '3'; img.src = img.dataset.proxy; return; }
+  if (step <= 2 && img.dataset.proxy2) { img.dataset.errStep = '4'; img.src = img.dataset.proxy2; return; }
+  if (step < 2 && img.dataset.proxy) { img.dataset.errStep = '2'; img.src = img.dataset.proxy; return; }
   img.dataset.errStep = '9';
   img.onerror = null;
   img.style.display = 'none';
@@ -3430,6 +3435,20 @@ function updateRailButtons() {
     });
   });
 }
+function genreArtSvg(g) {
+  const arts = {
+    Action: `<svg viewBox="0 0 320 160" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true"><rect width="320" height="160" fill="#1a0c10"/><circle cx="256" cy="30" r="86" fill="#ff6a3d" opacity=".28"/><circle cx="60" cy="140" r="70" fill="#c0264b" opacity=".25"/><path d="M-20 154 L122 16 L154 42 L18 184Z" fill="#ff8a3d" opacity=".82"/><path d="M150 160 L300 8 L322 36 L180 178Z" fill="#ffd27a" opacity=".55"/><path d="M44 122 L212 48" stroke="#fff2d6" stroke-width="3" stroke-linecap="round" opacity=".8"/><circle cx="74" cy="44" r="5" fill="#ffd27a"/><circle cx="112" cy="28" r="3" fill="#fff" opacity=".7"/><circle cx="288" cy="102" r="4" fill="#ff8a3d"/></svg>`,
+    Drama: `<svg viewBox="0 0 320 160" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true"><rect width="320" height="160" fill="#0b2022"/><circle cx="244" cy="72" r="98" fill="#1f6f6a" opacity=".5"/><path d="M0 0H320V46C250 18 208 22 160 56C110 92 56 90 0 64Z" fill="#2f8f86" opacity=".45"/><path d="M44 160C70 96 120 70 174 88C220 104 250 130 270 160Z" fill="#0f3c3d" opacity=".85"/><circle cx="122" cy="88" r="30" stroke="#e3b873" stroke-width="2" opacity=".65"/><circle cx="196" cy="88" r="30" stroke="#e3b873" stroke-width="2" opacity=".45"/><path d="M92 148C112 118 144 108 176 120C204 130 222 146 230 160Z" fill="#e3b873" opacity=".22"/></svg>`,
+    Fantasy: `<svg viewBox="0 0 320 160" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true"><rect width="320" height="160" fill="#130f2a"/><circle cx="252" cy="34" r="58" fill="#8b5cf6" opacity=".3"/><circle cx="252" cy="34" r="26" fill="#f3e3c4" opacity=".9"/><circle cx="242" cy="28" r="24" fill="#130f2a"/><path d="M84 160V96l12-12v-14l12 12V64l16 18v78Z" fill="#231a45"/><path d="M120 160V112l16-18 16 18v48Z" fill="#1a1437"/><path d="M60 160V124l14-12 14 12v36Z" fill="#2b2055"/><circle cx="52" cy="38" r="2" fill="#fff" opacity=".8"/><circle cx="96" cy="26" r="1.5" fill="#fff" opacity=".6"/><circle cx="172" cy="44" r="2" fill="#e3b873"/><circle cx="204" cy="20" r="1.5" fill="#fff" opacity=".7"/><circle cx="294" cy="96" r="2" fill="#8b5cf6"/><path d="M20 160C80 126 150 134 208 160Z" fill="#0c0a19"/></svg>`,
+    Adventure: `<svg viewBox="0 0 320 160" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true"><rect width="320" height="160" fill="#1a130b"/><circle cx="250" cy="54" r="46" fill="#f6c76b" opacity=".85"/><circle cx="250" cy="54" r="74" fill="#e3b873" opacity=".16"/><path d="M0 160L92 62L166 132L216 86L320 160Z" fill="#3a2b17"/><path d="M0 160L92 62L120 92L60 160Z" fill="#5c4525" opacity=".75"/><path d="M190 160L258 104L320 160Z" fill="#4a361d" opacity=".9"/><circle cx="86" cy="48" r="24" stroke="#f6c76b" stroke-width="2" opacity=".65"/><path d="M86 28v40M66 48h40M72 34l28 28M100 34 72 62" stroke="#f6c76b" stroke-width="1.5" opacity=".55"/></svg>`,
+    Comedy: `<svg viewBox="0 0 320 160" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true"><rect width="320" height="160" fill="#24122a"/><circle cx="250" cy="30" r="72" fill="#ffb347" opacity=".35"/><circle cx="72" cy="120" r="62" fill="#ff4f9a" opacity=".28"/><circle cx="86" cy="54" r="22" fill="#ffd166" opacity=".8"/><circle cx="140" cy="36" r="10" fill="#ff6b9d" opacity=".8"/><circle cx="228" cy="108" r="16" fill="#6be3ff" opacity=".7"/><circle cx="282" cy="76" r="8" fill="#ffd166" opacity=".8"/><circle cx="182" cy="84" r="6" fill="#fff" opacity=".65"/><path d="M112 104c20 34 76 34 96 0" stroke="#ffe3a8" stroke-width="4" stroke-linecap="round" opacity=".7"/><path d="M44 144l24-24M252 150l28-20M168 128l6-24" stroke="#ff8fbd" stroke-width="3" stroke-linecap="round" opacity=".55"/></svg>`,
+    Supernatural: `<svg viewBox="0 0 320 160" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true"><rect width="320" height="160" fill="#071620"/><circle cx="168" cy="80" r="82" stroke="#38e1d6" stroke-width="2" opacity=".28"/><circle cx="168" cy="80" r="54" stroke="#38e1d6" stroke-width="1.5" opacity=".4"/><circle cx="168" cy="80" r="24" fill="#0f766e" opacity=".55"/><circle cx="168" cy="80" r="9" fill="#b8fff8" opacity=".85"/><path d="M30 152C72 90 112 132 150 88C190 42 232 122 292 62" stroke="#38e1d6" stroke-width="2.5" stroke-linecap="round" opacity=".55"/><path d="M64 40l8-16 8 16-8 12Z" fill="#b8fff8" opacity=".55"/><circle cx="272" cy="38" r="3" fill="#38e1d6"/><circle cx="98" cy="118" r="2.5" fill="#b8fff8"/></svg>`,
+    Romance: `<svg viewBox="0 0 320 160" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true"><rect width="320" height="160" fill="#24101d"/><circle cx="244" cy="44" r="72" fill="#e9508c" opacity=".28"/><circle cx="62" cy="116" r="64" fill="#b44266" opacity=".25"/><path d="M160 122c-46-28-64-50-48-70 12-16 34-10 48 8 14-18 36-24 48-8 16 20-2 42-48 70Z" fill="#ff7eb3" opacity=".75"/><path d="M72 42c10-10 24-8 32 2 8-10 22-12 32-2" stroke="#ffd6e6" stroke-width="2.5" stroke-linecap="round" opacity=".6"/><circle cx="282" cy="122" r="22" stroke="#ffb3cf" stroke-width="1.5" opacity=".4"/></svg>`,
+    Mystery: `<svg viewBox="0 0 320 160" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true"><rect width="320" height="160" fill="#0b1222"/><circle cx="246" cy="36" r="68" fill="#3659c7" opacity=".25"/><path d="M20 0v160M60 0v160M100 0v160M140 0v160M180 0v160M220 0v160M260 0v160M300 0v160" stroke="#6f8cff" stroke-width="1" opacity=".08"/><circle cx="164" cy="74" r="44" stroke="#b9c8ff" stroke-width="4" opacity=".7"/><path d="M198 108l44 40" stroke="#b9c8ff" stroke-width="6" stroke-linecap="round" opacity=".7"/><circle cx="164" cy="74" r="16" fill="#6f8cff" opacity=".35"/><path d="M26 30l80 84M270 20l-54 58M240 132l52 20" stroke="#8fa6ff" stroke-width="2" stroke-linecap="round" opacity=".25"/></svg>`
+  };
+  return `<span class="genre-art" aria-hidden="true">${arts[g] || arts.Fantasy}</span>`;
+}
+
 function renderHome() {
   const root = $('#home');
   if (!root) return;
@@ -3472,11 +3491,17 @@ function renderHome() {
     if (cv && genreMap[gn].covers.length < 3 && !genreMap[gn].covers.includes(cv)) genreMap[gn].covers.push(cv);
   }));
   const topGenres = Object.entries(genreMap).sort((a, b) => b[1].count - a[1].count).slice(0, 8);
-  const palette = [['#352860', '#141124'], ['#4a2438', '#1b1018'], ['#1e3a4a', '#0c1720'], ['#3b3220', '#17130c'], ['#243a2e', '#0c1410'], ['#3d2330', '#170f15'], ['#282a52', '#111226'], ['#40301f', '#18120c']];
+  const usedGenreCovers = new Set();
+  const pickGenreCover = (g, info) => {
+    const cands = (info.covers || []).filter(c => !usedGenreCovers.has(c));
+    if (!cands.length) return '';
+    usedGenreCovers.add(cands[0]);
+    return cands[0];
+  };
   const genreHtml = topGenres.length ? `<div class="genre-grid">${topGenres.map(([g, info], i) => {
-    const cover = info.covers[0] || '';
-    return `<button class="genre-card" type="button" data-home-genre="${esc(g)}" style="--g1:${palette[i % palette.length][0]};--g2:${palette[i % palette.length][1]}">
-      ${cover ? coverImg(cover, { cls:'genre-bg', alt:'' }) : ''}
+    const cover = pickGenreCover(g, info);
+    return `<button class="genre-card" type="button" data-home-genre="${esc(g)}">
+      ${genreArtSvg(g)}
       <span class="genre-shade"></span>
       <span class="genre-count">${info.count} ${plural(info.count, ['тайтл', 'тайтла', 'тайтлов'])}</span>
       <b>${esc(GENRE_RU[g] || g)}</b>
