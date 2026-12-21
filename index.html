@@ -1312,10 +1312,43 @@ const hashHue = (seed) => { let h = 0; const s = String(seed); for (let i = 0; i
 const phStyle = (m) => { const a = hashHue(String(m.id) + titleOf(m)); const b = (a + 74) % 360; return `background:linear-gradient(150deg,hsl(${a} 52% 26%),hsl(${b} 58% 13%) 70%,hsl(${a} 40% 9%))`; };
 const initials = (t) => t.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 const ruResolved = {};
+function ruNorm(s) {
+  return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/gi, ' ').trim();
+}
+function ruStem(w) {
+  const s = String(w || '').toLowerCase().replace(/ё/g, 'е');
+  if (s.length <= 4) return s;
+  return s.replace(/(иями|ями|ами|ого|ему|ому|ыми|ими|ая|яя|ое|ее|ые|ие|ую|юю|ой|ей|ый|ий|ах|ях|ов|ев|ам|ям|ом|ем|у|ю|а|я|о|е|ы|и|ь)$/, '') || s;
+}
+const RU_STOP_WORDS = new Set(['и','в','во','на','с','со','о','об','от','до','по','для','из','к','ко','а','но','не','ни','за','под','над','при','без','же','ли','бы','это','the','of','a','an','to','in','on','for','with','and']);
+function ruTitleMatches(title, needle) {
+  const t = ruNorm(title);
+  const n = ruNorm(needle);
+  if (!t || !n) return false;
+  if (t.includes(n)) return true;
+  const words = n.split(/\s+/).filter(w => w && !RU_STOP_WORDS.has(w));
+  if (words.length < 2) return false;
+  const tWords = t.split(/\s+/);
+  return words.every(w => t.includes(w) || (w.length >= 4 && tWords.some(tw => tw.startsWith(ruStem(w)))));
+}
+function ruIdsFromDataset(q) {
+  if (typeof AM_DB === 'undefined' || !AM_DB.ready || !AM_DB.byMal.size) return [];
+  const out = [];
+  for (const [mal, title] of AM_DB.byMal) {
+    if (!ruTitleMatches(title, q)) continue;
+    const al = Number(AM_DB.malToAl.get(mal)) || 0;
+    if (al && !out.includes(al)) out.push(al);
+    if (out.length >= 50) break;
+  }
+  return out;
+}
 async function resolveRuQuery(q) {
-  const key = String(q || '').toLowerCase().replace(/ё/g, 'е').trim();
+  const key = ruNorm(q);
   if (!key) return [];
   if (Array.isArray(ruResolved[key])) return ruResolved[key];
+  try { if (typeof AM_DB !== 'undefined' && !AM_DB.ready) await loadAnimeTitles(); } catch (e) {}
+  const localIds = ruIdsFromDataset(q);
+  if (localIds.length) { ruResolved[key] = localIds; return localIds; }
   let ids = [];
   let failed = false;
   try {
@@ -1342,10 +1375,11 @@ async function resolveRuQuery(q) {
   return out;
 }
 const ruIdsFor = (q) => {
-  const needle = q.toLowerCase().replace(/ё/g, 'е').trim();
+  const needle = ruNorm(q);
   if (!needle) return [];
-  const fromDict = Object.keys(RU).filter(id => RU[id].t.toLowerCase().replace(/ё/g, 'е').includes(needle)).map(Number);
-  return [...new Set(fromDict.concat(ruResolved[needle] || []))];
+  const fromDict = Object.keys(RU).filter(id => ruNorm(RU[id].t).includes(needle) || ruTitleMatches(RU[id].t, q)).map(Number);
+  const fromData = ruIdsFromDataset(q);
+  return [...new Set(fromDict.concat(ruResolved[needle] || [], ruResolved[q] || [], fromData))];
 };
 const offlineItems = () => OFFLINE.map(o => ({
   id:o.id, isLocal:true,
@@ -1483,7 +1517,7 @@ async function translateTitleRemote(text) {
   return out2;
 }
 
-const AM_DB = { byMal: new Map(), alToMal: new Map(), malToAl: new Map(), ready: false, loading: false };
+const AM_DB = { byMal: new Map(), alToMal: new Map(), malToAl: new Map(), ready: false, loading: false, promise: null };
 function amTitleFor(m) {
   if (!m || !AM_DB.ready) return '';
   const alId = Number(m.id) || 0;
@@ -1518,34 +1552,41 @@ function applyAnimeTitlesToCache() {
   }
 }
 async function loadAnimeTitles() {
-  if (AM_DB.ready || AM_DB.loading) return;
+  if (AM_DB.ready) return true;
+  if (AM_DB.promise) return AM_DB.promise;
   AM_DB.loading = true;
-  try {
-    const res = await fetch('data/animori/ru-titles.json');
-    if (!res.ok) return;
-    const json = await res.json();
-    (json.t || []).forEach(pair => {
-      const id = Number(pair && pair[0]), ru = pair && typeof pair[1] === 'string' ? pair[1] : '';
-      if (id && ru) AM_DB.byMal.set(id, ru);
-    });
+  AM_DB.promise = (async () => {
     try {
-      const r2 = await fetch('data/animori/anilist-to-mal.json');
-      if (r2.ok) {
-        const j2 = await r2.json();
-        (j2.p || []).forEach(pair => {
-          const mal = Number(pair && pair[0]), al = Number(pair && pair[1]);
-          if (mal && al) { AM_DB.alToMal.set(al, mal); if (!AM_DB.malToAl.has(mal)) AM_DB.malToAl.set(mal, al); }
-        });
-      }
-    } catch (e) {}
-    AM_DB.ready = true;
-    applyAnimeTitlesToCache();
-  } catch (e) {
-    AM_DB.failures = (AM_DB.failures || 0) + 1;
-    if (!AM_DB.ready && AM_DB.failures < 3) setTimeout(() => { if (!AM_DB.ready) loadAnimeTitles(); }, 15000);
-  } finally {
-    AM_DB.loading = false;
-  }
+      const res = await fetch('data/animori/ru-titles.json');
+      if (!res.ok) throw new Error('ru-titles ' + res.status);
+      const json = await res.json();
+      (json.t || []).forEach(pair => {
+        const id = Number(pair && pair[0]), ru = pair && typeof pair[1] === 'string' ? pair[1] : '';
+        if (id && ru) AM_DB.byMal.set(id, ru);
+      });
+      try {
+        const r2 = await fetch('data/animori/anilist-to-mal.json');
+        if (r2.ok) {
+          const j2 = await r2.json();
+          (j2.p || []).forEach(pair => {
+            const mal = Number(pair && pair[0]), al = Number(pair && pair[1]);
+            if (mal && al) { AM_DB.alToMal.set(al, mal); if (!AM_DB.malToAl.has(mal)) AM_DB.malToAl.set(mal, al); }
+          });
+        }
+      } catch (e) {}
+      AM_DB.ready = true;
+      applyAnimeTitlesToCache();
+      return true;
+    } catch (e) {
+      AM_DB.failures = (AM_DB.failures || 0) + 1;
+      if (!AM_DB.ready && AM_DB.failures < 3) setTimeout(() => { if (!AM_DB.ready) loadAnimeTitles(); }, 15000);
+      return false;
+    } finally {
+      AM_DB.loading = false;
+      AM_DB.promise = null;
+    }
+  })();
+  return AM_DB.promise;
 }
 
 function needsRussianTitle(m) {
