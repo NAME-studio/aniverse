@@ -896,6 +896,21 @@ body[data-view="downloads"] .filters,body[data-view="downloads"] .mobile-filter{
       <p class="settings-note" id="aliProbeNote"></p>
     </div>
     <div class="settings-block">
+      <h3>Синхронизация сайта и приложения</h3>
+      <p class="sync-hint">Один код для сайта и приложения: избранное, просмотренное, «Смотрю сейчас» и прогресс сезонов/серий. Введите одинаковый код в приложении и на сайте.</p>
+      <div class="link-row">
+        <input id="cloudCodeInput" type="text" placeholder="Код синхронизации" aria-label="Код синхронизации" spellcheck="false" autocomplete="off">
+        <button type="button" data-sync="cloud-save">Подключить</button>
+      </div>
+      <div class="sync-actions">
+        <button class="btn btn-primary btn-sm" type="button" data-sync="cloud-create">Создать код</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-sync="cloud-sync">Синхронизировать</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-sync="cloud-copy">Скопировать код</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-sync="cloud-off">Отключить</button>
+      </div>
+      <p class="sync-status" id="cloudStatus"></p>
+    </div>
+    <div class="settings-block">
       <h3>Коллекция</h3>
       <p class="sync-hint">Скачайте файл с избранным, прогрессом сезонов и серий и «Смотрю сейчас» и загрузите его на другом устройстве.</p>
       <div class="sync-actions">
@@ -2908,6 +2923,7 @@ function pushRecent(id) {
   if (!n) return;
   recent = [n].concat(recent.filter(x => x !== n)).slice(0, 12);
   store.write('aniverse.recent.v2', recent);
+  store.write('aniverse.recentAt.v1', Date.now());
   renderRecent();
   if (typeof cloudTouch === 'function') cloudTouch();
 }
@@ -2916,6 +2932,7 @@ function dropRecent(id) {
   const n = Number(id);
   recent = recent.filter(x => x !== n);
   store.write('aniverse.recent.v2', recent);
+  store.write('aniverse.recentAt.v1', Date.now());
   renderRecent();
   if (typeof cloudTouch === 'function') cloudTouch();
 }
@@ -3044,6 +3061,7 @@ function toggleFav(m, members) {
     const e = ensureEntry(x);
     if (!e) return;
     e.fav = fav;
+    e.updatedAt = Date.now();
     if (fav && !e.addedAt) e.addedAt = Date.now();
   });
   saveLib();
@@ -3063,6 +3081,7 @@ function toggleDone(m, members) {
     const e = ensureEntry(x);
     if (!e) return;
     e.done = done;
+    e.updatedAt = Date.now();
   });
   saveLib();
   updateCounts();
@@ -4654,6 +4673,7 @@ window.addEventListener('message', (e) => {
           if (catalogSeason) next.season = catalogSeason;
           progress[m.id] = next;
           store.write(K.progress, progress);
+          if (typeof cloudTouch === 'function') cloudTouch();
           renderRecent();
           updateCounts();
           if (state.view === 'catalog') updateCard(m.id);
@@ -4838,7 +4858,8 @@ function buildSyncPayload() {
     at: Date.now(),
     lib: store.read(K.lib, {}) || {},
     progress: store.read(K.progress, {}) || {},
-    recent: store.read('aniverse.recent.v2', []) || []
+    recent: store.read('aniverse.recent.v2', []) || [],
+    recentAt: store.read('aniverse.recentAt.v1', 0) || 0
   };
 }
 function applySyncPayload(data) {
@@ -4855,6 +4876,13 @@ function applySyncPayload(data) {
     e = { ...e, id:Number(id) };
     const c = curLib[id];
     if (!c) { curLib[id] = { ...e }; return; }
+    const cAt = Number(c.updatedAt) || 0, eAt = Number(e.updatedAt) || 0;
+    if (cAt || eAt) {
+      const addedAt = Math.min(Number(c.addedAt) || Number(e.addedAt) || Date.now(), Number(e.addedAt) || Number(c.addedAt) || Date.now());
+      if (eAt > cAt) curLib[id] = { ...c, ...e, addedAt, updatedAt: eAt };
+      else curLib[id] = { ...e, ...c, addedAt, updatedAt: cAt };
+      return;
+    }
     c.fav = !!c.fav || !!e.fav;
     c.done = !!c.done || !!e.done;
     c.watched = { ...(e.watched || {}), ...(c.watched || {}) };
@@ -4872,7 +4900,11 @@ function applySyncPayload(data) {
     if (!c) { curProg[id] = { ...p }; return; }
     curProg[id] = (p.updatedAt || 0) > (c.updatedAt || 0) ? { ...c, ...p } : { ...p, ...c };
   });
-  const mergedRecent = [...new Set([...(data.recent || []), ...curRecent].map(Number).filter(Boolean))].slice(0, 12);
+  const localRecentAt = Number(store.read('aniverse.recentAt.v1', 0)) || 0;
+  const remoteRecentAt = Number(data.recentAt) || 0;
+  const recentOrder = remoteRecentAt > localRecentAt ? [...(data.recent || []), ...curRecent] : [...curRecent, ...(data.recent || [])];
+  const mergedRecent = [...new Set(recentOrder.map(Number).filter(Boolean))].slice(0, 12);
+  if (remoteRecentAt > localRecentAt) store.write('aniverse.recentAt.v1', remoteRecentAt);
 
   Object.keys(lib).forEach(k => delete lib[k]);
   Object.assign(lib, curLib);
@@ -5028,7 +5060,217 @@ async function sbPush() {
   await sbRequest('/auth/v1/user', { method:'PUT', body: JSON.stringify({ data: { aniverse: buildSyncPayload() } }) }, true);
   return true;
 }
-function cloudTouch() {}
+const CLOUD_KEY = 'aniverse.cloud.v1';
+const CLOUD_SALT = new TextEncoder().encode('aniverse-cloud-v1');
+let cloudPushTimer = null, cloudSyncing = false, cloudQueued = false, cloudLastError = '';
+function cloudCfg() {
+  const c = store.read(CLOUD_KEY, null);
+  return c && c.code && typeof c.code === 'string' ? c : null;
+}
+function saveCloudCfg(code) {
+  const cfg = { code: String(code || '').trim(), at: Date.now() };
+  store.write(CLOUD_KEY, cfg);
+  return cfg;
+}
+function dropCloudCfg() { try { localStorage.removeItem(CLOUD_KEY); } catch (e) {} }
+function cloudSetStatus(text, isErr) {
+  cloudLastError = isErr ? (text || '') : '';
+  const el = $('#cloudStatus');
+  if (el) { el.textContent = text || ''; el.classList.toggle('err', !!isErr); }
+}
+function renderCloudUI() {
+  const cfg = cloudCfg();
+  const inp = $('#cloudCodeInput');
+  if (inp && cfg && document.activeElement !== inp) inp.value = cfg.code;
+  if (cfg && !cloudLastError) {
+    const when = cfg.lastSyncAt ? (' · ' + new Date(cfg.lastSyncAt).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' })) : '';
+    cloudSetStatus('Подключено. Код синхронизации активен' + when + '.');
+  } else if (!cfg && !cloudLastError) {
+    cloudSetStatus('Создайте код здесь и вставьте его в настройках на сайте — или наоборот.');
+  }
+}
+const CLOUD_API = 'https://textdb.online';
+const CLOUD_CHUNK = 4000;
+function cloudHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16);
+}
+async function cloudGzip(bytes) {
+  if (typeof CompressionStream === 'undefined') return null;
+  try {
+    const cs = new CompressionStream('gzip');
+    const w = cs.writable.getWriter();
+    w.write(bytes); w.close();
+    return new Uint8Array(await new Response(cs.readable).arrayBuffer());
+  } catch (e) { return null; }
+}
+async function cloudGunzip(bytes) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('браузер не умеет распаковывать данные');
+  const ds = new DecompressionStream('gzip');
+  const w = ds.writable.getWriter();
+  w.write(bytes); w.close();
+  return new Uint8Array(await new Response(ds.readable).arrayBuffer());
+}
+async function cloudEncrypt(payload, code) {
+  try {
+    let bytes = new TextEncoder().encode(JSON.stringify(payload));
+    let gz = 0;
+    const packed = await cloudGzip(bytes);
+    if (packed && packed.length < bytes.length) { bytes = packed; gz = 1; }
+    const key = await deriveSyncKey(String(code), CLOUD_SALT);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv, additionalData:new TextEncoder().encode('aniverse-cloud') }, key, bytes);
+    return JSON.stringify({ v:1, e:1, z:gz, i:bytesToB64(iv), d:bytesToB64(ct) });
+  } catch (e) {
+    return JSON.stringify({ v:1, e:0, data: payload });
+  }
+}
+async function cloudDecrypt(text, code) {
+  const obj = JSON.parse(text);
+  if (obj && obj.e === 1) {
+    const key = await deriveSyncKey(String(code), CLOUD_SALT);
+    const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv:b64ToBytes(obj.i), additionalData:new TextEncoder().encode('aniverse-cloud') }, key, b64ToBytes(obj.d));
+    let bytes = new Uint8Array(pt);
+    if (obj.z === 1) bytes = await cloudGunzip(bytes);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  return obj && obj.data ? obj.data : obj;
+}
+async function cloudCreateRoom() {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  const arr = crypto.getRandomValues(new Uint8Array(24));
+  let code = '';
+  for (let i = 0; i < arr.length; i++) code += alphabet[arr[i] % alphabet.length];
+  return code;
+}
+async function cloudNetFetch(url, opts = {}) {
+  const bridge = window.aniverseDesktop;
+  if (bridge && typeof bridge.cloudRequest === 'function') {
+    const r = await bridge.cloudRequest({ url: String(url), method: opts.method || 'GET', timeoutMs: opts.timeoutMs || 15000 });
+    if (!r || r.error) {
+      const e = new Error((r && r.error) || 'network');
+      if (r && r.timeout) e.name = 'AbortError';
+      throw e;
+    }
+    return { ok: r.status >= 200 && r.status < 300, status: r.status, text: async () => String(r.text || '') };
+  }
+  const res = await fetch(url, opts);
+  return { ok: res.ok, status: res.status, text: async () => await res.text() };
+}
+async function cloudTextRead(key) {
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await cloudNetFetch(CLOUD_API + '/' + encodeURIComponent(key) + '?t=' + Date.now(), { method:'GET', cache:'no-store', signal:ctrl.signal, timeoutMs:8000 });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.text();
+    } catch (e) {
+      lastErr = e;
+      if (attempt < 2) await new Promise(r => setTimeout(r, 500 + attempt * 700));
+    } finally { clearTimeout(timer); }
+  }
+  throw lastErr;
+}
+async function cloudTextWrite(key, value) {
+  const url = CLOUD_API + '/update/?key=' + encodeURIComponent(key) + '&value=' + encodeURIComponent(value);
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    try {
+      const res = await cloudNetFetch(url, { method:'POST', signal:ctrl.signal, timeoutMs:12000 });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const j = JSON.parse(await res.text() || 'null');
+      if (!j || j.status !== 1) throw new Error((j && j.error) || 'сервер отклонил запись');
+      return;
+    } catch (e) {
+      lastErr = e;
+      if (attempt === 0) await new Promise(r => setTimeout(r, 500));
+    } finally { clearTimeout(timer); }
+  }
+  throw lastErr;
+}
+async function cloudFetchRemote(code) {
+  const text = (await cloudTextRead(code)).trim();
+  if (!text) return null;
+  let obj = null;
+  try { obj = JSON.parse(text); } catch (e) { throw new Error('данные синхронизации повреждены'); }
+  let envText = text;
+  if (obj && obj.av === 2 && obj.n > 0) {
+    const parts = [];
+    for (let i = 0; i < obj.n; i++) parts.push(await cloudTextRead(code + '-c' + (i + 1)));
+    envText = parts.join('');
+    if (obj.len && envText.length !== obj.len) throw new Error('данные синхронизации неполные');
+    if (obj.h && cloudHash(envText) !== obj.h) throw new Error('данные синхронизации повреждены');
+  }
+  return await cloudDecrypt(envText, code);
+}
+async function cloudUploadRemote(code, payload) {
+  const env = await cloudEncrypt(payload, code);
+  if (env.length <= 9000) {
+    await cloudTextWrite(code, env);
+    return;
+  }
+  const chunks = [];
+  for (let i = 0; i < env.length; i += CLOUD_CHUNK) chunks.push(env.slice(i, i + CLOUD_CHUNK));
+  for (let i = 0; i < chunks.length; i++) await cloudTextWrite(code + '-c' + (i + 1), chunks[i]);
+  await cloudTextWrite(code, JSON.stringify({ av:2, n:chunks.length, len:env.length, h:cloudHash(env), at:Date.now() }));
+}
+function cloudCanon(v) {
+  if (Array.isArray(v)) return '[' + v.map(cloudCanon).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + cloudCanon(v[k])).join(',') + '}';
+  return JSON.stringify(v);
+}
+function cloudPayloadSig(p) {
+  return cloudCanon({ lib:(p && p.lib) || {}, progress:(p && p.progress) || {}, recent:(p && p.recent) || [], recentAt:(p && p.recentAt) || 0 });
+}
+async function cloudSyncNow(opts = {}) {
+  const cfg = cloudCfg();
+  if (!cfg) { if (!opts.silent) { cloudSetStatus('Сначала создайте или вставьте код синхронизации.', true); toast('Нет кода синхронизации', 'err'); } return false; }
+  if (cloudSyncing) { cloudQueued = true; return false; }
+  cloudSyncing = true;
+  cloudSetStatus('Синхронизация…');
+  try {
+    let remote = null;
+    let fetchErr = null;
+    try { remote = await cloudFetchRemote(cfg.code); } catch (e) { if (opts.needRemote) throw e; fetchErr = e; }
+    if (remote && typeof remote === 'object') applySyncPayload(remote);
+    const payload = buildSyncPayload();
+    const same = remote && typeof remote === 'object' && !fetchErr && cloudPayloadSig(remote) === cloudPayloadSig(payload);
+    if (!same) await cloudUploadRemote(cfg.code, payload);
+    const cfg2 = cloudCfg() || saveCloudCfg(cfg.code);
+    cfg2.lastSyncAt = Date.now();
+    store.write(CLOUD_KEY, cfg2);
+    cloudLastError = '';
+    const parts = [Object.keys(payload.lib || {}).length + ' в коллекции', Object.keys(payload.progress || {}).length + ' с прогрессом'];
+    cloudSetStatus('Синхронизировано в ' + new Date(cfg2.lastSyncAt).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) + ' · ' + parts.join(' · ') + '.' + (fetchErr ? ' (не удалось прочитать чужие изменения — отправлены только ваши)' : ''));
+    if (!opts.silent) toast('Синхронизация завершена');
+    return true;
+  } catch (e) {
+    const msg = e && e.name === 'AbortError' ? 'сервер не отвечает' : (e && e.message ? e.message : 'ошибка сети');
+    cloudSetStatus('Не удалось синхронизировать: ' + msg, true);
+    if (!opts.silent) toast('Не удалось синхронизировать: ' + msg, 'err');
+    return false;
+  } finally {
+    cloudSyncing = false;
+    if (cloudQueued) { cloudQueued = false; cloudTouch(); }
+  }
+}
+function cloudTouch() {
+  if (!cloudCfg()) return;
+  if (cloudPushTimer) clearTimeout(cloudPushTimer);
+  cloudPushTimer = setTimeout(() => { cloudPushTimer = null; cloudSyncNow({ silent: true }); }, 1800);
+}
+function initCloudSync() {
+  renderCloudUI();
+  if (cloudCfg()) setTimeout(() => { if (cloudCfg()) cloudSyncNow({ silent: true }); }, 1500);
+  setInterval(() => { if (cloudCfg() && !document.hidden) cloudSyncNow({ silent: true }); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cloudCfg()) cloudSyncNow({ silent: true }); });
+  window.addEventListener('online', () => { if (cloudCfg()) cloudSyncNow({ silent: true }); });
+}
 function setSyncStatus(text, isErr) {
   const el = $('#syncStatus');
   if (!el) return;
@@ -6628,6 +6870,7 @@ function openSync() {
   setSyncStatus('');
   updateSettingsUI();
   refreshDesktopUI();
+  renderCloudUI();
   if (settings.shikimori) probeAniList();
   setTimeout(() => { const close = $('.sync-close', o); if (close) close.focus({ preventScroll: true }); }, 40);
 }
@@ -6662,12 +6905,57 @@ function syncTab(name) {
   if (exp) exp.hidden = !isExport;
   if (imp) imp.hidden = isExport;
 }
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-sync]');
   if (!btn) return;
   const act = btn.dataset.sync;
   if (act === 'open') return openSync();
   if (act === 'close') return closeSync();
+  if (act === 'cloud-create') {
+    const btn = e.target.closest('button');
+    if (btn) btn.disabled = true;
+    cloudSetStatus('Создаём код синхронизации…');
+    try {
+      const code = await cloudCreateRoom();
+      saveCloudCfg(code);
+      const inp = $('#cloudCodeInput'); if (inp) inp.value = code;
+      renderCloudUI();
+      await cloudSyncNow({ silent: false, needRemote: false });
+      toast('Код синхронизации создан');
+    } catch (err) {
+      cloudSetStatus('Не удалось создать код: ' + (err && err.message ? err.message : 'ошибка сети'), true);
+      toast('Не удалось создать код синхронизации', 'err');
+    } finally { if (btn) btn.disabled = false; }
+    return;
+  }
+  if (act === 'cloud-save') {
+    const inp = $('#cloudCodeInput');
+    const code = String(inp && inp.value || '').trim();
+    if (!/^[A-Za-z0-9_-]{6,60}$/.test(code)) { cloudSetStatus('Код синхронизации должен быть длиной 6–60 символов (латиница, цифры, - или _).', true); toast('Проверьте код синхронизации', 'err'); return; }
+    saveCloudCfg(code);
+    renderCloudUI();
+    cloudSyncNow({ silent: false, needRemote: true });
+    return;
+  }
+  if (act === 'cloud-sync') { cloudSyncNow({ silent: false }); return; }
+  if (act === 'cloud-copy') {
+    const cfg = cloudCfg();
+    const inp = $('#cloudCodeInput');
+    const code = (cfg && cfg.code) || String(inp && inp.value || '').trim();
+    if (!code) { cloudSetStatus('Сначала создайте или введите код.', true); return; }
+    try { navigator.clipboard.writeText(code).then(() => toast('Код скопирован'), () => toast('Не удалось скопировать', 'err')); }
+    catch (err) { if (inp) { inp.focus(); inp.select(); try { document.execCommand('copy'); toast('Код скопирован'); } catch (e2) {} } }
+    return;
+  }
+  if (act === 'cloud-off') {
+    if (cloudPushTimer) { clearTimeout(cloudPushTimer); cloudPushTimer = null; }
+    dropCloudCfg();
+    const inp = $('#cloudCodeInput'); if (inp) inp.value = '';
+    cloudLastError = '';
+    cloudSetStatus('Синхронизация отключена на этом устройстве.');
+    toast('Синхронизация отключена');
+    return;
+  }
   if (act === 'export-file') {
     try {
       const payload = { app: 'aniverse', v: 1, at: Date.now(), aniverse: buildSyncPayload() };
@@ -6783,6 +7071,7 @@ if (bootItems.length && !bootFilters && state.sort === 'POPULARITY_DESC') {
 }
 loadAnimeTitles();
 refresh();
+initCloudSync();
 if (typeof window.__imgWatch === 'function') window.__imgWatch();
 initDesktopDownloads();
 initDesktopUpdates();

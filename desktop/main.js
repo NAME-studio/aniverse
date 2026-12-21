@@ -1302,6 +1302,26 @@ function registerIpc() {
     return { ok: true, version: config.lastSeenVersion };
   });
 
+  ipcMain.handle('cloud:request', async (_event, payload) => {
+    try {
+      const u = new URL(String(payload && payload.url || ''));
+      if (u.protocol !== 'https:' || u.hostname !== 'textdb.online') return { ok: false, error: 'forbidden' };
+      const method = String(payload && payload.method || 'GET').toUpperCase();
+      if (method !== 'GET' && method !== 'POST') return { ok: false, error: 'bad_method' };
+      const ctrl = new AbortController();
+      const ms = Math.max(1000, Math.min(30000, Number(payload && payload.timeoutMs) || 15000));
+      const timer = setTimeout(() => ctrl.abort(), ms);
+      try {
+        const res = await fetch(u.toString(), { method, signal: ctrl.signal });
+        const text = await res.text();
+        return { ok: true, status: res.status, text };
+      } catch (e) {
+        const isTimeout = !!(e && e.name === 'AbortError');
+        return { ok: false, error: isTimeout ? 'timeout' : String(e && e.message || 'network'), timeout: isTimeout };
+      } finally { clearTimeout(timer); }
+    } catch (e) { return { ok: false, error: 'bad_request' }; }
+  });
+
   ipcMain.handle('update:check', async () => {
     const cur = app.getVersion();
     const rel = await fetchLatestRelease();

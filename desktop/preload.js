@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('aniverseDesktop', {
     ipcRenderer.on('download:progress', handler);
     return () => ipcRenderer.removeListener('download:progress', handler);
   },
+  cloudRequest: (payload) => ipcRenderer.invoke('cloud:request', payload),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   downloadUpdate: (payload) => ipcRenderer.invoke('update:download', payload),
   launchInstaller: (filePath) => ipcRenderer.invoke('update:launch', filePath),
