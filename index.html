@@ -1276,7 +1276,7 @@ body.in-desktop .site-only{display:none !important}
 @media (hover:none){
   .card .card-actions{opacity:1;transform:none;left:5px !important;right:5px !important;bottom:5px !important;padding:4px;gap:4px;border-radius:11px}
   .card .card-actions .icon-btn{width:26px;height:26px;border-radius:8px}
-  .card:hover .badge-hentai{opacity:1}
+  .card .badge-hentai{top:38px !important;bottom:auto !important;left:6px !important}
 }
 @media (max-width:620px){
   .card .badge-score{left:6px !important;top:6px !important;height:21px;padding:0 6px;font-size:10px;border-radius:7px}
@@ -2020,7 +2020,7 @@ const ruIdsFor = (q) => {
   return [...new Set(fromDict.concat(ruResolved[needle] || [], ruResolved[q] || [], fromData))];
 };
 const offlineItems = () => OFFLINE.map(o => ({
-  id:o.id, isLocal:true,
+  id:o.id, idMal:o.id, isLocal:true,
   title:{ romaji:Object.entries(RU).find(([k]) => Number(k) === o.id)?.[1].t || '', english:'', native:'' },
   coverImage:{ extraLarge:'', large:'', color:null }, bannerImage:'',
   description:RU[o.id]?.d || '', genres:o.genres, episodes:o.episodes, duration:24,
@@ -2063,16 +2063,26 @@ const homeMediaById = (n) => {
   }
   return null;
 };
+const withLibMeta = (m, e) => {
+  if (!m || !e) return m;
+  const out = { ...m };
+  if (!cardCoverOf(out) && e.cover) out.coverImage = { ...(out.coverImage || {}), extraLarge:e.cover, large:e.cover };
+  const mal = Number(e.idMal) || (e.isShikimori ? Number(e.id) : 0);
+  if (!Number(out.idMal) && mal) out.idMal = mal;
+  if (e.isShikimori && !out.isShikimori) out.isShikimori = true;
+  if (out.isShikimori && !Number(out.idMal)) out.idMal = mal || Number(out.id);
+  if (!out.titleRu && e.titleRu) out.titleRu = e.titleRu;
+  if (!out.titleRomaji && e.titleRomaji) out.titleRomaji = e.titleRomaji;
+  return out;
+};
 const mediaById = (id) => {
   const n = Number(id);
-  const offline = offlineItems().find(x => x.id === n);
-  if (offline) return offline;
   const direct = state.items.find(x => x.id === n)
     || state.hero.find(x => x.id === n)
     || extraMedia.get(n)
     || homeMediaById(n)
     || detailCache[n];
-  if (direct) return direct;
+  if (direct) return lib[n] ? withLibMeta(direct, lib[n]) : direct;
   if (lib[n]) return mediaFromLib(lib[n]);
   if (franchiseBucket() === 'shikimori') {
     const byMal = Object.values(lib).find(e => e && Number(e.idMal) === n);
@@ -3423,8 +3433,10 @@ function cardHTML(m, group, opts = {}) {
   const members = group && group.members.length ? group.members : [m];
   const count = members.length;
   const t = opts.rawTitle ? titleOf(m) : (isSeriesPart(m) ? baseTitleOf(m) : titleOf(m));
-  const cover = cardCoverOf(m);
-  const cardMal = Number(m.idMal) || (m.isShikimori ? Number(m.id) : 0) || 0;
+  const libEntry = lib[m.id] || lib[String(m.id)] || null;
+  let cover = cardCoverOf(m);
+  if (!cover && libEntry && libEntry.cover) cover = libEntry.cover;
+  const cardMal = Number(m.idMal) || (m.isShikimori ? Number(m.id) : 0) || Number(libEntry && libEntry.idMal) || (libEntry && libEntry.isShikimori ? Number(libEntry.id) : 0) || 0;
   const fav = groupIsFav(members);
   const done = groupIsDone(members);
   const total = groupEpisodesTotal(members);
@@ -3495,7 +3507,8 @@ function libraryItems() {
       ? { id: rid, idMal: rid, isShikimori: true }
       : { id: rid, idMal: Number(e.idMal) || (e.isShikimori ? Number(e.id) : 0), isShikimori: !!e.isShikimori });
     if (!m) return null;
-    if (shiki && !m.isShikimori) m = { ...m, isShikimori: true };
+    m = withLibMeta(m, e);
+    if (shiki && !m.isShikimori) m = { ...m, isShikimori: true, idMal: Number(m.idMal) || Number(e.idMal) || Number(m.id) };
     const root = ufFind(m.id);
     const members = state.items.filter(x => ufFind(x.id) === root);
     extraMedia.forEach(x => { if (ufFind(x.id) === root && !members.some(y => y.id === x.id)) members.push(x); });
