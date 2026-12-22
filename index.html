@@ -1381,6 +1381,25 @@ body.in-desktop .site-only{display:none !important}
   .sheet .sheet-poster{width:88px;border-radius:14px}
   .sheet .sheet-title{font-size:19px}
 }
+/* Modal v3 — balanced columns and full-width seasons */
+.sheet .sheet-grid{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);padding:26px 34px 16px;align-items:start}
+.sheet .watch-col{position:sticky;top:18px;align-self:start}
+.sheet .sheet-parts{padding:0 34px 38px}
+.sheet .sheet-parts .parts-panel{margin-bottom:0}
+.sheet #partsWrap .parts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sheet .sheet-parts:has(.parts-panel:has(#partsWrap:empty)){display:none}
+@media (max-width:980px){
+  .sheet .sheet-grid{grid-template-columns:1fr;padding:22px 22px 14px;gap:16px}
+  .sheet .watch-col{position:static}
+  .sheet .sheet-parts{padding:0 22px 30px}
+  .sheet #partsWrap .parts{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:620px){
+  .sheet .sheet-grid{display:flex;flex-direction:column;gap:12px;padding:18px 14px 12px}
+  .sheet .sheet-grid>.sheet-col:last-child{order:-1}
+  .sheet .sheet-parts{padding:0 14px 28px}
+  .sheet #partsWrap .parts{grid-template-columns:1fr}
+}
 </style>
 
 </head>
@@ -4512,25 +4531,42 @@ function franchiseSeriesList(parts) {
 function seasonNumberMap(parts) {
   const seriesList = franchiseSeriesList(parts);
   const map = new Map();
+  const byMal = new Map();
+  const byTitle = new Map();
+  const titleKeyOf = (x) => [x?.title?.romaji, x?.title?.english, x?.title?.native, x?.titleRomaji].filter(Boolean).join(' ')
+    .toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, ' ').trim();
   let nextN = 1;
   let lastN = 0;
+  let finalSeasonN = 0;
   seriesList.forEach(x => {
-    let n = seasonNumberFromMedia(x);
+    const src = [x.title?.romaji, x.title?.english, x.title?.native, x.titleRomaji].filter(Boolean).join(' ');
+    const mal = Number(x.idMal) || (x.isShikimori ? Number(x.id) : 0) || 0;
+    const tkey = titleKeyOf(x);
+    let n = (mal && byMal.get(mal)) || (tkey && byTitle.get(tkey)) || 0;
     if (!n) {
-      const src = [x.title?.romaji, x.title?.english, x.title?.native].filter(Boolean).join(' ');
-      const partLike = /(?:part|часть|cour|kanketsu|глава|chapter)\b/i.test(src)
-        || /(?:the\s+)?final\s+season\s*[-–—:]/i.test(src)
-        || /(?:final\s+season.*(?:conclusion|final\s+chapter))/i.test(src)
-        || /заключительн/i.test(src);
-      if (partLike && lastN) n = lastN;
-      else {
+      const explicit = seasonNumberFromMedia(x);
+      if (explicit) n = explicit;
+    }
+    if (!n) {
+      const continuation = /(?:\bpart\s*(?:[2-9]|[ivx]+)\b|\bчасть\s*(?:[2-9]|[ivx]+)\b|\bcour\s*[2-9]\b|\bkanketsu[- ]?hen\b|final\s+chapters?|заключительн|финальные\s+главы|последние\s+главы)/i.test(src);
+      const finalSeason = /(?:the\s+)?final\s+season|финальный\s+сезон/i.test(src) || /(?:^|\s)финал(?:\s|$)/i.test(titleOf(x));
+      const isSpecial = x.format === 'SPECIAL' || x.format === 'OVA' || x.format === 'TV_SHORT';
+      if (continuation && lastN) n = lastN;
+      else if (isSpecial && lastN) n = lastN;
+      else if (finalSeason && finalSeasonN) n = finalSeasonN;
+      else if (finalSeason) {
+        while ([...map.values()].includes(nextN)) nextN++;
+        n = nextN;
+        finalSeasonN = n;
+      } else {
         while ([...map.values()].includes(nextN)) nextN++;
         n = nextN;
       }
     }
     map.set(x.id, n);
-    lastN = n;
-    nextN = Math.max(nextN, n + 1);
+    if (mal) byMal.set(mal, n);
+    if (tkey) byTitle.set(tkey, n);
+    if (n) { lastN = n; nextN = Math.max(nextN, n + 1); }
   });
   return map;
 }
@@ -4547,10 +4583,21 @@ function stripFranchiseBase(full, bases) {
 function partsHTMLFor(m) {
   const parts = sortParts(modalGroupMembers());
   if (parts.length < 2) return '';
-  const seriesList = franchiseSeriesList(parts);
+  const seasonNumbers = seasonNumberMap(parts);
+  const titleKeyOf = (x) => [x?.title?.romaji, x?.title?.english, x?.title?.native, x?.titleRomaji].filter(Boolean).join(' ')
+    .toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, ' ').trim();
+  const dedupMap = new Map();
+  franchiseSeriesList(parts).forEach(x => {
+    const n = seasonNumbers.get(x.id) || 1;
+    const tkey = titleKeyOf(x);
+    const mal = Number(x.idMal) || (x.isShikimori ? Number(x.id) : 0) || 0;
+    const key = `${n}|${episodesOf(x)}|${mal || tkey || x.id}`;
+    const prev = dedupMap.get(key);
+    if (!prev || x.id === m.id) dedupMap.set(key, x);
+  });
+  const seriesList = [...dedupMap.values()];
   const seriesIds = new Set(seriesList.map(x => x.id));
   const franchiseBases = [baseTitleOf(seriesList[0] || m), seriesList[0]?.title?.romaji, m.title?.romaji].filter(Boolean);
-  const seasonNumbers = seasonNumberMap(parts);
   const seasonBuckets = {};
   seriesList.forEach(x => {
     const n = seasonNumbers.get(x.id);
@@ -4569,16 +4616,21 @@ function partsHTMLFor(m) {
     const finaleIdx = finaleBucket.findIndex(y => y.id === x.id);
     const isFinale = finaleIdx >= 0 && bucket.length > 1;
     if (isFinale) {
-      labels.set(x.id, `Сезон ${n} · финал` + (finaleBucket.length > 1 ? ` · часть ${finaleIdx + 1}` : ''));
+      labels.set(x.id, `Сезон ${n} · финал · спецвыпуск` + (finaleBucket.length > 1 ? ` ${finaleIdx + 1}/${finaleBucket.length}` : ''));
       return;
     }
     const generic = !short || /сезон|season|часть|part/i.test(short);
+    if (/финал|final/i.test(short) && idx === 0 && bucket.length > 1) {
+      labels.set(x.id, `Сезон ${n} · Финал`);
+      return;
+    }
     const extra = generic ? '' : ` · ${short}`;
     labels.set(x.id, (bucket.length > 1 && idx >= 0 ? `Сезон ${n} · часть ${idx + 1}` : `Сезон ${n}`) + extra);
   });
   const cleanParts = [];
   parts.forEach(x => {
-    if (isSeriesPart(x) || seriesIds.has(x.id)) { cleanParts.push(x); return; }
+    if (seriesIds.has(x.id)) { cleanParts.push(x); return; }
+    if (isSeriesPart(x)) return;
     const key = [titleOf(x), x.episodes || '', x.seasonYear || ''].join('|').toLowerCase();
     if (seenOther.has(key)) return;
     seenOther.add(key);
@@ -4606,7 +4658,7 @@ function partsHTMLFor(m) {
         <div class="parts">${ordered.map(x => `<button class="part-item${x.id === m.id ? ' is-current' : ''}" type="button" data-mact="member" data-id="${x.id}" title="${esc(tidyTitle(titleOf(x)))}">
           <span class="part-year">${esc(String(x.seasonYear || '—'))}</span>
           <span class="part-name">${esc(partLabel(x))}</span>
-          <span class="part-kind">${x.episodes >= 1 && !isFilmPart(x) ? esc(String(x.episodes)) + ' эп.' : ''}</span>
+          <span class="part-kind">${x.episodes >= 1 && !isFilmPart(x) ? esc(String(x.episodes)) + ' эп.' + (Number(x.duration) >= 45 ? ' · ' + esc(String(x.duration)) + ' мин' : '') : ''}</span>
         </button>`).join('')}</div>`;
 }
 
@@ -5543,16 +5595,18 @@ function renderModal() {
           <h3>Характеристики</h3>
           <dl class="facts">${facts.map(([k, v, key]) => `<div class="fact"><dt>${esc(k)}</dt><dd data-fact="${esc(key)}">${esc(v)}</dd></div>`).join('')}</dl>
         </section>
-        <section class="sheet-panel parts-panel">
-          <div id="partsWrap">${partsHTML}</div>
-        </section>
       </div>
-      <div class="sheet-col">
+      <div class="sheet-col watch-col">
         <section class="sheet-panel watch-card">
           <h3>${isDl ? 'Просмотр' : 'Плеер'}</h3>
           ${watchCol}
         </section>
       </div>
+    </div>
+    <div class="sheet-parts">
+      <section class="sheet-panel parts-panel">
+        <div id="partsWrap">${partsHTML}</div>
+      </section>
     </div>`;
   if (keepPlayerNode) {
     const fresh = $('.player', sheetEl);
