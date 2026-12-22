@@ -588,7 +588,7 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
   .sheet-head{padding:0 14px;margin-top:-56px;gap:12px;flex-direction:row;align-items:flex-start}
   .sheet-poster{width:82px;border-radius:12px}
   .sheet-title{font-size:20px}
-  .sheet-alt{font-size:10.5px}
+  .sheet-alt{font-size:12.5px;line-height:1.45;-webkit-line-clamp:2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-box-orient:vertical}
   .sheet-meta{gap:6px;margin-top:8px}
   .sheet-meta .meta-pill{height:23px;font-size:10.5px;padding:0 8px}
   .sheet-genres{gap:5px;margin-top:8px}
@@ -1671,12 +1671,12 @@ window.__imgWatch = function() {
       if (img.complete && img.naturalWidth > 0) { img.dataset.errStep = '9'; return; }
       if (img.complete && img.naturalWidth === 0) { img.dataset.watchAt = String(Date.now()); window.__imgErr(img); return; }
       if (img.dataset.errStep === '4') return;
-      if (Date.now() - Number(img.dataset.watchAt || 0) > 4500) {
+      if (Date.now() - Number(img.dataset.watchAt || 0) > 2500) {
         img.dataset.watchAt = String(Date.now());
         window.__imgErr(img);
       }
     });
-  }, 4000);
+  }, 1000);
 };
 window.__imgErr = function(img) {
   if (img.dataset.errStep === '9') return;
@@ -1959,13 +1959,25 @@ const mediaFromLib = (e, force) => {
   const idMal = force && force.idMal != null ? Number(force.idMal) : (Number(e.idMal) || (e.isShikimori ? Number(e.id) : 0));
   return {
     id, idMal, isShikimori:isShiki, titleRu:e.titleRu || '', titleRomaji:e.titleRomaji || '',
-    title:{ romaji:e.titleRomaji || e.titleRu || '', english:'', native:'' },
-    coverImage:{ extraLarge:e.cover || '', large:e.cover || '' }, bannerImage:'',
-    description:'', genres:e.genres || [], episodes:e.episodes || null, duration:24,
+    title:{ romaji:e.titleRomaji || e.titleRu || '', english:e.titleEnglish || '', native:e.titleNative || '' },
+    coverImage:{ extraLarge:e.cover || '', large:e.cover || '' }, bannerImage:e.bannerImage || '',
+    description:e.description || '', genres:e.genres || [], episodes:e.episodes || null, duration:e.duration || 24,
+    studios:e.studio ? { nodes:[{ name:e.studio }] } : undefined,
     status:e.status || 'FINISHED', seasonYear:e.year || null, format:e.format || 'TV',
     averageScore:e.score || 0, nextAiringEpisode:null
   };
 };
+const detailCache = store.read('aniverse.media.v1', {}) || {};
+function rememberDetail(m) {
+  if (!m || !m.id) return;
+  detailCache[m.id] = { ...m, _detailAt: Date.now() };
+  const keys = Object.keys(detailCache);
+  if (keys.length > 160) {
+    keys.sort((a, b) => (detailCache[a]._detailAt || 0) - (detailCache[b]._detailAt || 0));
+    keys.slice(0, keys.length - 140).forEach(k => delete detailCache[k]);
+  }
+  store.write('aniverse.media.v1', detailCache);
+}
 const extraMedia = new Map();
 const homeMediaById = (n) => {
   const hd = state.homeData;
@@ -1983,7 +1995,8 @@ const mediaById = (id) => {
   const direct = state.items.find(x => x.id === n)
     || state.hero.find(x => x.id === n)
     || extraMedia.get(n)
-    || homeMediaById(n);
+    || homeMediaById(n)
+    || detailCache[n];
   if (direct) return direct;
   if (lib[n]) return mediaFromLib(lib[n]);
   if (franchiseBucket() === 'shikimori') {
@@ -2825,15 +2838,27 @@ async function gql(query, variables, attempt = 0) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try {
-    res = await fetch(API, {
-      method:'POST',
-      headers:{ 'Content-Type':'application/json', 'Accept':'application/json' },
-      body:JSON.stringify({ query, variables }),
-      signal:ctrl.signal
-    });
+    const bridge = window.aniverseDesktop;
+    if (bridge && typeof bridge.anilistRequest === 'function') {
+      const br = await bridge.anilistRequest({ query, variables, timeoutMs: ms });
+      if (!br || !br.ok) {
+        const err = new Error((br && br.error) || 'network');
+        err.kind = br && br.timeout ? 'timeout' : 'network';
+        throw err;
+      }
+      clearTimeout(timer);
+      res = { ok: true, status: br.status || 200, json: async () => JSON.parse(br.text || '{}') };
+    } else {
+      res = await fetch(API, {
+        method:'POST',
+        headers:{ 'Content-Type':'application/json', 'Accept':'application/json' },
+        body:JSON.stringify({ query, variables }),
+        signal:ctrl.signal
+      });
+    }
   } catch (e) {
     clearTimeout(timer);
-    if (e && e.name === 'AbortError') {
+    if (e && (e.name === 'AbortError' || e.kind === 'timeout')) {
       if (active && attempt < 1) { await new Promise(r => setTimeout(r, 250)); return gql(query, variables, attempt + 1); }
       markAnilistDown();
       const err = new Error('timeout'); err.kind = 'timeout'; throw err;
@@ -4210,7 +4235,13 @@ function ensureEntry(m) {
   if (Number(e.id) === Number(m.id)) e.isShikimori = !!m.isShikimori;
   e.titleRu = titleOf(m);
   e.titleRomaji = m.title?.romaji || m.titleRomaji || '';
-  e.cover = coverOf(m);
+  e.titleEnglish = m.title?.english || e.titleEnglish || '';
+  e.titleNative = m.title?.native || e.titleNative || '';
+  e.cover = coverOf(m) || e.cover || '';
+  e.bannerImage = m.bannerImage || e.bannerImage || '';
+  e.duration = m.duration || e.duration || null;
+  e.studio = m.studios?.nodes?.[0]?.name || e.studio || '';
+  e.description = m.description || e.description || '';
   e.year = m.seasonYear || null;
   e.format = m.format || 'TV';
   e.episodes = m.episodes || null;
@@ -4787,7 +4818,7 @@ async function openModal(id) {
   if (m.isShikimori) enrichShikimori(m.id);
   setTimeout(() => { const btn = $('.sheet-close', $('#sheet')); if (btn) btn.focus({ preventScroll:true }); }, 60);
   ensureDescription(m);
-  if (!anilistIsDown() && !m.isShikimori) {
+  if (!m.isShikimori) {
   try {
     const data = await gql(Q_DETAIL, { id:m.id });
     if (!state.modal || state.modal.media.id !== m.id) return;
@@ -4795,6 +4826,23 @@ async function openModal(id) {
     state.modal.media = { ...m, ...data.Media, relations: data.Media?.relations || m.relations };
     indexFranchise([state.modal.media]);
     hydrateFranchise([state.modal.media]);
+    rememberDetail(state.modal.media);
+    const le = libEntryFor(state.modal.media) || lib[m.id];
+    if (le) {
+      le.cover = le.cover || coverOf(state.modal.media);
+      le.titleRomaji = le.titleRomaji || state.modal.media.title?.romaji || '';
+      le.titleEnglish = state.modal.media.title?.english || le.titleEnglish || '';
+      le.titleNative = state.modal.media.title?.native || le.titleNative || '';
+      le.bannerImage = state.modal.media.bannerImage || le.bannerImage || '';
+      le.duration = state.modal.media.duration || le.duration || null;
+      le.studio = state.modal.media.studios?.nodes?.[0]?.name || le.studio || '';
+      le.description = state.modal.media.description || le.description || '';
+      saveLib();
+    }
+    const keptPlayer = $('.player', $('#sheet'));
+    if (keptPlayer) state.modal.keepPlayerNode = keptPlayer;
+    renderModal();
+    state.modal.keepPlayerNode = null;
     if (gotMal && (playerSource === 'kodik' || playerSource === 'clean') && !state.modal.editingKp) {
       state.modal.kpMounted = '';
       mountPlayer();
@@ -7925,9 +7973,8 @@ try {
   const cachedHome = store.read(K.home, null);
   if (cachedHome && Array.isArray(cachedHome.trending) && cachedHome.trending.length) state.homeData = cachedHome;
 } catch (e) {}
-refresh();
+refresh().finally(() => { setTimeout(() => loadHomeData(), 350); });
 initCloudSync();
-loadHomeData();
 setInterval(() => { if (!document.hidden) loadHomeData(); }, 15 * 60 * 1000);
 window.addEventListener('online', () => { if (document.hidden === false) loadHomeData(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.homeData && Date.now() - (state.homeData.at || 0) > 10 * 60 * 1000) loadHomeData(); });

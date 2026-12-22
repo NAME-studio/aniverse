@@ -1302,6 +1302,30 @@ function registerIpc() {
     return { ok: true, version: config.lastSeenVersion };
   });
 
+  ipcMain.handle('anilist:request', async (_event, payload) => {
+    try {
+      const query = String(payload && payload.query || '');
+      const variables = (payload && payload.variables && typeof payload.variables === 'object') ? payload.variables : {};
+      if (!query) return { ok: false, error: 'bad_request' };
+      const ctrl = new AbortController();
+      const ms = Math.max(3000, Math.min(30000, Number(payload && payload.timeoutMs) || 12000));
+      const timer = setTimeout(() => ctrl.abort(), ms);
+      try {
+        const res = await fetch('https://graphql.anilist.co', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'User-Agent': 'AniverseDesktop' },
+          body: JSON.stringify({ query, variables }),
+          signal: ctrl.signal
+        });
+        const text = await res.text();
+        return { ok: res.ok, status: res.status, text };
+      } catch (e) {
+        const isTimeout = !!(e && e.name === 'AbortError');
+        return { ok: false, error: isTimeout ? 'timeout' : String(e && e.message || 'network'), timeout: isTimeout };
+      } finally { clearTimeout(timer); }
+    } catch (e) { return { ok: false, error: 'bad_request' }; }
+  });
+
   ipcMain.handle('cloud:request', async (_event, payload) => {
     try {
       const u = new URL(String(payload && payload.url || ''));
