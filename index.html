@@ -1400,6 +1400,42 @@ body.in-desktop .site-only{display:none !important}
   .sheet .sheet-parts{padding:0 14px 28px}
   .sheet #partsWrap .parts{grid-template-columns:1fr}
 }
+/* 0.4.19 — sharp compact modal header and visual fixes */
+.sheet{
+  background:
+    radial-gradient(900px 420px at 12% -8%, rgba(124,108,246,.20), transparent 62%),
+    radial-gradient(700px 360px at 88% 0%, rgba(227,184,115,.10), transparent 60%),
+    linear-gradient(180deg,#12121c 0%,#0b0b13 46%,#09090f 100%) !important;
+}
+.sheet .sheet-banner{display:none !important}
+.sheet .sheet-hero{margin-top:0 !important;padding:26px 34px 0 !important}
+.sheet .sheet-head{grid-template-columns:190px minmax(0,1fr) !important;align-items:center !important;gap:26px !important}
+.sheet .sheet-info{padding:0 0 4px !important}
+.sheet .sheet-actions{margin-top:20px !important}
+.sheet .sheet-grid{padding:22px 34px 16px !important}
+.poster img,.sheet-poster img,.recent-poster,.hero-chip-pic{color:transparent;font-size:0}
+.poster img[data-err-step="9"],.sheet-poster img[data-err-step="9"],.recent-poster[data-err-step="9"]{display:none !important}
+.recent-clear{color:#d8d2ea !important;border-bottom-color:rgba(255,255,255,.45) !important;font-weight:600}
+.genre-card .genre-count{color:rgba(255,255,255,.92) !important;font-weight:700;text-shadow:0 1px 8px rgba(0,0,0,.85)}
+.genre-card b{color:#fff !important;text-shadow:0 2px 16px rgba(0,0,0,.9) !important}
+@media (min-width:921px){.hero-card{min-height:560px}}
+@media (max-width:980px){
+  .sheet .sheet-hero{padding:22px 22px 0 !important;margin-top:0 !important}
+  .sheet .sheet-head{grid-template-columns:140px minmax(0,1fr) !important}
+  .sheet .sheet-grid{padding:20px 22px 14px !important}
+}
+@media (max-width:620px){
+  .sheet .sheet-hero{padding:16px 14px 0 !important;margin-top:0 !important}
+  .sheet .sheet-head{grid-template-columns:100px minmax(0,1fr) !important;gap:13px !important;align-items:center !important}
+  .sheet .sheet-poster{width:100px !important}
+  .sheet .sheet-info{padding-bottom:0 !important}
+  .sheet .sheet-actions{margin-top:14px !important}
+  .sheet .sheet-grid{padding:16px 14px 12px !important}
+}
+@media (max-width:380px){
+  .sheet .sheet-head{grid-template-columns:88px minmax(0,1fr) !important;gap:11px !important}
+  .sheet .sheet-poster{width:88px !important}
+}
 </style>
 
 </head>
@@ -1813,11 +1849,49 @@ function fastShikiCover(mal, width) {
   if (!id) return '';
   return IMG_PROXY('https://shikimori.one/system/animes/original/' + id + '.jpg', width || 300, 80);
 }
+let coverPathCache = null;
+function getCoverPathCache() {
+  if (!coverPathCache) {
+    try { coverPathCache = JSON.parse(localStorage.getItem('aniverse.covers.v1') || '{}') || {}; }
+    catch (e) { coverPathCache = {}; }
+  }
+  return coverPathCache;
+}
+const coverPathJobs = [];
+let coverPathRunning = 0;
+function queueShikiCover(mal, cb) {
+  const id = Number(mal) || 0;
+  if (!id) { cb(''); return; }
+  const cache = getCoverPathCache();
+  if (cache[id]) { cb(cache[id]); return; }
+  coverPathJobs.push({ id, cb });
+  const drain = () => {
+    while (coverPathRunning < 3 && coverPathJobs.length) {
+      const job = coverPathJobs.shift();
+      coverPathRunning++;
+      fetch('https://sakura.shikimori.site/api/animes/' + job.id, { headers:{ Accept:'application/json' } })
+        .then(r => r.ok ? r.json() : null)
+        .then(j => {
+          const path = j && j.image && (j.image.original || j.image.preview);
+          const base = path ? (/^https?:/i.test(path) ? path : 'https://sakura.shikimori.site' + path) : '';
+          if (base) {
+            const c = getCoverPathCache();
+            c[job.id] = base;
+            try { localStorage.setItem('aniverse.covers.v1', JSON.stringify(c)); } catch (e) {}
+          }
+          job.cb(base);
+        })
+        .catch(() => job.cb(''))
+        .finally(() => { coverPathRunning--; drain(); });
+    }
+  };
+  drain();
+}
 function fastCoverUrl(m, src, width) {
   const s = String(src || '');
   if (/^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/|\/|app:|file:)/i.test(s)) return s;
   const mal = malIdOfMedia(m);
-  if (mal) return fastShikiCover(mal, width || 300);
+  if (mal) return getCoverPathCache()[mal] || fastShikiCover(mal, width || 300);
   return s;
 }
 function coverImg(src, opts = {}) {
@@ -1893,18 +1967,13 @@ window.__imgErr = function(img) {
     img.dataset.errStep = '4';
     img.dataset.watchAt = String(Date.now());
     const mal = Number(img.dataset.mal);
-    fetch('https://sakura.shikimori.site/api/animes/' + mal, { headers:{ Accept:'application/json' } })
-      .then(r => r.ok ? r.json() : null)
-      .then(j => {
-        const path = j && j.image && (j.image.original || j.image.preview);
-        if (!path) throw new Error('noimg');
-        const base = /^https?:/i.test(path) ? path : 'https://sakura.shikimori.site' + path;
-        img.dataset.shikiBase = base;
-        img.dataset.errStep = '5';
-        img.dataset.watchAt = String(Date.now());
-        img.src = base;
-      })
-      .catch(() => { img.dataset.errStep = '9'; img.onerror = null; img.style.display = 'none'; });
+    queueShikiCover(mal, base => {
+      if (!base) { img.dataset.errStep = '9'; img.onerror = null; img.style.display = 'none'; return; }
+      img.dataset.shikiBase = base;
+      img.dataset.errStep = '5';
+      img.dataset.watchAt = String(Date.now());
+      img.src = base;
+    });
     return;
   }
   if (step === 4) return;
@@ -1995,7 +2064,12 @@ const filtersSnapshot = () => ({ genres:[...state.genres], year:state.year, form
 const stripHtml = (html) => String(html || '')
   .replace(/<br\s*\/?>/gi, '\n')
   .replace(/<[^>]+>/g, '')
+  .replace(/\[\/?(?:manga|anime|character|person|studio|genre|ranobe|ln|light\s*novel)(?:=[^\]]*)?\]/gi, '')
+  .replace(/\[[a-zа-я][a-zа-я0-9_-]{0,20}(?:=[^\]]*)?\]/gi, '')
+  .replace(/\[\/[a-zа-я][a-zа-я0-9_-]{0,20}\]/gi, '')
   .replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  .replace(/[ \t]{2,}/g, ' ')
+  .replace(/\n{3,}/g, '\n\n')
   .trim();
 const paras = (text) => {
   const clean = stripHtml(text);
@@ -3580,7 +3654,11 @@ function cardHTML(m, group, opts = {}) {
   let sub;
   if (count > 1) {
     const yearSpan = years.length ? (Math.min(...years) === Math.max(...years) ? String(Math.min(...years)) : `${Math.min(...years)}–${Math.max(...years)}`) : '';
-    sub = [yearSpan, partsLabel(members, totalSeries)].filter(Boolean).join(' · ');
+    sub = [
+      yearSpan,
+      seasonCount ? `${seasonCount} ${plural(seasonCount, ['сезон', 'сезона', 'сезонов'])}` : '',
+      totalSeries ? `${totalSeries} эп.` : ''
+    ].filter(Boolean).join(' · ');
   } else {
     sub = [m.seasonYear || '', FORMAT_SHORT[m.format] || '', total ? `${total} ${plural(total, ['эп.', 'эп.', 'эп.'])}` : ''].filter(Boolean).join(' · ');
   }
@@ -3594,7 +3672,7 @@ function cardHTML(m, group, opts = {}) {
   const fastCover = fastCoverUrl(m, cover, 300);
   const coverHtml = fastCover
     ? coverImg(fastCover, {
-        alt: `Обложка: ${t}`,
+        alt: '',
         mal: cardMal || undefined,
         priority: !!opts.priority,
         fallback: (!cardMal && cover) ? (shikiFallbackCover(m, 300) || anilistRetryCover(rawCardCoverOf(m)) || undefined) : undefined
@@ -3623,9 +3701,9 @@ function cardHTML(m, group, opts = {}) {
   </article>`;
 }
 
-function libraryItems() {
+function libraryItems(opts = {}) {
   unionLibraryByTitle();
-  const q = state.q.trim().toLowerCase().replace(/ё/g, 'е');
+  const q = opts.ignoreQuery ? '' : state.q.trim().toLowerCase().replace(/ё/g, 'е');
   const seen = new Set();
   const shiki = franchiseBucket() === 'shikimori';
   return Object.values(lib).filter(e => {
@@ -3752,7 +3830,9 @@ function renderHome() {
   const groups = buildGroups(filterHentai(state.items || []));
   const hasLive = (live.trending && live.trending.length) || (live.top && live.top.length) || (live.fresh && live.fresh.length);
   if (!groups.length && !hasLive) {
-    root.innerHTML = `<div class="empty"><div class="empty-ico">${ICON.play}</div><h3>Собираем подборки</h3><p>Каталог загружается — тренды, рейтинги и жанры появятся через мгновение.</p></div>`;
+    root.innerHTML = state.offline
+      ? `<div class="empty"><div class="empty-ico">${ICON.play}</div><h3>${settings.shikimori ? 'Shikimori не отвечает' : 'AniList не загрузился'}</h3><p>Проверьте соединение и попробуйте ещё раз${settings.shikimori ? '' : ' или включите Shikimori в настройках'}.</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn btn-ghost btn-sm" type="button" data-act="retry">Повторить загрузку</button></div></div>`
+      : `<div class="empty"><div class="empty-ico">${ICON.play}</div><h3>Собираем подборки</h3><p>Каталог загружается — тренды, рейтинги и жанры появятся через мгновение.</p></div>`;
     return;
   }
   const railBtns = `<div class="sec-actions"><button class="rail-btn" type="button" data-rail-dir="-1" aria-label="Пролистать назад"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button class="rail-btn" type="button" data-rail-dir="1" aria-label="Пролистать вперёд"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>`;
@@ -3866,6 +3946,7 @@ function renderGrid() {
   if (state.view === 'downloads') { renderDownloadsGrid(); return; }
   const isCatalog = state.view === 'catalog';
   const groups = isCatalog ? buildGroups(state.items) : [];
+  const fullLibrary = isCatalog ? [] : libraryItems({ ignoreQuery:true });
   const list = isCatalog ? groups : libraryItems();
   const grid = $('#grid');
   document.body.dataset.view = state.view;
@@ -3874,19 +3955,24 @@ function renderGrid() {
   if (hintEl && !state.offline) hintEl.textContent = 'Клик по карточке — подробнее';
 
   if (!list.length) {
-    const emptyTitle = state.offline && isCatalog
-      ? (settings.shikimori ? 'Shikimori не отвечает' : 'AniList не загрузился')
-      : state.q ? 'Ничего не нашлось'
-      : isCatalog ? 'Каталог пуст' : state.view === 'favorites' ? 'В избранном пока пусто' : 'Просмотренного пока нет';
-    const emptyText = state.emptyHint || (state.offline && isCatalog
-      ? 'Проверьте соединение и попробуйте ещё раз.'
-      : state.q ? 'Попробуйте другое название или проверьте раскладку — поиск понимает и русский, и английский.'
-      : state.view === 'favorites' ? 'Нажмите ♥ на карточке — тайтл появится здесь и сохранится.'
-      : state.view === 'watched' ? 'Отмечайте тайтлы кнопкой «Отметить просмотренным» — они появятся здесь.'
-      : 'Проверьте соединение и обновите каталог.');
     const hasFilter = !!(state.q || state.genres.length || state.year || state.format || state.status);
     const onlyQuery = !!(state.q && !state.genres.length && !state.year && !state.format && !state.status);
-    const action = !isCatalog && !hasFilter ? 'go-catalog' : onlyQuery && !(state.offline && isCatalog) ? 'clear-search' : (hasFilter && !(state.offline && isCatalog)) ? 'reset' : 'retry';
+    const offlineCatalog = state.offline && isCatalog;
+    const filteredEmpty = hasFilter && !offlineCatalog;
+    const emptyTitle = offlineCatalog
+      ? (settings.shikimori ? 'Shikimori не отвечает' : 'AniList не загрузился')
+      : filteredEmpty ? 'Ничего не найдено'
+      : state.q ? 'Ничего не нашлось'
+      : isCatalog ? 'Каталог пуст' : state.view === 'favorites' ? 'В избранном пока пусто' : 'Просмотренного пока нет';
+    const emptyText = offlineCatalog
+      ? (state.emptyHint || 'Проверьте соединение и попробуйте ещё раз.')
+      : filteredEmpty
+        ? (isCatalog ? 'По выбранным фильтрам и запросу ничего нет. Измените условия или сбросьте фильтры.' : `В этом разделе нет совпадений по запросу «${state.q}».`)
+        : state.q ? 'Попробуйте другое название или проверьте раскладку — поиск понимает и русский, и английский.'
+        : state.view === 'favorites' ? 'Нажмите ♥ на карточке — тайтл появится здесь и сохранится.'
+        : state.view === 'watched' ? 'Отмечайте тайтлы кнопкой «Отметить просмотренным» — они появятся здесь.'
+        : 'Проверьте соединение и обновите каталог.';
+    const action = !isCatalog && !hasFilter ? 'go-catalog' : onlyQuery && !offlineCatalog ? 'clear-search' : (hasFilter && !offlineCatalog) ? 'reset' : 'retry';
     const actionLabel = action === 'go-catalog' ? 'Перейти в каталог' : action === 'clear-search' ? 'Очистить поиск' : action === 'reset' ? 'Сбросить фильтры' : 'Повторить загрузку';
     const settingsBtn = '';
     grid.innerHTML = `<div class="empty">
@@ -3903,9 +3989,10 @@ function renderGrid() {
   grid.classList.remove('spotlight');
 
   const n = list.length;
+  const totalCount = isCatalog ? n : (fullLibrary.length || n);
   $('#resultCount').textContent = (!n && state.offline && isCatalog) ? '' : (isCatalog
     ? `Загружено ${n} ${plural(n, ['тайтл', 'тайтла', 'тайтлов'])}`
-    : `${n} ${plural(n, ['тайтл', 'тайтла', 'тайтлов'])}`);
+    : (state.q.trim() && totalCount !== n ? `Найдено ${n} из ${totalCount}` : `${n} ${plural(n, ['тайтл', 'тайтла', 'тайтлов'])}`));
   const catCount = $('#catCount');
   if (catCount) catCount.textContent = isCatalog && n ? `${n} ${plural(n, ['тайтл', 'тайтла', 'тайтлов'])}` : '';
   if (!state.offline) {
@@ -3918,17 +4005,22 @@ function renderGrid() {
   $('#endNote').hidden = !(isCatalog && !state.hasNext && n > 0 && !state.offline && n > 6);
   updateCounts();
   renderRecent();
-  renderViewHead(list.length);
+  renderViewHead(list.length, totalCount);
 }
 
-function renderViewHead(count) {
+function renderViewHead(count, total) {
   const head = $('#viewHead');
   if (!head) return;
   if (state.view === 'catalog' || state.view === 'home') { head.hidden = true; return; }
   head.hidden = false;
-  head.innerHTML = state.view === 'favorites'
-    ? `<h2>Избранное</h2><p>${count} ${plural(count, ['тайтл', 'тайтла', 'тайтлов'])} в избранном — всё, что вы отметили сердцем</p>`
-    : `<h2>Просмотрено</h2><p>${count} ${plural(count, ['тайтл', 'тайтла', 'тайтлов'])} отмечено как просмотренное</p>`;
+  const totalCount = Number.isFinite(Number(total)) ? Number(total) : count;
+  const hasQuery = !!state.q.trim();
+  const title = state.view === 'favorites' ? 'Избранное' : 'Просмотрено';
+  const tail = state.view === 'favorites' ? 'в избранном — всё, что вы отметили сердцем' : 'отмечено как просмотренное';
+  const line = hasQuery && totalCount !== count
+    ? `Поиск: найдено ${count} из ${totalCount}`
+    : `${count} ${plural(count, ['тайтл', 'тайтла', 'тайтлов'])} ${tail}`;
+  head.innerHTML = `<h2>${title}</h2><p>${line}</p>`;
 }
 
 function updateCounts() {
@@ -4164,7 +4256,7 @@ function renderHero(items) {
   const heroSeries = groupSeasonCount(heroMembers) || 0;
   const heroChips = state.hero.map((x, i) => ({ x, i })).filter(o => o.x).slice(0, 5);
   hero.innerHTML = `<div class="hero-card">
-    <div class="hero-media" style="${banner ? bgStack(banner, m) : phStyle(m)}"></div>
+    <div class="hero-media" style="${fastCoverUrl(m, banner || coverOf(m), 900) ? bgStack(fastCoverUrl(m, banner || coverOf(m), 900), m) : phStyle(m)}"></div>
     <div class="hero-body">
       <span class="eyebrow"><i></i>${isLocalHero ? 'Локальная подборка' : heroIsShiki ? 'Популярно на Shikimori' : 'Популярно на AniList'}</span>
       <h2 class="hero-title">${esc(t)}</h2>
@@ -5078,7 +5170,7 @@ async function openModal(id) {
   const m = mediaById(id);
   if (!m) return;
   lastFocused = document.activeElement;
-  state.modal = { media:m, editingKp:false, kpMounted:'', loading:false };
+  state.modal = { media:m, editingKp:false, kpMounted:'', loading:false, detailLoaded: !!(m.description || m.isShikimori) };
   beginWatch(m.id);
   const overlay = $('#overlay');
   overlay.setAttribute('aria-hidden', 'false');
@@ -5094,6 +5186,7 @@ async function openModal(id) {
     if (!state.modal || state.modal.media.id !== m.id) return;
     const gotMal = !m.idMal && !!data.Media?.idMal;
     state.modal.media = { ...m, ...data.Media, relations: data.Media?.relations || m.relations };
+    state.modal.detailLoaded = true;
     indexFranchise([state.modal.media]);
     hydrateFranchise([state.modal.media]);
     rememberDetail(state.modal.media);
@@ -5118,12 +5211,13 @@ async function openModal(id) {
       mountPlayer();
     }
   } catch (e) {}
+  if (state.modal && state.modal.media.id === m.id) state.modal.detailLoaded = true;
   }
   if (!state.modal || state.modal.media.id !== m.id) return;
   {
     const cur = state.modal;
     const descEl = $('.desc', $('#sheet'));
-    if (descEl) descEl.innerHTML = paras(descOf(cur.media)) || '<p>Описание пока не добавлено.</p>';
+    if (descEl) descEl.innerHTML = paras(descOf(cur.media)) || (cur.detailLoaded === false ? '<p>Загружаем описание…</p>' : '<p>Описание пока не добавлено.</p>');
     const wrap = document.getElementById('partsWrap');
     if (wrap) wrap.innerHTML = partsHTMLFor(cur.media);
     updatePlayerMeta();
@@ -5178,17 +5272,25 @@ async function fetchPartDetail(m) {
     if (!d) return;
     m.description = d;
     if (state.modal && state.modal.media.id === m.id) {
+      state.modal.detailLoaded = true;
       const el = $('.desc', $('#sheet'));
       if (el) el.innerHTML = paras(descOf(m)) || '<p>Описание пока не добавлено.</p>';
       ensureDescription(m);
     }
-  } catch (e) {}
+  } catch (e) {
+    if (state.modal && state.modal.media.id === m.id && !m.description) {
+      state.modal.detailLoaded = true;
+      const el = $('.desc', $('#sheet'));
+      if (el) el.innerHTML = '<p>Описание пока не добавлено.</p>';
+    }
+  }
 }
 
 function switchPart(id) {
   const st = state.modal;
   if (!st) return;
-  const m = mediaById(id);
+  const numId = Number(id);
+  const m = modalGroupMembers().find(x => x && x.id === numId) || extraMedia.get(numId) || detailCache[numId] || mediaById(numId);
   if (!m) return;
   const sheetEl = $('#sheet');
   st.media = m;
@@ -5512,8 +5614,8 @@ function renderModal() {
     <div class="player-manual" id="playerManual"${manualVisible ? '' : ' hidden'}>
       <div class="player-empty">
         <div class="player-icon">${ICON.film}</div>
-        <h4>${kp ? 'ID Кинопоиска' : 'ID Кинопоиска не найден'}</h4>
-        <p>Вставьте ID или ссылку на страницу Кинопоиска — плеер загрузится сразу.</p>
+        <h4>${kp ? 'Изменить ID Кинопоиска' : 'Укажите ID Кинопоиска'}</h4>
+        <p>${kp ? 'Измените ID или вставьте ссылку на страницу Кинопоиска — плеер загрузится сразу.' : 'Вставьте ID или ссылку на страницу Кинопоиска — плеер загрузится сразу.'}</p>
         <a class="kp-search" href="${esc(kpSearchUrl(m))}" target="_blank" rel="noopener noreferrer">Найти на Кинопоиске ${ICON.arrow}</a>
         <div class="link-row">
           <input id="kpInput" type="text" value="${esc(kp)}" placeholder="ID или ссылка kinopoisk.ru/…" aria-label="ID Кинопоиска или ссылка">
@@ -5542,7 +5644,7 @@ function renderModal() {
   const modalMal = malIdOfMedia(m) || Number(m.idMal) || (m.isShikimori ? Number(m.id) : 0) || 0;
   const coverHtml = fastCover
     ? coverImg(fastCover, {
-        alt: `Обложка: ${t}`,
+        alt: '',
         eager: true,
         priority: true,
         mal: modalMal || undefined,
@@ -5555,7 +5657,6 @@ function renderModal() {
   const keepScroll = sheetEl.scrollTop;
   sheetEl.innerHTML = `
     <button class="sheet-close" type="button" data-mact="close" aria-label="Закрыть">${ICON.close}</button>
-    <div class="sheet-banner"><div class="bg" style="${bannerStyle}"></div></div>
     <div class="sheet-hero">
       <div class="sheet-head">
         <div class="sheet-poster">
@@ -5580,7 +5681,7 @@ function renderModal() {
         ${isDl ? `<button class="btn btn-primary" type="button" data-mact="dl-play-main">${ICON.play} Смотреть</button>
         <button class="btn btn-ghost" type="button" data-mact="dl-reveal-main">Показать в папке</button>
         <button class="btn btn-ghost btn-danger-ghost" type="button" data-mact="dl-delete-title">${ICON.trash}<span class="lbl">Удалить аниме</span></button>` : `<button class="btn btn-primary" type="button" data-mact="play">${ICON.play} Смотреть</button>
-        ${DESKTOP ? `<button class="btn btn-ghost btn-download" type="button" data-mact="download"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg><span class="lbl">${isSeriesPart(m) ? 'Скачать' : 'Скачать фильм'}</span></button>` : ''}
+        ${DESKTOP ? `<button class="btn btn-ghost btn-download" type="button" data-mact="download"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg><span class="lbl">${isSeriesPart(m) || (Number(m.episodes) || 0) > 1 ? 'Скачать' : 'Скачать фильм'}</span></button>` : ''}
         <button class="btn btn-ghost${fav ? ' is-on' : ''}" type="button" data-mact="fav" aria-pressed="${fav}">${ICON.heart}<span class="lbl">${fav ? 'В избранном' : 'В избранное'}</span></button>
         <button class="btn btn-ghost${done ? ' is-on' : ''}" type="button" data-mact="done" aria-pressed="${done}">${ICON.check}<span class="lbl">${done ? 'Просмотрено' : 'Отметить просмотренным'}</span></button>`}
       </div>
@@ -5589,7 +5690,7 @@ function renderModal() {
       <div class="sheet-col">
         <section class="sheet-panel">
           <h3>Описание</h3>
-          <div class="desc">${paras(desc) || '<p>Описание пока не добавлено.</p>'}</div>
+          <div class="desc">${paras(desc) || (st.detailLoaded === false ? '<p>Загружаем описание…</p>' : '<p>Описание пока не добавлено.</p>')}</div>
         </section>
         <section class="sheet-panel">
           <h3>Характеристики</h3>
@@ -5946,6 +6047,8 @@ document.addEventListener('click', (e) => {
         saveLib();
         store.write(K.progress, progress);
         store.write('aniverse.recent.v2', recent);
+        store.write('aniverse.recentAt.v1', Date.now());
+        if (typeof cloudTouch === 'function') cloudTouch();
         updateCounts();
         renderGrid();
         renderRecent();
@@ -5957,7 +6060,13 @@ document.addEventListener('click', (e) => {
     else if (action === 'go-catalog') { setView('catalog'); }
     else if (action === 'clear-search') { state.q = ''; const si = $('#searchInput'); if (si) si.value = ''; toggleSearchUI(); refresh(); }
     else if (action === 'retry') { state.anilistDown = false; anilistDownAt = 0; hideOffline(); setConn('loading'); renderSkeletons(); refresh(); }
-    else if (action === 'recent-clear') { recent = []; store.write('aniverse.recent.v2', recent); renderRecent(); }
+    else if (action === 'recent-clear') {
+      recent = [];
+      store.write('aniverse.recent.v2', recent);
+      store.write('aniverse.recentAt.v1', Date.now());
+      renderRecent();
+      if (typeof cloudTouch === 'function') cloudTouch();
+    }
   }
 
   const recentDrop = e.target.closest('[data-recent-drop]');
@@ -5980,6 +6089,7 @@ document.addEventListener('click', (e) => {
 $('#overlay').addEventListener('keydown', (e) => {
   const st = state.modal;
   if (e.target.id === 'kpInput' && e.key === 'Enter') { e.preventDefault(); saveKp(); return; }
+  if (e.key === 'Escape') { e.preventDefault(); closeModal(); return; }
   if (e.key !== 'Tab') return;
   const focusables = $$('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])', $('#sheet'))
     .filter(el => el.getClientRects().length > 0);
@@ -5991,13 +6101,13 @@ $('#overlay').addEventListener('keydown', (e) => {
 
 function applySearch() {
   state.q = $('#searchInput').value.trim();
-  if (state.view === 'home' || state.view === 'downloads') { setView('catalog'); return; }
-  if (state.view === 'catalog') {
-    if (state.q.trim() !== state.loadedQuery) refresh();
-    else renderGrid();
+  if (state.view !== 'catalog') {
+    if (state.q) { setView('catalog'); return; }
+    renderGrid();
     return;
   }
-  renderGrid();
+  if (state.q.trim() !== state.loadedQuery) refresh();
+  else renderGrid();
 }
 const onSearchInput = debounce(() => { applySearch(); }, 450);
 
@@ -6079,8 +6189,9 @@ function applySyncPayload(data) {
   });
   const localRecentAt = Number(store.read('aniverse.recentAt.v1', 0)) || 0;
   const remoteRecentAt = Number(data.recentAt) || 0;
-  const recentOrder = remoteRecentAt > localRecentAt ? [...(data.recent || []), ...curRecent] : [...curRecent, ...(data.recent || [])];
-  const mergedRecent = [...new Set(recentOrder.map(Number).filter(Boolean))].slice(0, 12);
+  const nextRecent = remoteRecentAt > localRecentAt
+    ? [...new Set((data.recent || []).map(Number).filter(Boolean))].slice(0, 12)
+    : [...new Set(curRecent.map(Number).filter(Boolean))].slice(0, 12);
   if (remoteRecentAt > localRecentAt) store.write('aniverse.recentAt.v1', remoteRecentAt);
 
   Object.keys(lib).forEach(k => delete lib[k]);
@@ -6089,7 +6200,7 @@ function applySyncPayload(data) {
   Object.keys(progress).forEach(k => delete progress[k]);
   Object.assign(progress, curProg);
   store.write(K.progress, progress);
-  recent = mergedRecent;
+  recent = nextRecent;
   store.write('aniverse.recent.v2', recent);
 
   updateCounts();
@@ -6973,15 +7084,15 @@ function dlCurrentTitle() {
   if (!st || !st.media) return null;
   const m = st.media;
   const episodesCount = Number(m.episodes) || 0;
-  const isSeries = isSeriesPart(m) || (m.format !== 'MOVIE' && episodesCount > 1) || m.format === 'ONA' || m.format === 'OVA' || m.format === 'SPECIAL' ? (m.format === 'MOVIE' ? false : true) : false;
-  const seasonNo = isSeries ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : 0;
+  const isSeries = isSeriesPart(m) || (m.format !== 'MOVIE' && episodesCount > 1);
+  const seasonNo = isSeriesPart(m) ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : (isSeries ? 1 : 0);
   const nav = playerNav(m);
   return {
     media: m,
     isSeries,
-    titleName: isSeries ? baseTitleOf(m) : titleOf(m),
+    titleName: isSeriesPart(m) ? baseTitleOf(m) : titleOf(m),
     originalTitle: altTitleOf(m) || '',
-    season: nav.explicit ? nav.season : (seasonNo || 1),
+    season: isSeries ? (isSeriesPart(m) && nav.explicit ? nav.season : (seasonNo || 1)) : 0,
     episode: nav.explicit ? nav.episode : 1
   };
 }
@@ -6990,6 +7101,7 @@ function dlCatalogSeasons() {
   const st = state.modal;
   const m = st && st.media;
   if (!m) return [{ season: 1, episodes: 0, mediaId: 0, label: 'Сезон 1' }];
+  if (!isSeriesPart(m)) return [{ season: 1, episodes: Number(m.episodes) || 1, mediaId: m.id, label: titleOf(m), order: 0 }];
   const members = modalGroupMembers();
   const map = seasonNumberMap(members);
   const seriesList = franchiseSeriesList(members);
@@ -8201,11 +8313,23 @@ $('#statusSel').addEventListener('change', (e) => { state.status = e.target.valu
 $('#sortSel').addEventListener('change', (e) => { state.sort = e.target.value; saveFilters(); syncFilterUI(); if (state.view !== 'catalog') setView('catalog'); refresh(); });
 
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state.modal && $('#overlay').getAttribute('aria-hidden') === 'false') {
+    e.preventDefault();
+    closeModal();
+    return;
+  }
+  if (e.key === 'Escape' && document.body.classList.contains('filters-open')) closeFilters();
+  if (e.key === 'Escape' && document.activeElement && document.activeElement.id === 'searchInput' && document.activeElement.value) {
+    e.preventDefault();
+    document.activeElement.value = '';
+    toggleSearchUI();
+    applySearch();
+    return;
+  }
   if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !state.modal) {
     e.preventDefault();
     $('#searchInput').focus();
   }
-  if (e.key === 'Escape' && document.body.classList.contains('filters-open')) closeFilters();
   if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.closest && e.target.closest('[data-recent]')) {
     if (e.target.closest('[data-recent-drop]')) return;
     e.preventDefault();
