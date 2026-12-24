@@ -1488,6 +1488,185 @@ html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto !important;animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
 }
+
+/* ───── Anime edition 3.0 — keep the palette, add manga/anime character ───── */
+body{
+  --anime-violet:#7c6cf6;
+  --anime-pink:#e9508c;
+  --anime-gold:#e3b873;
+  --anime-cyan:#38e1d6;
+  --jp-font:"Yu Gothic UI","Yu Gothic","Meiryo","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+}
+body::after{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;
+  background-image:radial-gradient(rgba(255,255,255,.06) 1px,transparent 1.3px);
+  background-size:20px 20px;
+  -webkit-mask-image:linear-gradient(180deg,transparent 4%,#000 28%,#000 72%,transparent 100%);
+  mask-image:linear-gradient(180deg,transparent 4%,#000 28%,#000 72%,transparent 100%);
+}
+::selection{background:rgba(233,80,140,.45);color:#fff}
+
+/* brand */
+.brand-mark{border-radius:14px 14px 14px 5px !important;position:relative}
+.brand-mark::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid rgba(255,255,255,.28);pointer-events:none}
+.brand-text strong{position:relative;line-height:1.02}
+.brand-text strong::after{
+  content:"アニバース";display:block;margin-top:3px;font-family:var(--jp-font);
+  font-size:8.5px;font-weight:800;line-height:1;letter-spacing:.3em;color:var(--gold);opacity:.92;
+}
+
+/* top bar active tab: anime sticker */
+.nav button[aria-pressed="true"]{
+  background:linear-gradient(135deg,rgba(124,108,246,.72),rgba(233,80,140,.56));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 10px 24px -12px rgba(233,80,140,.95);
+}
+
+/* hero — speed lines + vertical katakana */
+.hero-card::before{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:
+    radial-gradient(640px 300px at 86% 10%,rgba(233,80,140,.22),transparent 68%),
+    repeating-linear-gradient(118deg,transparent 0 22px,rgba(255,255,255,.045) 22px 23px);
+  -webkit-mask-image:linear-gradient(90deg,transparent 32%,#000 100%);
+  mask-image:linear-gradient(90deg,transparent 32%,#000 100%);
+}
+.hero-card::after{
+  content:"アニメ";position:absolute;right:34px;top:26px;z-index:1;pointer-events:none;
+  font-family:var(--jp-font);font-size:clamp(72px,8.5vw,132px);font-weight:900;line-height:.9;
+  letter-spacing:.08em;writing-mode:vertical-rl;color:transparent;
+  -webkit-text-stroke:1.4px rgba(255,255,255,.15);opacity:.9;
+}
+.hero-body{position:relative;z-index:2}
+.hero-title{font-weight:900 !important;letter-spacing:-.04em !important;text-shadow:0 5px 0 rgba(0,0,0,.22),0 18px 48px rgba(0,0,0,.62) !important}
+.hero-title::after{
+  content:"";display:block;width:78px;height:5px;margin-top:16px;border-radius:999px;
+  background:linear-gradient(90deg,var(--anime-pink),var(--anime-gold),var(--anime-cyan));
+  transform:skewX(-22deg);box-shadow:0 0 18px rgba(233,80,140,.55);
+}
+.eyebrow::before{content:"//";margin-right:2px;color:var(--gold);font-family:ui-monospace,Consolas,monospace;font-weight:900;letter-spacing:-.12em}
+.hero-chip.is-active{border-color:rgba(227,184,115,.75)}
+
+/* section headings — manga slash marks */
+.sec-head h2::before,.cat-head h2::before,.filters-head h2::before,.view-head h2::before{
+  content:"//";display:inline-block;margin-right:9px;font-family:ui-monospace,Consolas,monospace;
+  font-size:.62em;font-weight:900;letter-spacing:-.16em;color:var(--anime-pink);
+  transform:translateY(-.08em);opacity:.95;
+}
+.sec-head h2::after{transform:skewX(-22deg);background:linear-gradient(90deg,var(--anime-pink),var(--anime-gold),transparent)}
+.cat-head h2,.view-head h2{text-shadow:0 6px 28px rgba(0,0,0,.35)}
+
+/* view heads — huge outlined Japanese word on the right */
+.view-head{position:relative;overflow:hidden}
+.view-head h2,.view-head p{position:relative;z-index:1}
+.view-head::before{
+  content:"マイリスト";position:absolute;right:26px;bottom:-18px;pointer-events:none;
+  font-family:var(--jp-font);font-size:78px;font-weight:900;line-height:1;letter-spacing:.04em;
+  color:transparent;-webkit-text-stroke:1.2px rgba(255,255,255,.11);opacity:.9;
+}
+body[data-view="favorites"] .view-head::before{content:"お気に入り"}
+body[data-view="watched"] .view-head::before{content:"視聴済み"}
+body[data-view="downloads"] .view-head::before{content:"ダウンロード"}
+
+/* buttons — glossy anime primary */
+.btn-primary{position:relative;overflow:hidden;border-radius:14px 14px 6px 14px}
+.btn-primary::after{
+  content:"";position:absolute;top:0;left:-130%;width:55%;height:100%;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.38),transparent);
+  transform:skewX(-22deg);transition:left .5s cubic-bezier(.2,.8,.2,1);
+}
+.btn-primary:hover::after{left:140%}
+.btn-ghost{border-radius:12px 12px 5px 12px}
+
+/* filter panel */
+.filters-head h2::before{font-size:.8em;letter-spacing:-.18em}
+.filter-note{border-left:3px solid var(--anime-pink);border-radius:4px 14px 14px 4px}
+
+/* cards — manga panel corners, halftone + underline */
+.poster{border-radius:20px 20px 20px 7px !important}
+.card:hover .poster::before{
+  opacity:1;
+  background:
+    linear-gradient(0deg,rgba(5,5,10,.86) 0%,transparent 56%),
+    linear-gradient(135deg,rgba(124,108,246,.18),transparent 42%),
+    radial-gradient(circle at 86% 14%,rgba(233,80,140,.28),transparent 42%);
+}
+.card-body{position:relative}
+.card-body::after{
+  content:"";display:block;width:0;height:2px;margin-top:7px;border-radius:2px;
+  background:linear-gradient(90deg,var(--anime-pink),var(--anime-gold),var(--anime-cyan));
+  transform:skewX(-22deg);transition:width .32s cubic-bezier(.2,.8,.2,1);
+}
+.card:hover .card-body::after,.card:focus-within .card-body::after{width:46px}
+.badge-score{border-radius:9px 9px 9px 3px !important}
+.badge-seasons{border-radius:9px 3px 9px 9px !important}
+.badge-score::before{content:"★" !important;width:auto !important;height:auto !important;background:none !important;box-shadow:none !important;color:var(--anime-gold);font-size:10px;margin-right:2px}
+
+/* genre cards — halftone corner */
+.genre-card{border-radius:20px 20px 20px 7px !important}
+.genre-card::before{
+  display:block !important;content:"";position:absolute;right:-18px;top:-18px;width:96px;height:96px;z-index:2;pointer-events:none;
+  background-image:radial-gradient(rgba(255,255,255,.38) 1.4px,transparent 1.6px);background-size:9px 9px;
+  -webkit-mask-image:radial-gradient(circle at 70% 30%,#000 0%,transparent 72%);mask-image:radial-gradient(circle at 70% 30%,#000 0%,transparent 72%);
+  transform:rotate(10deg);opacity:.55;
+}
+
+/* modal — accent edge + katakana watermark */
+.sheet{
+  border-radius:28px 28px 28px 10px !important;
+  box-shadow:0 60px 160px -40px #000,0 0 0 1px rgba(124,108,246,.22),0 0 90px -36px rgba(233,80,140,.45) !important;
+}
+.sheet .sheet-hero{position:relative}
+.sheet .sheet-hero::after{
+  content:"アニメ";position:absolute;right:36px;top:8px;pointer-events:none;
+  font-family:var(--jp-font);font-size:44px;font-weight:900;line-height:1;letter-spacing:.08em;
+  writing-mode:vertical-rl;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.13);opacity:.85;
+}
+.sheet .sheet-info::after{
+  content:"";display:block;width:58px;height:4px;margin-top:13px;border-radius:999px;
+  background:linear-gradient(90deg,var(--anime-pink),var(--anime-gold),var(--anime-cyan));
+  transform:skewX(-22deg);box-shadow:0 0 14px rgba(233,80,140,.45);
+}
+.sheet .sheet-title{font-weight:900 !important}
+.sheet .sheet-poster{border-radius:20px 20px 20px 7px !important}
+.sheet .mini-chip{border-radius:8px 8px 8px 3px}
+.sheet .part-item{border-radius:12px 12px 12px 4px}
+.sheet .p-tab.is-on{border-radius:8px 8px 3px 8px}
+.sheet .sheet-panel{border-radius:18px 18px 18px 6px}
+
+/* settings panel */
+.sync-panel::before{
+  content:"";position:absolute;left:24px;right:24px;top:0;height:2px;border-radius:0 0 2px 2px;
+  background:linear-gradient(90deg,transparent,var(--anime-pink),var(--anime-gold),transparent);pointer-events:none;
+}
+.sync-panel{border-radius:24px 24px 24px 8px !important}
+
+/* mobile tab bar */
+.tabbar button[aria-pressed="true"]{position:relative}
+.tabbar button[aria-pressed="true"]::before{
+  content:"";position:absolute;bottom:5px;left:50%;width:14px;height:2px;margin-left:-7px;border-radius:2px;
+  background:linear-gradient(90deg,var(--anime-pink),var(--anime-gold));box-shadow:0 0 8px rgba(233,80,140,.8);
+}
+
+/* responsive anime details */
+@media (max-width:1280px){
+  .hero-card::after{right:22px;font-size:96px}
+}
+@media (max-width:920px){
+  body::after{display:none}
+  .hero-card::after{display:none}
+  .sheet .sheet-hero::after{display:none}
+  .view-head::before{font-size:52px;right:16px;bottom:-10px}
+}
+@media (max-width:620px){
+  .brand-text strong::after{font-size:7px;letter-spacing:.22em;margin-top:2px}
+  .hero-title::after{width:56px;height:4px;margin-top:11px}
+  .poster{border-radius:15px 15px 15px 5px !important}
+  .sheet{border-radius:0 !important}
+  .sheet .sheet-info::after{width:44px;height:3px;margin-top:9px}
+  .view-head::before{display:none}
+  .card-body::after{margin-top:5px}
+}
+
 </style>
 
 </head>
