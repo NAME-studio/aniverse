@@ -1952,8 +1952,13 @@ function fastCoverUrl(m, src, width) {
   const s = String(src || '');
   if (!s) return '';
   if (/^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/|\/|app:|file:)/i.test(s)) return s;
-  // AniList mode uses only AniList CDN covers; Shikimori mode uses its own direct poster URL.
-  // Never substitute Shikimori covers into AniList cards.
+  if (!settings.shikimori && m && !m.isShikimori && (Number(width) || 300) <= 300) {
+    const mal = malIdOfMedia(m);
+    if (mal) {
+      const cached = getCoverPathCache()[mal];
+      if (cached) return cached;
+    }
+  }
   return s;
 }
 function coverImg(src, opts = {}) {
@@ -1962,7 +1967,7 @@ function coverImg(src, opts = {}) {
   const isLocal = /^(http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/|\/|app:|file:)/i.test(srcStr);
   const isProxy = /^https:\/\/(wsrv\.nl|images\.weserv\.nl)\//i.test(srcStr);
   const shiki = /shikimori\./i.test(srcStr);
-  const fb = opts.fallback || '';
+  const fb = shiki ? '' : (opts.fallback || '');
   const isAniListCdn = /anilistcdn\.media|s4\.anilist\.co/i.test(srcStr);
   const proxy = (!isProxy && !isLocal && !isAniListCdn) ? IMG_PROXY(srcStr, opts.width || 300) : '';
   const proxy2 = (!isProxy && !isLocal && !isAniListCdn && (shiki || opts.proxy2)) ? IMG_PROXY2(srcStr, opts.width || 300) : '';
@@ -1975,7 +1980,7 @@ function coverImg(src, opts = {}) {
     'decoding="async"',
     fb ? `data-fallback="${esc(fb)}"` : '',
     `data-src-host="${esc(srcStr)}"`,
-    opts.mal ? `data-mal="${esc(opts.mal)}"` : '',
+    (opts.mal && !shiki) ? `data-mal="${esc(opts.mal)}"` : '',
     proxy ? `data-proxy="${esc(proxy)}"` : '',
     proxy2 ? `data-proxy2="${esc(proxy2)}"` : '',
     'onerror="__imgErr(this)"',
