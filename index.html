@@ -3182,6 +3182,19 @@ function anilistIsDown() {
   return true;
 }
 
+let alQueue = Promise.resolve();
+let alLastAt = 0;
+function alSchedule(task) {
+  const run = async () => {
+    const wait = Math.max(0, 750 - (Date.now() - alLastAt));
+    if (wait) await new Promise(r => setTimeout(r, wait));
+    alLastAt = Date.now();
+    return task();
+  };
+  const p = alQueue.then(run, run);
+  alQueue = p.catch(() => {});
+  return p;
+}
 async function gql(query, variables, attempt = 0) {
   let res;
   const active = !settings.shikimori || state.dataSource === 'anilist' || !state.dataSource;
@@ -3200,12 +3213,12 @@ async function gql(query, variables, attempt = 0) {
       clearTimeout(timer);
       res = { ok: true, status: br.status || 200, json: async () => JSON.parse(br.text || '{}') };
     } else {
-      res = await fetch(API, {
+      res = await alSchedule(() => fetch(API, {
         method:'POST',
         headers:{ 'Content-Type':'application/json', 'Accept':'application/json' },
         body:JSON.stringify({ query, variables }),
         signal:ctrl.signal
-      });
+      }));
     }
   } catch (e) {
     clearTimeout(timer);
@@ -4529,6 +4542,7 @@ async function loadPage(append, silent) {
       }
     } else {
       toast('Не удалось подгрузить ещё тайтлы. Попробуйте ещё раз чуть позже.', 'err');
+      if (kind === 'rate') setTimeout(() => { if (state.view === 'catalog' && state.hasNext && !state.loading && !state.offline) loadPage(true); }, 4000);
     }
   } finally {
     if ((state.epoch || 0) === loadEpoch) {
