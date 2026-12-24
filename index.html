@@ -1235,6 +1235,15 @@ body.in-desktop .site-only{display:none !important}
   .badge-hentai{left:6px;bottom:8px;height:19px;padding:0 6px;font-size:8.5px}
   .row .card{flex:0 0 132px}
 }
+.badge-hentai{pointer-events:none}
+/* Hentai: blur covers until adult confirmation */
+.poster.is-hentai .poster-ph,.poster.is-hentai img,
+.sheet-poster.is-hentai .poster-ph,.sheet-poster.is-hentai img{
+  filter:blur(16px) saturate(.8);transform:scale(1.05)
+}
+.recent-poster.is-hentai,.hero-chip-pic.is-hentai{filter:blur(10px) saturate(.8)}
+.hero-media.is-hentai{filter:blur(26px) saturate(.72);transform:scale(1.08)}
+.sheet-poster .badge-hentai{left:8px;bottom:8px;z-index:4}
 
 /* Old cards restored — action buttons stay on poster, moved to bottom */
 .card{content-visibility:visible !important;contain:none !important}
@@ -1616,6 +1625,17 @@ body.in-desktop .site-only{display:none !important}
       <p class="settings-note" id="aliProbeNote"></p>
     </div>
     <div class="settings-block">
+      <h3>18+ и хентай</h3>
+      <div class="settings-row">
+        <div>
+          <strong>Скрывать хентай</strong>
+          <p>Убирает тайтлы с меткой «Хентай» из каталога, поиска, подборок, избранного и истории. Если выключено, обложки хентая показываются размытыми, а перед открытием карточки спрашивается подтверждение 18+.</p>
+        </div>
+        <button class="switch" id="hideHentaiToggle" type="button" role="switch" aria-checked="true" aria-label="Скрывать хентай" data-settings="toggle-hide-hentai"><i></i></button>
+      </div>
+      <p class="settings-note" id="hideHentaiNote">Включено — хентай скрыт из каталога и поиска.</p>
+    </div>
+    <div class="settings-block">
       <h3>Синхронизация сайта и приложения</h3>
       <p class="sync-hint">Один код для сайта и приложения: избранное, просмотренное, «Смотрю сейчас» и прогресс сезонов/серий. Введите одинаковый код в приложении и на сайте.</p>
       <div class="link-row">
@@ -1829,9 +1849,7 @@ const IMG_PROXY = (u, w = 300, q = 82) => 'https://wsrv.nl/?url=' + encodeURICom
 const IMG_PROXY2 = (u, w = 300, q = 82) => 'https://images.weserv.nl/?url=' + encodeURIComponent(String(u || '').replace(/^https?:\/\//i, '')) + '&w=' + w + '&output=webp&q=' + q;
 function shikiFallbackCover(m, width = 300) {
   if (!m || !m.isShikimori) return '';
-  const id = Number(m.idMal || m.id || 0);
-  if (!id) return '';
-  return IMG_PROXY('https://shikimori.one/system/animes/original/' + id + '.jpg', width || 300, 80);
+  return m.coverImage?.rawExtra || m.coverImage?.extraLarge || m.coverImage?.large || '';
 }
 function anilistRetryCover(url) {
   const s = String(url || '');
@@ -1888,9 +1906,10 @@ function queueShikiCover(mal, cb) {
 }
 function fastCoverUrl(m, src, width) {
   const s = String(src || '');
+  if (!s) return '';
   if (/^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/|\/|app:|file:)/i.test(s)) return s;
-  const mal = malIdOfMedia(m);
-  if (mal) return getCoverPathCache()[mal] || fastShikiCover(mal, width || 300);
+  // AniList mode uses only AniList CDN covers; Shikimori mode uses its own direct poster URL.
+  // Never substitute Shikimori covers into AniList cards.
   return s;
 }
 function coverImg(src, opts = {}) {
@@ -1949,7 +1968,7 @@ window.__imgWatch = function() {
       if (img.complete && img.naturalWidth > 0) { img.dataset.errStep = '9'; return; }
       if (img.complete && img.naturalWidth === 0) { img.dataset.watchAt = String(Date.now()); window.__imgErr(img); return; }
       if (img.dataset.errStep === '4') return;
-      if (Date.now() - Number(img.dataset.watchAt || 0) > 2500) {
+      if (Date.now() - Number(img.dataset.watchAt || 0) > 15000) {
         img.dataset.watchAt = String(Date.now());
         window.__imgErr(img);
       }
@@ -2035,10 +2054,10 @@ function saveProgress(patch) {
 const savedFilters = store.read(K.filters, {}) || {};
 const SETTINGS_KEY = 'aniverse.settings.v1';
 const rawSettings = store.read(SETTINGS_KEY, {}) || {};
-const settings = { shikimori: !!rawSettings.shikimori, manual: !!rawSettings.manual };
+const settings = { shikimori: !!rawSettings.shikimori, manual: !!rawSettings.manual, hideHentai: rawSettings.hideHentai !== undefined ? !!rawSettings.hideHentai : true };
 const legacyAutoShiki = settings.shikimori && !settings.manual;
 if (legacyAutoShiki) settings.shikimori = false;
-function saveSettings() { store.write(SETTINGS_KEY, { shikimori: !!settings.shikimori, manual: !!settings.manual }); }
+function saveSettings() { store.write(SETTINGS_KEY, { shikimori: !!settings.shikimori, manual: !!settings.manual, hideHentai: !!settings.hideHentai }); }
 if (legacyAutoShiki) saveSettings();
 let srcHintTimer = null;
 let aliHadError = false;
@@ -2125,7 +2144,7 @@ const altTitleOf = (m) => {
 const descOf = (m) => RU[m.id]?.d || locCache[m.id]?.d || stripHtml(m?.description) || '';
 const coverOf = (m) => m?.coverImage?.extraLarge || m?.coverImage?.large || m?.cover || '';
 const isSmallScreen = () => { try { return window.matchMedia('(max-width:700px)').matches; } catch (e) { return window.innerWidth <= 700; } };
-const cardCoverOf = (m) => m?.coverImage?.extraLarge || m?.coverImage?.large || m?.cover || '';
+const cardCoverOf = (m) => m?.coverImage?.large || m?.coverImage?.extraLarge || m?.cover || '';
 const thumbCoverOf = (m) => m?.coverImage?.medium || m?.coverImage?.large || m?.cover || '';
 const rawCardCoverOf = (m) => m?.coverImage?.rawLarge || '';
 const rawThumbCoverOf = (m) => m?.coverImage?.rawMedium || '';
@@ -2997,8 +3016,8 @@ function isHentaiMedia(m) {
   const t = String((m.title && (m.title.ru || m.title.romaji || m.title.english || m.title.native)) || m.titleRu || '').toLowerCase();
   return /(^|[^a-zа-я])(хентай|hentai)([^a-zа-я]|$)/i.test(t);
 }
-function isHentaiAllowed(m) { return true; }
-function filterHentai(list) { return list || []; }
+function isHentaiAllowed(m) { return !settings.hideHentai || !isHentaiMedia(m); }
+function filterHentai(list) { return (list || []).filter(m => isHentaiAllowed(m)); }
 function isPromo(m) {
   if (!m) return false;
   if (m.format !== 'SPECIAL' && m.format !== 'ONA' && m.format !== 'OVA' && m.format !== 'TV_SHORT') return false;
@@ -3183,7 +3202,7 @@ const SHIKI_GENRE_MAP = {
   'action':'Action', 'adventure':'Adventure', 'comedy':'Comedy', 'drama':'Drama', 'fantasy':'Fantasy',
   'romance':'Romance', 'sci-fi':'Sci-Fi', 'supernatural':'Supernatural', 'mystery':'Mystery', 'suspense':'Thriller',
   'thriller':'Thriller', 'psychological':'Psychological', 'sports':'Sports', 'slice of life':'Slice of Life',
-  'mecha':'Mecha', 'music':'Music', 'horror':'Horror'
+  'mecha':'Mecha', 'music':'Music', 'horror':'Horror', 'hentai':'Hentai'
 };
 const SHIKI_REL_MAP = { sequel:'SEQUEL', prequel:'PREQUEL', summary:'SUMMARY', alternative:'ALTERNATIVE', parent:'PARENT', full_story:'FULL_STORY', side_story:'SIDE_STORY', spin_off:'SPIN_OFF' };
 const SHIKI_SKIP_KINDS = new Set(['music', 'cm', 'pv', 'game']);
@@ -3261,7 +3280,10 @@ function mapShikimoriItem(it) {
     coverImage: { extraLarge: orig, large: prev, medium: thumb, rawExtra: orig, rawLarge: prev, rawMedium: thumb, color: null },
     bannerImage: orig,
     description: '',
-    genres: [],
+    genres: (it.genres || []).map(g => {
+      const name = String((g && g.name) || '');
+      return SHIKI_GENRE_MAP[name.toLowerCase()] || name;
+    }).filter(Boolean),
     episodes: it.episodes || null,
     duration: null,
     status: shikiStatusOf(it.status), seasonYear: year, format: fmt,
@@ -3668,22 +3690,23 @@ function cardHTML(m, group, opts = {}) {
     : '';
   const ids = members.map(x => x.id).join(',');
   const label = count > 1 && !opts.rawTitle ? `${t} — ${partsLabel(members)}` : t;
+  const hentai = isHentaiMedia(m);
   const fastCover = fastCoverUrl(m, cover, 300);
   const coverHtml = fastCover
-    ? coverImg(fastCover, {
+      ? coverImg(fastCover, {
         alt: '',
-        mal: cardMal || undefined,
         priority: !!opts.priority,
-        fallback: (!cardMal && cover) ? (shikiFallbackCover(m, 300) || anilistRetryCover(rawCardCoverOf(m)) || undefined) : undefined
+        lazy: !opts.priority,
+        fallback: cover ? (anilistRetryCover(cover) || undefined) : undefined
       })
     : '';
-  return `<article class="card${fav ? ' is-fav' : ''}${done ? ' is-done' : ''}${m.isLocal ? ' is-local' : ''}" data-id="${esc(m.id)}" data-ids="${esc(ids)}">
-    <div class="poster">
+  return `<article class="card${fav ? ' is-fav' : ''}${done ? ' is-done' : ''}${m.isLocal ? ' is-local' : ''}${hentai ? ' is-hentai' : ''}" data-id="${esc(m.id)}" data-ids="${esc(ids)}">
+    <div class="poster${hentai ? ' is-hentai' : ''}">
       <div class="poster-ph" style="${phStyle(m)}"><span aria-hidden="true">${esc(initials(t))}</span></div>
       ${coverHtml}
       ${score ? `<span class="badge-score${m.averageScore < 60 ? ' is-low' : ''}">★ ${score}</span>` : ''}
       ${badge ? `<span class="badge-seasons">${badge}</span>` : ''}
-      ${isHentaiMedia(m) ? '<span class="badge-hentai">Хентай</span>' : ''}
+      ${hentai ? '<span class="badge-hentai">Хентай</span>' : ''}
       <div class="card-actions">
         <button class="icon-btn" type="button" data-act="fav" aria-pressed="${fav}" aria-label="${fav ? 'Убрать из избранного' : 'В избранное'}" title="Избранное">${ICON.heart}</button>
         <button class="icon-btn" type="button" data-act="done" aria-pressed="${done}" aria-label="${done ? 'Снять отметку «просмотрено»' : 'Отметить просмотренным'}" title="Просмотрено">${ICON.check}</button>
@@ -3732,7 +3755,7 @@ function libraryItems(opts = {}) {
     if (members.length < 2) return { m, group:null };
     const rep = members.slice().sort((a, b) => ((a.seasonYear || 9999) - (b.seasonYear || 9999)) || (a.id - b.id))[0];
     return { m:rep, group:{ members, rep, count:members.length } };
-  }).filter(Boolean);
+  }).filter(Boolean).filter(e => e && isHentaiAllowed(e.m));
 }
 
 let homeLoading = false, homeRetryTimer = null;
@@ -3901,9 +3924,9 @@ function renderHome() {
       if (!bits.length && m.seasonYear) bits.push(String(m.seasonYear));
       const cv = thumbCoverOf(m);
       const fastCv = fastCoverUrl(m, cv, 200);
-      const chipMal = malIdOfMedia(m);
+      const hentai = isHentaiMedia(m);
       return `<div class="recent-card" data-recent="${esc(m.id)}" role="button" tabindex="0">
-        ${fastCv ? coverImg(fastCv, { cls:'recent-poster', alt:'', mal: chipMal || undefined, fallback: (!chipMal && cv) ? (shikiFallbackCover(m, 200) || anilistRetryCover(rawThumbCoverOf(m)) || undefined) : undefined }) : `<span class="recent-poster ph" style="${phStyle(m)}" aria-hidden="true">${esc(initials(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m)))}</span>`}
+        ${fastCv ? coverImg(fastCv, { cls:'recent-poster' + (hentai ? ' is-hentai' : ''), alt:'', fallback: anilistRetryCover(cv) || undefined }) : `<span class="recent-poster ph${hentai ? ' is-hentai' : ''}" style="${phStyle(m)}" aria-hidden="true">${esc(initials(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m)))}</span>`}
         <span class="recent-body"><span class="recent-title">${esc(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m))}</span><span class="recent-sub">${esc(bits.join(' · ') || 'Продолжить')}</span></span>
         <span class="recent-play" aria-hidden="true">${ICON.play}</span>
         <button class="recent-x" type="button" data-recent-drop="${esc(m.id)}" aria-label="Убрать из «Смотрю сейчас»">${ICON.close}</button>
@@ -3944,7 +3967,7 @@ function renderGrid() {
   }
   if (state.view === 'downloads') { renderDownloadsGrid(); return; }
   const isCatalog = state.view === 'catalog';
-  const groups = isCatalog ? buildGroups(state.items) : [];
+  const groups = isCatalog ? buildGroups(filterHentai(state.items)) : [];
   const fullLibrary = isCatalog ? [] : libraryItems({ ignoreQuery:true });
   const list = isCatalog ? groups : libraryItems();
   const grid = $('#grid');
@@ -4105,9 +4128,9 @@ function renderRecent() {
     if (!bits.length && m.seasonYear) bits.push(String(m.seasonYear));
     const cover = thumbCoverOf(m);
     const fastCover = fastCoverUrl(m, cover, 200);
-    const mal = malIdOfMedia(m);
+    const hentai = isHentaiMedia(m);
     return `<div class="recent-card" data-recent="${esc(m.id)}" role="button" tabindex="0">
-      ${fastCover ? coverImg(fastCover, { cls:'recent-poster', alt:'', mal: mal || undefined, fallback: (!mal && cover) ? (shikiFallbackCover(m, 200) || anilistRetryCover(rawThumbCoverOf(m)) || undefined) : undefined }) : `<span class="recent-poster ph" style="${phStyle(m)}" aria-hidden="true">${esc(initials(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m)))}</span>`}
+      ${fastCover ? coverImg(fastCover, { cls:'recent-poster' + (hentai ? ' is-hentai' : ''), alt:'', fallback: anilistRetryCover(cover) || undefined }) : `<span class="recent-poster ph${hentai ? ' is-hentai' : ''}" style="${phStyle(m)}" aria-hidden="true">${esc(initials(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m)))}</span>`}
       <span class="recent-body">
         <span class="recent-title">${esc(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m))}</span>
         <span class="recent-sub">${esc(bits.join(' · ') || 'Продолжить')}</span>
@@ -4254,8 +4277,10 @@ function renderHero(items) {
   const heroFav = groupIsFav(heroMembers);
   const heroSeries = groupSeasonCount(heroMembers) || 0;
   const heroChips = state.hero.map((x, i) => ({ x, i })).filter(o => o.x).slice(0, 5);
+  const heroHentai = isHentaiMedia(m);
+  const heroCover = fastCoverUrl(m, banner || coverOf(m), 900);
   hero.innerHTML = `<div class="hero-card">
-    <div class="hero-media" style="${fastCoverUrl(m, banner || coverOf(m), 900) ? bgStack(fastCoverUrl(m, banner || coverOf(m), 900), m) : phStyle(m)}"></div>
+    <div class="hero-media${heroHentai ? ' is-hentai' : ''}" style="${heroCover ? bgStack(heroCover, m) : phStyle(m)}"></div>
     <div class="hero-body">
       <span class="eyebrow"><i></i>${isLocalHero ? 'Локальная подборка' : heroIsShiki ? 'Популярно на Shikimori' : 'Популярно на AniList'}</span>
       <h2 class="hero-title">${esc(t)}</h2>
@@ -4280,10 +4305,10 @@ function renderHero(items) {
     const score = x.averageScore ? scoreText(x) : '';
     const chipMeta = [x.seasonYear || '', FORMAT_SHORT[x.format] || ''].filter(Boolean).join(' · ');
     const chipCover = cardCoverOf(x);
-    const chipMal = Number(x.idMal) || (x.isShikimori ? Number(x.id) : 0) || 0;
+    const chipHentai = isHentaiMedia(x);
     const pic = chipCover
-      ? coverImg(chipCover, { cls:'hero-chip-pic', alt:'', mal: chipMal || undefined, fallback: shikiFallbackCover(x, 200) || anilistRetryCover(rawCardCoverOf(x)) || undefined })
-      : (chipMal ? coverByMal(chipMal, { cls:'hero-chip-pic', alt:'' }) : `<span class="hero-chip-pic ph" style="${phStyle(x)}" aria-hidden="true">${esc(initials(ct))}</span>`);
+      ? coverImg(chipCover, { cls:'hero-chip-pic' + (chipHentai ? ' is-hentai' : ''), alt:'', fallback: anilistRetryCover(chipCover) || undefined })
+      : `<span class="hero-chip-pic ph${chipHentai ? ' is-hentai' : ''}" style="${phStyle(x)}" aria-hidden="true">${esc(initials(ct))}</span>`;
     return `<button class="hero-chip${i === state.heroIdx ? ' is-active' : ''}" type="button" data-hero="idx" data-i="${i}" aria-label="Показать «${esc(ct)}»">
       ${pic}
       <span class="hero-chip-copy">
@@ -5165,9 +5190,22 @@ async function enrichShikimori(id) {
     shikiDetailInFlight.delete(key);
   }
 }
+const adultUnlocked = new Set();
+function confirmAdult(m) {
+  if (!isHentaiMedia(m) || adultUnlocked.has(Number(m.id))) return Promise.resolve(true);
+  return uiConfirm({
+    title: 'Контент 18+',
+    text: 'Этот тайтл содержит контент для взрослых (хентай). Вам уже исполнилось 18 лет?',
+    okLabel: 'Да, 18+'
+  }).then(ok => {
+    if (ok) adultUnlocked.add(Number(m.id));
+    return !!ok;
+  });
+}
 async function openModal(id) {
   const m = mediaById(id);
   if (!m) return;
+  if (!(await confirmAdult(m))) { toast('Открытие отменено: контент 18+', 'err'); return; }
   lastFocused = document.activeElement;
   state.modal = { media:m, editingKp:false, kpMounted:'', loading:false, detailLoaded: !!(m.description || m.isShikimori) };
   beginWatch(m.id);
@@ -5285,12 +5323,14 @@ async function fetchPartDetail(m) {
   }
 }
 
-function switchPart(id) {
+async function switchPart(id) {
   const st = state.modal;
   if (!st) return;
   const numId = Number(id);
   const m = modalGroupMembers().find(x => x && x.id === numId) || extraMedia.get(numId) || detailCache[numId] || mediaById(numId);
   if (!m) return;
+  if (!(await confirmAdult(m))) { toast('Открытие отменено: контент 18+', 'err'); return; }
+  if (state.modal !== st) return;
   const sheetEl = $('#sheet');
   st.media = m;
   st.editingKp = false;
@@ -5639,15 +5679,14 @@ function renderModal() {
     ? `<div class="sheet-loading"><span class="spinner"></span>Загружаем описание…</div>`
     : (isDl ? dlPlayerHTML(st) : playerHTML + (DESKTOP ? dlPanelHTML(st) : ''));
 
+  const modalHentai = isHentaiMedia(m);
   const fastCover = fastCoverUrl(m, cover, 300);
-  const modalMal = malIdOfMedia(m) || Number(m.idMal) || (m.isShikimori ? Number(m.id) : 0) || 0;
   const coverHtml = fastCover
     ? coverImg(fastCover, {
         alt: '',
         eager: true,
         priority: true,
-        mal: modalMal || undefined,
-        fallback: (!modalMal && cover) ? (shikiFallbackCover(m, 300) || anilistRetryCover(rawCoverOf(m)) || undefined) : undefined
+        fallback: cover ? (anilistRetryCover(cover) || undefined) : undefined
       })
     : '';
   const bannerStyle = fastCover ? `background-image:url('${esc(fastCover)}')` : phStyle(m);
@@ -5658,9 +5697,10 @@ function renderModal() {
     <button class="sheet-close" type="button" data-mact="close" aria-label="Закрыть">${ICON.close}</button>
     <div class="sheet-hero">
       <div class="sheet-head">
-        <div class="sheet-poster">
+        <div class="sheet-poster${modalHentai ? ' is-hentai' : ''}">
           <div class="poster-ph" style="${phStyle(m)}"><span>${esc(initials(t))}</span></div>
           ${coverHtml}
+          ${modalHentai ? '<span class="badge-hentai">Хентай</span>' : ''}
         </div>
         <div class="sheet-info">
           <h2 class="sheet-title" id="mTitle">${esc(t)}</h2>
@@ -6617,6 +6657,18 @@ function updateSettingsUI() {
     else if (aliProbeState === false) { probe.textContent = 'AniList сейчас не отвечает.'; probe.className = 'settings-note warn'; }
     else { probe.textContent = 'Проверяем доступность AniList…'; probe.className = 'settings-note'; }
   }
+  const hideToggle = $('#hideHentaiToggle');
+  const hideNote = $('#hideHentaiNote');
+  if (hideToggle) {
+    hideToggle.setAttribute('aria-checked', String(!!settings.hideHentai));
+    hideToggle.setAttribute('aria-label', settings.hideHentai ? 'Показывать хентай' : 'Скрывать хентай');
+  }
+  if (hideNote) {
+    hideNote.textContent = settings.hideHentai
+      ? 'Включено — хентай скрыт из каталога, поиска и подборок.'
+      : 'Выключено — хентай показывается с размытыми обложками и подтверждением 18+.';
+    hideNote.className = 'settings-note' + (settings.hideHentai ? ' ok' : '');
+  }
 }
 async function probeAniList() {
   if (!settings.shikimori) { aliProbeState = null; updateSettingsUI(); return; }
@@ -6642,6 +6694,24 @@ async function probeAniList() {
   if (!settings.shikimori) return;
   aliProbeState = ok;
   updateSettingsUI();
+}
+function setHideHentaiEnabled(on) {
+  const val = !!on;
+  if (settings.hideHentai === val) { updateSettingsUI(); return; }
+  settings.hideHentai = val;
+  saveSettings();
+  updateSettingsUI();
+  state.hero = filterHentai(state.hero || []);
+  if (state.view === 'home') {
+    state.homeData = null;
+    renderHome();
+    renderHero();
+    loadHomeData();
+    refresh();
+  } else {
+    refresh();
+  }
+  toast(val ? 'Хентай скрыт из каталога и поиска' : 'Хентай показан с размытием и подтверждением 18+');
 }
 function setShikimoriEnabled(on) {
   const val = !!on;
@@ -6681,6 +6751,7 @@ document.addEventListener('click', (e) => {
   if (!btn) return;
   const act = btn.dataset.settings;
   if (act === 'toggle-shikimori') setShikimoriEnabled(!settings.shikimori);
+  else if (act === 'toggle-hide-hentai') setHideHentaiEnabled(!settings.hideHentai);
   else if (act === 'use-anilist') { closeSync(); setShikimoriEnabled(false); }
   else if (act === 'enable-shikimori') setShikimoriEnabled(true);
   else if (act === 'open-settings') openSync();
@@ -7865,14 +7936,16 @@ function renderDownloadsGrid() {
       : (seasons.length === 1 && films ? `${items.length} ${plural(items.length, ['серия', 'серии', 'серий'])}`
       : (items.length > 1 ? `${items.length} ${plural(items.length, ['серия', 'серии', 'серий'])}` : ''));
     const subParts = [m.seasonYear || '', FORMAT_SHORT[m.format] || '', items.length ? `${items.length} ${plural(items.length, ['эп.', 'эп.', 'эп.'])}` : ''].filter(Boolean);
+    const hentai = isHentaiMedia(m);
     const cover = t.coverUrl || (m.coverImage && m.coverImage.large) || '';
     const fastCover = fastCoverUrl(m, cover, 300);
-    return `<article class="card is-local" data-id="${esc(m.id)}" data-dl-key="${esc(t.key)}">
-      <div class="poster">
+    return `<article class="card is-local${hentai ? ' is-hentai' : ''}" data-id="${esc(m.id)}" data-dl-key="${esc(t.key)}">
+      <div class="poster${hentai ? ' is-hentai' : ''}">
         <div class="poster-ph" style="${phStyle(m)}"><span aria-hidden="true">${esc(initials(tName))}</span></div>
-        ${fastCover ? coverImg(fastCover, { alt: `Обложка: ${tName}`, mal: malIdOfMedia(m) || undefined }) : ''}
+        ${fastCover ? coverImg(fastCover, { alt: `Обложка: ${tName}`, fallback: anilistRetryCover(cover) || undefined }) : ''}
         ${score ? `<span class="badge-score">★ ${score}</span>` : ''}
         ${badge ? `<span class="badge-seasons">${badge}</span>` : ''}
+        ${hentai ? '<span class="badge-hentai">Хентай</span>' : ''}
         <span class="dl-card-offline">Офлайн</span>
         <div class="card-actions">
           <button class="icon-btn" type="button" data-dl-reveal="${esc((items[0] || {}).rel || '')}" aria-label="Показать в папке" title="Показать в папке">${ICON.folder || ICON.arrow}</button>
