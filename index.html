@@ -5149,52 +5149,46 @@ async function mountKinobox() {
   const seasonNo = isSeries ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : 0;
   const nav = playerNav(m);
   const ep = nav.explicit ? nav.episode : 1;
-  const mode = `kb:${kp ? 'kp:' + kp : 't:' + title}:${seasonNo}:${ep}`;
+  const mode = `al:${kp ? 'kp:' + kp : 't:' + title}:${seasonNo}:${ep}`;
   if (st.kpMounted === mode && el.querySelector('iframe')) return;
   st.kpMounted = mode;
   el.classList.remove('kinobox');
-  el.innerHTML = '<div class="player-fail-inline">Загружаем плеер Kinobox…</div>';
+  el.innerHTML = '<div class="player-fail-inline">Загружаем плеер Alloha…</div>';
   let src = '';
   try {
-    const q = kp ? 'kinopoisk=' + encodeURIComponent(kp) : 'title=' + encodeURIComponent(title);
+    const q = new URLSearchParams({ token: 'd317441359e505c343c2063edc97e7' });
+    if (kp) q.set('kp', String(kp)); else q.set('name', title);
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 9000);
+    const timer = setTimeout(() => ctrl.abort(), 12000);
     let res;
-    try {
-      res = await fetch('https://gimobrimo.lol/kinobox/index.php?' + q, { headers:{ Accept:'application/json' }, signal: ctrl.signal });
-    } finally { clearTimeout(timer); }
+    try { res = await fetch('https://api.alloha.tv/?' + q.toString(), { headers: { Accept: 'application/json' }, signal: ctrl.signal }); }
+    finally { clearTimeout(timer); }
     if (res.ok) {
       const j = await res.json();
-      const list = Array.isArray(j && j.data) ? j.data : [];
-      const alive = list.filter(p => {
-        if (!p || !p.iframeUrl || /stravers\.live|obrut\.show/i.test(String(p.iframeUrl))) return false;
-        try { return /^https?:$/.test(new URL(String(p.iframeUrl)).protocol); } catch (e) { return false; }
-      });
-      const pick = alive.find(p => p.type === 'COLLAPS') || alive[0];
-      if (pick) src = String(pick.iframeUrl);
+      const d = j && j.status === 'success' ? j.data : null;
+      if (d) {
+        if (isSeries) {
+          const seasons = d.seasons || {};
+          const s = seasons[String(seasonNo)] || seasons[Object.keys(seasons)[0]];
+          const eps = (s && s.episodes) || {};
+          const e = eps[String(ep)] || eps[Object.keys(eps)[0]];
+          src = String((e && e.iframe) || (s && s.iframe) || d.iframe || '');
+        } else {
+          src = String(d.iframe || '');
+        }
+      }
     }
   } catch (e) {}
   if (!el.isConnected || state.modal !== st || st.kpMounted !== mode) return;
   if (!src) {
-    el.innerHTML = '<div class="player-fail-inline">Kinobox не нашёл источник для этого тайтла</div>';
-    toast('Kinobox не нашёл источник — попробуйте Kodik', 'err');
+    el.innerHTML = '<div class="player-fail-inline">Alloha не нашёл источник для этого тайтла</div>';
+    toast('Alloha не нашёл источник — попробуйте Kodik', 'err');
     return;
   }
-  try {
-    const u = new URL(src);
-    if (!/^https?:$/.test(u.protocol)) throw new Error('scheme');
-    if (isSeries) { u.searchParams.set('season', String(seasonNo || 1)); u.searchParams.set('episode', String(ep)); }
-    src = u.toString();
-  } catch (e) { src = ''; }
-  if (!src) {
-    el.innerHTML = '<div class="player-fail-inline">Kinobox вернул некорректную ссылку на плеер</div>';
-    toast('Kinobox не нашёл рабочий источник — попробуйте Kodik', 'err');
-    return;
-  }
-  el.innerHTML = `<iframe class="kinobox-frame" src="${esc(src)}" title="Плеер Kinobox" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>`;
+  el.innerHTML = `<iframe class="kinobox-frame" src="${esc(src)}" title="Плеер Alloha" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>`;
   updatePlayerMeta();
   const meta = $('.player-meta > span', $('#sheet'));
-  if (meta) meta.innerHTML = 'Плеер Kinobox (datavex) · источник найден' + (kp ? `<br><small>ID Кинопоиска: ${esc(kp)}</small>` : '');
+  if (meta) meta.innerHTML = 'Плеер Alloha · источник найден' + (kp ? `<br><small>ID Кинопоиска: ${esc(kp)}</small>` : '');
 }
 const shikiDetailInFlight = new Set();
 async function enrichShikimori(id) {
@@ -5699,7 +5693,7 @@ function renderModal() {
   const nav = isDl ? { season: 1, episode: 1, savedSeason: 0, savedEpisode: 0, explicit: false } : playerNav(m);
   const pTabs = DESKTOP
     ? '<span class="p-tab is-on" aria-current="true">Kodik · без рекламы</span>'
-    : '<button type="button" class="p-tab" data-mact="ptab" data-p="clean">Без рекламы</button><button type="button" class="p-tab" data-mact="ptab" data-p="kodik">Kodik</button><button type="button" class="p-tab" data-mact="ptab" data-p="kinobox">Kinobox</button>';
+    : '<button type="button" class="p-tab" data-mact="ptab" data-p="clean">Без рекламы</button><button type="button" class="p-tab" data-mact="ptab" data-p="kodik">Kodik</button><button type="button" class="p-tab" data-mact="ptab" data-p="kinobox">Alloha</button>';
   const playerHTML = isDl ? '' : `<div class="player">
     <div class="player-bar">
       <div class="p-ep-row"><span class="p-ep">Плеер</span>${pTabs}</div>
