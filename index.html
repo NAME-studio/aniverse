@@ -5331,9 +5331,9 @@ async function openModal(id) {
     if (!hadKp && kpFor(m.id) && !state.modal.editingKp) {
       if (playerSource === 'kinobox' || playerSource === 'clean') mountPlayer();
       else updatePlayerMeta();
-    } else if (!(Number(m.idMal) || (m.isShikimori ? Number(m.id) : 0) || kpFor(m.id)) && playerSource === 'clean' && !state.modal.editingKp) {
+    } else if (!kpFor(m.id) && playerSource === 'clean' && !state.modal.editingKp) {
       setPlayerSource('kodik', true);
-      toast('Для этого тайтла нет ID для плеера без рекламы — включён Kodik');
+      toast('Для этого тайтла нет ID Кинопоиска — включён Kodik');
     }
   });
   ensureRussianTitles(groupTitles);
@@ -5470,12 +5470,11 @@ async function mountCleanPlayer() {
   if (!el) return;
   const m = st.media;
   const kp = kpFor(m.id) || franchiseKpFor(m.id);
-  const cleanId = String(Number(m.idMal) || (m.isShikimori ? Number(m.id) : 0) || Number(kp) || 0);
   const isSeries = isSeriesPart(m);
   const seasonNo = isSeries ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : 0;
   const nav = playerNav(m);
   const ep = nav.explicit ? nav.episode : 1;
-  const mode = 'clean:' + m.id + ':' + (cleanId || '') + ':' + seasonNo + ':' + ep;
+  const mode = 'clean:' + m.id + ':' + (kp || '') + ':' + seasonNo + ':' + ep;
   if (st.kpMounted === mode && el.querySelector('video,iframe')) return;
   st.kpMounted = mode;
   el.classList.remove('kinobox');
@@ -5484,9 +5483,14 @@ async function mountCleanPlayer() {
     el.innerHTML = '<div class="player-fail-inline">' + esc(text) + '</div>';
     if (toastText) toast(toastText, 'err');
   };
-  if (!cleanId) {
-    fail('Не найден ID для плеера без рекламы', '');
-    setPlayerSource('kodik', true);
+  if (!kp) {
+    fail('Подбираем ID Кинопоиска…', '');
+    if (meta) meta.textContent = 'Плеер без рекламы · ищем ID Кинопоиска';
+    setTimeout(() => {
+      if (state.modal !== st || st.kpMounted !== mode || playerSource !== 'clean' || kpFor(m.id)) return;
+      toast('Для этого тайтла нет ID Кинопоиска — включён Kodik');
+      setPlayerSource('kodik', true);
+    }, 9000);
     return;
   }
   el.innerHTML = '<div class="player-fail-inline">Загружаем плеер без рекламы…</div>';
@@ -5495,25 +5499,18 @@ async function mountCleanPlayer() {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 9000);
     let res;
-    try { res = await fetch('https://api.datavex.ws/embed/movie/' + encodeURIComponent(cleanId), { headers: { Accept: 'text/html' }, signal: ctrl.signal }); }
+    try { res = await fetch('https://api.datavex.ws/embed/movie/' + encodeURIComponent(kp), { headers: { Accept: 'text/html' }, signal: ctrl.signal }); }
     finally { clearTimeout(timer); }
     if (res.ok) { html = await res.text(); fetchOk = true; }
   } catch (e) {}
   if (!el.isConnected || state.modal !== st || st.kpMounted !== mode) return;
-  if (!fetchOk || /видео недоступно|видео не найдено/i.test(html)) {
+  if (!fetchOk) {
     if (state.modal !== st || st.kpMounted !== mode) return;
     toast('Плеер без рекламы недоступен для этого тайтла — включён Kodik');
     setPlayerSource('kodik', true);
     return;
   }
   const seasons = datavexSeasons(html) || [];
-  if (!seasons.length) {
-    const has = html.match(/https?:\\?\/\\?\/[^"'\s\\]+\.m3u8[^"'\s\\]*/i);
-    if (has) {
-      const hlsUrl = has[0].replace(/\\\//g, '/');
-      seasons.push({ season: seasonNo || 1, episodes: [{ episode: ep, hls: hlsUrl, poster: '' }] });
-    }
-  }
   let pickSeason = seasons.find(s => s && Number(s.season) === Number(seasonNo) && Array.isArray(s.episodes) && s.episodes.length);
   if (!pickSeason) pickSeason = seasons.find(s => s && Array.isArray(s.episodes) && s.episodes.length);
   let epi = null;
@@ -5574,7 +5571,7 @@ async function mountCleanPlayer() {
   startNative();
   const labels = epi.audio && Array.isArray(epi.audio.names) ? epi.audio.names.filter(Boolean) : [];
   const seasonLabel = isSeries ? ('Сезон ' + ((pickSeason && pickSeason.season) || seasonNo) + ' · серия ' + (epi.episode != null ? epi.episode : ep)) : 'Фильм';
-  if (meta) meta.innerHTML = 'Плеер без рекламы · datavex · ' + esc(seasonLabel) + (labels.length ? '<br><small>' + esc(labels.join(' · ')) + '</small>' : '') + '<br><small>ID источника: ' + esc(cleanId) + (kp ? ' · Кинопоиск: ' + esc(kp) : '') + '</small>';
+  if (meta) meta.innerHTML = 'Плеер без рекламы · datavex · ' + esc(seasonLabel) + (labels.length ? '<br><small>' + esc(labels.join(' · ')) + '</small>' : '') + '<br><small>ID Кинопоиска: ' + esc(kp) + '</small>';
 }
 function saveKp() {
   const st = state.modal;
