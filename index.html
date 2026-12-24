@@ -3403,7 +3403,7 @@ function alSchedule(task) {
 async function gql(query, variables, attempt = 0) {
   let res;
   const active = !settings.shikimori || state.dataSource === 'anilist' || !state.dataSource;
-  const ms = active ? (attempt === 0 ? 20000 : 15000) : 5000;
+  const ms = active ? (attempt === 0 ? 1200 : 1000) : 5000;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try {
@@ -3428,11 +3428,11 @@ async function gql(query, variables, attempt = 0) {
   } catch (e) {
     clearTimeout(timer);
     if (e && (e.name === 'AbortError' || e.kind === 'timeout')) {
-      if (active && attempt < 2) { await new Promise(r => setTimeout(r, 250 + attempt * 750)); return gql(query, variables, attempt + 1); }
+      if (active && attempt < 0) { await new Promise(r => setTimeout(r, 200)); return gql(query, variables, attempt + 1); }
       markAnilistDown();
       const err = new Error('timeout'); err.kind = 'timeout'; throw err;
     }
-    if (attempt < 2) { await new Promise(r => setTimeout(r, 200 + attempt * 600)); return gql(query, variables, attempt + 1); }
+    if (attempt < 0) { await new Promise(r => setTimeout(r, 200)); return gql(query, variables, attempt + 1); }
     markAnilistDown();
     const err = new Error('network'); err.kind = 'network'; throw err;
   }
@@ -4733,6 +4733,16 @@ async function loadPage(append, silent) {
       return;
     }
     aliHadError = true;
+    if (!append && !state.items.length && !settings.shikimori) {
+      settings.shikimori = true;
+      settings.manual = true;
+      updateSettingsUI();
+      clearSrcHint();
+      hideOffline();
+      toast('AniList не отвечает — каталог загружается с Shikimori', 'err');
+      state.pendingRefresh = true;
+      return;
+    }
     if (!append) {
       clearSrcHint();
       setConn('offline');
@@ -4746,6 +4756,16 @@ async function loadPage(append, silent) {
         scheduleOfflineRetry();
       }
     } else {
+      if (!settings.shikimori) {
+        settings.shikimori = true;
+        settings.manual = true;
+        updateSettingsUI();
+        clearSrcHint();
+        hideOffline();
+        state.pendingRefresh = true;
+        toast('AniList не отвечает — каталог продолжает загрузку с Shikimori', 'err');
+        return;
+      }
       toast('Не удалось подгрузить ещё тайтлы. Попробуйте ещё раз чуть позже.', 'err');
       if (kind === 'rate') setTimeout(() => { if (state.view === 'catalog' && state.hasNext && !state.loading && !state.offline) loadPage(true); }, 4000);
     }
