@@ -4921,8 +4921,9 @@ function kodikTranslationKey(pick) {
   if (!tr) return '';
   return (tr.id != null ? String(tr.id) : '') + '|' + String(tr.title || '');
 }
-let playerSource = store.read('aniverse.player.v1', (typeof window !== 'undefined' && window.aniverseDesktop) ? 'kodik' : 'clean');
-if (!['clean', 'kodik', 'kinobox', 'flixcdn'].includes(playerSource)) playerSource = 'clean';
+let playerSource = store.read('aniverse.player.v1', 'kodik');
+if (!['clean', 'kodik', 'kinobox', 'flixcdn'].includes(playerSource)) playerSource = 'kodik';
+if (playerSource === 'clean') playerSource = 'kodik';
 
 function updatePlayerTabs() {
   $$('[data-mact="ptab"]', $('#sheet')).forEach(b => {
@@ -4940,7 +4941,7 @@ function setPlayerSource(src, silent, persist = true) {
   if (DESKTOP) { playerSource = 'kodik'; store.write('aniverse.player.v1', 'kodik'); }
   updatePlayerTabs();
   mountPlayer();
-  if (!silent) toast(src === 'kodik' ? 'Включён плеер Kodik' : (src === 'clean' ? 'Включён плеер без рекламы' : (src === 'flixcdn' ? 'Включён плеер Flixcdn' : 'Включён плеер Alloha')));
+  if (!silent) toast(src === 'kodik' ? 'Включён плеер Kodik' : (src === 'flixcdn' ? 'Включён плеер Flixcdn' : 'Включён плеер Alloha'));
 }
 
 function mountPlayer() {
@@ -5010,7 +5011,7 @@ async function mountKodik() {
   if (!results.length) {
     if (!netOk) {
       el.innerHTML = '<div class="player-fail-inline">Kodik не отвечает. Проверьте соединение или повторите позже.</div>';
-      toast('Kodik не отвечает — попробуйте перезагрузить плеер или выбрать Kinobox', 'err');
+      toast('Kodik не отвечает — попробуйте перезагрузить плеер или выбрать Alloha', 'err');
       return;
     }
     el.innerHTML = '<div class="player-fail-inline">Источник Kodik не найден</div>';
@@ -5179,7 +5180,7 @@ async function mountKinobox() {
     const q = new URLSearchParams({ token: 'd317441359e505c343c2063edc97e7' });
     if (kp) q.set('kp', String(kp)); else q.set('name', title);
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 12000);
+    const timer = setTimeout(() => ctrl.abort(), 6000);
     let res;
     try { res = await fetch('https://api.alloha.tv/?' + q.toString(), { headers: { Accept: 'application/json' }, signal: ctrl.signal }); }
     finally { clearTimeout(timer); }
@@ -5201,8 +5202,8 @@ async function mountKinobox() {
   } catch (e) {}
   if (!el.isConnected || state.modal !== st || st.kpMounted !== mode) return;
   if (!src) {
-    el.innerHTML = '<div class="player-fail-inline">Alloha не нашёл источник для этого тайтла</div>';
-    toast('Alloha не нашёл источник — попробуйте Kodik', 'err');
+    toast('Alloha не нашёл источник — включён Kodik', 'err');
+    setPlayerSource('kodik', true, false);
     return;
   }
   el.innerHTML = `<iframe class="kinobox-frame" src="${esc(src)}" title="Плеер Alloha" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>`;
@@ -5230,8 +5231,8 @@ async function mountFlixcdn() {
   st.kpMounted = mode;
   el.classList.remove('kinobox');
   if (!kp) {
-    toast('Flixcdn: ID Кинопоиска не найден — включён Alloha', 'err');
-    setPlayerSource('kinobox', true);
+    toast('Flixcdn не нашёл тайтл — включён Kodik', 'err');
+    setPlayerSource('kodik', true, false);
     return;
   }
   const src = 'https://tarantino.factorios.live/show/kinopoisk/' + encodeURIComponent(kp);
@@ -5453,7 +5454,7 @@ async function switchPart(id) {
 }
 
 function openPlayerTab() {
-  if (playerSource === 'clean') { toast('Плеер без рекламы работает прямо на странице', 'err'); return; }
+  if (playerSource === 'clean') { playerSource = 'kodik'; return openPlayerTab(); }
   const src = document.querySelector('#player-container iframe')?.src;
   if (!src) { toast('Плеер ещё не загрузился', 'err'); return; }
   window.open(src, '_blank', 'noopener');
@@ -5461,7 +5462,7 @@ function openPlayerTab() {
 
 function nextPlayerSource() {
   if (playerSource === 'kodik') return nextKodikSource();
-  if (playerSource === 'clean') { setPlayerSource('kinobox'); return; }
+  if (playerSource === 'clean') { setPlayerSource('kodik'); return; }
   toast('В запасном плеере доступен один рабочий источник — datavex', 'err');
 }
 
@@ -5533,7 +5534,7 @@ async function mountCleanPlayer() {
   let html = '', fetchOk = false;
   try {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 15000);
+    const timer = setTimeout(() => ctrl.abort(), 6000);
     let embedUrl = '';
     try {
       const q = kp ? 'kinopoisk=' + encodeURIComponent(kp) : 'title=' + encodeURIComponent(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m));
@@ -5743,7 +5744,7 @@ function renderModal() {
   const nav = isDl ? { season: 1, episode: 1, savedSeason: 0, savedEpisode: 0, explicit: false } : playerNav(m);
   const pTabs = DESKTOP
     ? '<span class="p-tab is-on" aria-current="true">Kodik · без рекламы</span>'
-    : '<button type="button" class="p-tab" data-mact="ptab" data-p="clean">Без рекламы</button><button type="button" class="p-tab" data-mact="ptab" data-p="kodik">Kodik</button><button type="button" class="p-tab" data-mact="ptab" data-p="kinobox">Alloha</button><button type="button" class="p-tab" data-mact="ptab" data-p="flixcdn">Flixcdn</button>';
+    : '<button type="button" class="p-tab" data-mact="ptab" data-p="kodik">Kodik</button><button type="button" class="p-tab" data-mact="ptab" data-p="kinobox">Alloha</button><button type="button" class="p-tab" data-mact="ptab" data-p="flixcdn">Flixcdn</button>';
   const playerHTML = isDl ? '' : `<div class="player">
     <div class="player-bar">
       <div class="p-ep-row"><span class="p-ep">Плеер</span>${pTabs}</div>
