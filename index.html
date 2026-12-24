@@ -5218,7 +5218,9 @@ async function mountFlixcdn() {
   const el = $('#player-container');
   if (!el) return;
   const m = st.media;
-  const kp = kpFor(m.id) || franchiseKpFor(m.id);
+  let kp = kpFor(m.id) || franchiseKpFor(m.id);
+  if (!kp) { try { kp = await searchKinopoiskId(m); } catch (e) {} }
+  if (state.modal !== st) return;
   const isSeries = isSeriesPart(m);
   const seasonNo = isSeries ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : 0;
   const nav = playerNav(m);
@@ -5228,8 +5230,8 @@ async function mountFlixcdn() {
   st.kpMounted = mode;
   el.classList.remove('kinobox');
   if (!kp) {
-    el.innerHTML = '<div class="player-fail-inline">Flixcdn: не найден ID Кинопоиска</div>';
-    toast('Flixcdn не нашёл тайтл — попробуйте Alloha или Kodik', 'err');
+    toast('Flixcdn: ID Кинопоиска не найден — включён Alloha', 'err');
+    setPlayerSource('kinobox', true);
     return;
   }
   const src = 'https://tarantino.factorios.live/show/kinopoisk/' + encodeURIComponent(kp);
