@@ -2068,8 +2068,8 @@ const ICON = {
   empty:'<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16v12H4z"/><path d="M8 7V5h8v2M9 12h6"/></svg>'
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const IMG_PROXY = (u, w = 300, q = 82) => 'https://wsrv.nl/?url=' + encodeURIComponent(String(u || '').replace(/^https?:\/\//i, '')) + '&w=' + w + '&output=webp&q=' + q;
-const IMG_PROXY2 = (u, w = 300, q = 82) => 'https://images.weserv.nl/?url=' + encodeURIComponent(String(u || '').replace(/^https?:\/\//i, '')) + '&w=' + w + '&output=webp&q=' + q;
+const IMG_PROXY = (u, w = 300, q = 82) => 'https://images.weserv.nl/?url=' + encodeURIComponent(String(u || '').replace(/^https?:\/\//i, '')) + '&w=' + w + '&output=webp&q=' + q;
+const IMG_PROXY2 = (u, w = 300, q = 82) => 'https://wsrv.nl/?url=' + encodeURIComponent(String(u || '').replace(/^https?:\/\//i, '')) + '&w=' + w + '&output=webp&q=' + q;
 function shikiFallbackCover(m, width = 300) {
   if (!m || !m.isShikimori) return '';
   return m.coverImage?.rawExtra || m.coverImage?.extraLarge || m.coverImage?.large || '';
@@ -2196,12 +2196,12 @@ window.__imgWatch = function() {
       if (img.complete && img.naturalWidth > 0) { img.dataset.errStep = '9'; return; }
       if (img.complete && img.naturalWidth === 0) { img.dataset.watchAt = String(Date.now()); window.__imgErr(img); return; }
       if (img.dataset.errStep === '4') return;
-      if (Date.now() - Number(img.dataset.watchAt || 0) > 2500) {
+      if (Date.now() - Number(img.dataset.watchAt || 0) > 1500) {
         img.dataset.watchAt = String(Date.now());
         window.__imgErr(img);
       }
     });
-  }, 1000);
+  }, 600);
 };
 window.__imgErr = function(img) {
   if (img.dataset.errStep === '9') return;
@@ -2210,10 +2210,31 @@ window.__imgErr = function(img) {
   const isAniList = /anilistcdn\.media|s4\.anilist\.co/i.test(img.dataset.srcHost || '');
   if ((isAniList || img.dataset.mal) && step !== 5 && step !== 6 && img.dataset.mal && !img.dataset.shikiTried) {
     img.dataset.shikiTried = '1';
+    const mal = Number(img.dataset.mal);
+    const fast = fastShikiCover(mal, 300);
+    if (fast) {
+      img.dataset.errStep = '4';
+      img.dataset.fastTried = '1';
+      img.dataset.watchAt = String(Date.now());
+      img.src = fast;
+      return;
+    }
     img.dataset.errStep = '4';
     img.dataset.watchAt = String(Date.now());
-    const mal = Number(img.dataset.mal);
     queueShikiCover(mal, base => {
+      if (!base) { img.dataset.errStep = '9'; img.onerror = null; img.style.display = 'none'; return; }
+      img.dataset.shikiBase = base;
+      img.dataset.errStep = '5';
+      img.dataset.watchAt = String(Date.now());
+      img.src = base;
+    });
+    return;
+  }
+  if (step === 4 && img.dataset.fastTried && img.dataset.mal) {
+    img.dataset.fastTried = '0';
+    img.dataset.errStep = '4';
+    img.dataset.watchAt = String(Date.now());
+    queueShikiCover(Number(img.dataset.mal), base => {
       if (!base) { img.dataset.errStep = '9'; img.onerror = null; img.style.display = 'none'; return; }
       img.dataset.shikiBase = base;
       img.dataset.errStep = '5';
