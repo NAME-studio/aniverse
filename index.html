@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aniverse — локальный каталог аниме</title>
-<meta name="description" content="Aniverse — локальный каталог аниме: AniList и Shikimori, поиск, фильтры, избранное, просмотренное и плееры Kodik и Kinobox.">
+<meta name="description" content="Aniverse — локальный каталог аниме: AniList и Shikimori, поиск, фильтры, избранное, просмотренное и плееры Kodik, Alloha и Flixcdn.">
 <link rel="preconnect" href="https://graphql.anilist.co" crossorigin>
 <link rel="preconnect" href="https://s4.anilist.co">
 <link rel="preconnect" href="https://query.wikidata.org" crossorigin>
@@ -1573,7 +1573,7 @@ html{scroll-behavior:smooth}
         <label>Сортировка<select id="sortSel"></select></label>
       </div>
       <div class="filter-note">
-        Каталог, обложки и описания подгружаются из AniList. Если AniList недоступен, включите Shikimori в настройках. Плееры Kodik и Kinobox, источник переключается прямо в карточке.
+        Каталог, обложки и описания подгружаются из AniList. Если AniList недоступен, включите Shikimori в настройках. Плееры Kodik, Alloha и Flixcdn, источник переключается прямо в карточке.
       </div>
       <button class="btn btn-primary filters-apply" type="button" id="filtersApply">Показать</button>
     </aside>
@@ -1616,8 +1616,8 @@ html{scroll-behavior:smooth}
 </main>
 
 <footer class="footer">
-  <p>Aniverse · локальный каталог без сервера. Данные и обложки — AniList; Shikimori включается в настройках. Плееры Kodik и Kinobox, ID Кинопоиска задаётся в карточке тайтла.</p>
-  <p class="footer-dim">Избранное, прогресс и ссылки хранятся в локальное хранилище устройства.</p>
+  <p>Aniverse · локальный каталог без сервера. Данные и обложки — AniList; Shikimori включается в настройках. Плееры Kodik, Alloha и Flixcdn, ID Кинопоиска задаётся в карточке тайтла.</p>
+  <p class="footer-dim">Избранное, прогресс и ссылки хранятся в локальном хранилище устройства.</p>
 </footer>
 
 <nav class="tabbar" id="tabbar" aria-label="Разделы каталога">
@@ -4024,7 +4024,7 @@ function updateSourceCopy() {
     sub.textContent = `Полная база ${srcName}: выбирайте жанры, годы и формат. Наведите на карточку, чтобы открыть подробности, или нажмите на неё.`;
   }
   const foot = document.querySelector('.filter-note');
-  if (foot) foot.textContent = `Каталог, обложки и описания подгружаются из ${settings.shikimori ? 'Shikimori' : 'AniList'}. Если ${settings.shikimori ? 'Shikimori' : 'AniList'} недоступен, переключите источник в настройках. Плееры Kodik и Kinobox, ID Кинопоиска задаётся в карточке тайтла.`;
+  if (foot) foot.textContent = `Каталог, обложки и описания подгружаются из ${settings.shikimori ? 'Shikimori' : 'AniList'}. Если ${settings.shikimori ? 'Shikimori' : 'AniList'} недоступен, переключите источник в настройках. Плееры Kodik, Alloha и Flixcdn, ID Кинопоиска задаётся в карточке тайтла.`;
 }
 function renderGrid() {
   updateSourceCopy();
@@ -5235,7 +5235,7 @@ async function mountFlixcdn() {
     setPlayerSource('kodik', true, false);
     return;
   }
-  const src = 'https://tarantino.factorios.live/show/kinopoisk/' + encodeURIComponent(kp);
+  const src = 'https://tarantino.factorios.live/show/kinopoisk/' + encodeURIComponent(kp) + (isSeries ? `?season=${encodeURIComponent(seasonNo)}&episode=${encodeURIComponent(ep)}` : '');
   el.innerHTML = `<iframe class="kinobox-frame" src="${esc(src)}" title="Плеер Flixcdn" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>`;
   updatePlayerMeta();
   const meta = $('.player-meta > span', $('#sheet'));
@@ -5463,7 +5463,7 @@ function openPlayerTab() {
 function nextPlayerSource() {
   if (playerSource === 'kodik') return nextKodikSource();
   if (playerSource === 'clean') { setPlayerSource('kodik'); return; }
-  toast('В запасном плеере доступен один рабочий источник — datavex', 'err');
+  toast('У этого плеера один источник — переключитесь на Kodik или Flixcdn', 'err');
 }
 
 let cleanHls = null;
