@@ -1927,7 +1927,7 @@ function queueShikiCover(mal, cb) {
   if (cache[id]) { cb(cache[id]); return; }
   coverPathJobs.push({ id, cb });
   const drain = () => {
-    while (coverPathRunning < 3 && coverPathJobs.length) {
+    while (coverPathRunning < 8 && coverPathJobs.length) {
       const job = coverPathJobs.shift();
       coverPathRunning++;
       fetch('https://sakura.shikimori.site/api/animes/' + job.id, { headers:{ Accept:'application/json' } })
@@ -2012,7 +2012,7 @@ window.__imgWatch = function() {
       if (img.complete && img.naturalWidth > 0) { img.dataset.errStep = '9'; return; }
       if (img.complete && img.naturalWidth === 0) { img.dataset.watchAt = String(Date.now()); window.__imgErr(img); return; }
       if (img.dataset.errStep === '4') return;
-      if (Date.now() - Number(img.dataset.watchAt || 0) > 5000) {
+      if (Date.now() - Number(img.dataset.watchAt || 0) > 2500) {
         img.dataset.watchAt = String(Date.now());
         window.__imgErr(img);
       }
@@ -2022,7 +2022,7 @@ window.__imgWatch = function() {
 window.__imgErr = function(img) {
   if (img.dataset.errStep === '9') return;
   const step = Number(img.dataset.errStep || 0);
-  if (step === 0 && img.dataset.fallback) { img.dataset.errStep = '1'; img.src = img.dataset.fallback; return; }
+  if (step === 0 && img.dataset.fallback && !(img.dataset.mal && /anilistcdn\.media|s4\.anilist\.co/i.test(img.dataset.srcHost || ''))) { img.dataset.errStep = '1'; img.src = img.dataset.fallback; return; }
   const isAniList = /anilistcdn\.media|s4\.anilist\.co/i.test(img.dataset.srcHost || '');
   if ((isAniList || img.dataset.mal) && step !== 5 && step !== 6 && img.dataset.mal && !img.dataset.shikiTried) {
     img.dataset.shikiTried = '1';
