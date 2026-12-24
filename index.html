@@ -3185,7 +3185,7 @@ function anilistIsDown() {
 async function gql(query, variables, attempt = 0) {
   let res;
   const active = !settings.shikimori || state.dataSource === 'anilist' || !state.dataSource;
-  const ms = active ? (attempt === 0 ? 10000 : 8000) : 4000;
+  const ms = active ? (attempt === 0 ? 20000 : 15000) : 5000;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try {
@@ -3210,11 +3210,11 @@ async function gql(query, variables, attempt = 0) {
   } catch (e) {
     clearTimeout(timer);
     if (e && (e.name === 'AbortError' || e.kind === 'timeout')) {
-      if (active && attempt < 1) { await new Promise(r => setTimeout(r, 250)); return gql(query, variables, attempt + 1); }
+      if (active && attempt < 2) { await new Promise(r => setTimeout(r, 250 + attempt * 750)); return gql(query, variables, attempt + 1); }
       markAnilistDown();
       const err = new Error('timeout'); err.kind = 'timeout'; throw err;
     }
-    if (attempt < 1) { await new Promise(r => setTimeout(r, 200)); return gql(query, variables, attempt + 1); }
+    if (attempt < 2) { await new Promise(r => setTimeout(r, 200 + attempt * 600)); return gql(query, variables, attempt + 1); }
     markAnilistDown();
     const err = new Error('network'); err.kind = 'network'; throw err;
   }
@@ -5483,24 +5483,27 @@ async function mountCleanPlayer() {
     el.innerHTML = '<div class="player-fail-inline">' + esc(text) + '</div>';
     if (toastText) toast(toastText, 'err');
   };
-  if (!kp) {
-    fail('Подбираем ID Кинопоиска…', '');
-    if (meta) meta.textContent = 'Плеер без рекламы · ищем ID Кинопоиска';
-    setTimeout(() => {
-      if (state.modal !== st || st.kpMounted !== mode || playerSource !== 'clean' || kpFor(m.id)) return;
-      toast('Для этого тайтла нет ID Кинопоиска — включён Kodik');
-      setPlayerSource('kodik', true);
-    }, 9000);
-    return;
-  }
   el.innerHTML = '<div class="player-fail-inline">Загружаем плеер без рекламы…</div>';
+  if (meta) meta.textContent = 'Плеер без рекламы · ищем источник';
   let html = '', fetchOk = false;
   try {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 9000);
-    let res;
-    try { res = await fetch('https://api.datavex.ws/embed/movie/' + encodeURIComponent(kp), { headers: { Accept: 'text/html' }, signal: ctrl.signal }); }
-    finally { clearTimeout(timer); }
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    let embedUrl = '';
+    try {
+      const q = kp ? 'kinopoisk=' + encodeURIComponent(kp) : 'title=' + encodeURIComponent(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m));
+      const kr = await fetch('https://gimobrimo.lol/kinobox/index.php?' + q, { headers: { Accept: 'application/json' }, signal: ctrl.signal });
+      if (kr.ok) {
+        const kj = await kr.json();
+        const list = Array.isArray(kj && kj.data) ? kj.data : [];
+        const dv = list.find(p => p && /api\.datavex\.ws\/embed\/movie\//i.test(String(p.iframeUrl || '')))
+          || list.find(p => p && /COLLAPS/i.test(String(p.type || '')) && p.iframeUrl);
+        if (dv && /^https:\/\/api\.datavex\.ws\/embed\/movie\//i.test(String(dv.iframeUrl))) embedUrl = String(dv.iframeUrl);
+      }
+    } catch (e) {}
+    if (!embedUrl && kp) embedUrl = 'https://api.datavex.ws/embed/movie/' + encodeURIComponent(kp);
+    if (!embedUrl) throw new Error('no-source');
+    const res = await fetch(embedUrl, { headers: { Accept: 'text/html' }, signal: ctrl.signal });
     if (res.ok) { html = await res.text(); fetchOk = true; }
   } catch (e) {}
   if (!el.isConnected || state.modal !== st || st.kpMounted !== mode) return;
