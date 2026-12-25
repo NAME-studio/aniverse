@@ -1683,6 +1683,7 @@ body[data-view="downloads"] .view-head::before{content:"ダウンロード"}
   .conn{display:none}
 }
 
+:root{--dim:#9993a6}
 </style>
 
 </head>
@@ -1860,7 +1861,7 @@ body[data-view="downloads"] .view-head::before{content:"ダウンロード"}
         </div>
         <button class="switch" id="shikiToggle" type="button" role="switch" aria-checked="false" aria-label="Включить Shikimori" data-settings="toggle-shikimori"><i></i></button>
       </div>
-      <p class="settings-note" id="shikiNote">Выключен — используется только AniList.</p>
+      <p class="settings-note" id="shikiNote">Выключен — используется AniList. Если AniList не отвечает, сайт временно загрузит каталог с Shikimori.</p>
       <p class="settings-note" id="aliProbeNote"></p>
     </div>
     <div class="settings-block">
@@ -2345,9 +2346,10 @@ const savedFilters = store.read(K.filters, {}) || {};
 const SETTINGS_KEY = 'aniverse.settings.v1';
 const rawSettings = store.read(SETTINGS_KEY, {}) || {};
 const settings = { shikimori: !!rawSettings.shikimori, manual: !!rawSettings.manual, hideHentai: rawSettings.hideHentai !== undefined ? !!rawSettings.hideHentai : true };
+let autoShikimori = false;
 const legacyAutoShiki = settings.shikimori && !settings.manual;
 if (legacyAutoShiki) settings.shikimori = false;
-function saveSettings() { store.write(SETTINGS_KEY, { shikimori: !!settings.shikimori, manual: !!settings.manual, hideHentai: !!settings.hideHentai }); }
+function saveSettings() { store.write(SETTINGS_KEY, { shikimori: autoShikimori ? false : !!settings.shikimori, manual: autoShikimori ? false : !!settings.manual, hideHentai: !!settings.hideHentai }); }
 if (legacyAutoShiki) saveSettings();
 let srcHintTimer = null;
 let aliHadError = false;
@@ -3795,7 +3797,8 @@ async function loadShikimoriPage(append, page, attempt = 0) {
       rawList = rawList.filter(it => String((it && it.status) || '').toLowerCase() === 'paused');
       hasMore = false;
     }
-    const media = rawList.map(mapShikimoriItem).filter(Boolean).filter(isHentaiAllowed);
+    let media = rawList.map(mapShikimoriItem).filter(Boolean).filter(isHentaiAllowed);
+  if (state.genres.length > 1) media = media.filter(x => state.genres.every(g => (x.genres || []).includes(g)));
     hideOffline();
     setConn('shikimori');
     const epoch = state.epoch || 0;
@@ -4770,6 +4773,7 @@ async function loadPage(append, silent) {
       : 'AniList временно недоступен. Проверьте интернет-соединение и попробуйте ещё раз.';
     if (kind === 'rate' || kind === 'client') {
       if (!append && !settings.shikimori) {
+        autoShikimori = true;
         settings.shikimori = true;
         settings.manual = true;
         updateSettingsUI();
@@ -4795,6 +4799,7 @@ async function loadPage(append, silent) {
     }
     aliHadError = true;
     if (!append && !settings.shikimori) {
+      autoShikimori = true;
       settings.shikimori = true;
       settings.manual = true;
       updateSettingsUI();
@@ -4820,6 +4825,7 @@ async function loadPage(append, silent) {
       }
     } else {
       if (!settings.shikimori) {
+        autoShikimori = true;
         settings.shikimori = true;
         settings.manual = true;
         updateSettingsUI();
@@ -5256,7 +5262,7 @@ async function mountKodik() {
   const m = st.media;
   const nav = playerNav(m);
   const startEp = nav.explicit ? nav.episode : 1;
-  const mode = `kodik:${m.id}:${m.idMal || ''}:${isSeriesPart(m) ? startEp : 0}:${st.kodikPick || 0}`;
+  const mode = `kodik:${m.id}:${m.idMal || ''}:${m.format !== 'MOVIE' ? startEp : 0}:${st.kodikPick || 0}`;
   if (st.kpMounted === mode && el.childElementCount) return;
   st.kpMounted = mode;
   el.innerHTML = '<div class="player-fail-inline">Загружаем плеер Kodik…</div>';
@@ -5337,7 +5343,7 @@ async function mountKodik() {
     }
   }
   let qs = [];
-  if (isSeriesPart(m)) {
+  if (m.format !== 'MOVIE') {
     const seasons = (pick && pick.seasons) || {};
     const keys = Object.keys(seasons).filter(k => /^\d+$/.test(k));
     const catSeason = seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1;
@@ -5450,7 +5456,7 @@ async function mountKinobox() {
   const m = st.media;
   const kp = kpFor(m.id) || franchiseKpFor(m.id);
   const title = isSeriesPart(m) ? baseTitleOf(m) : titleOf(m);
-  const isSeries = isSeriesPart(m);
+  const isSeries = m.format !== 'MOVIE';
   const seasonNo = isSeries ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : 0;
   const nav = playerNav(m);
   const ep = nav.explicit ? nav.episode : 1;
@@ -5507,7 +5513,7 @@ async function mountFlixcdn() {
   let kp = kpFor(m.id) || franchiseKpFor(m.id);
   if (!kp) { try { kp = await searchKinopoiskId(m); } catch (e) {} }
   if (state.modal !== st) return;
-  const isSeries = isSeriesPart(m);
+  const isSeries = m.format !== 'MOVIE';
   const seasonNo = isSeries ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : 0;
   const nav = playerNav(m);
   const ep = nav.explicit ? nav.episode : 1;
@@ -7042,9 +7048,9 @@ function updateSettingsUI() {
     toggle.setAttribute('aria-label', settings.shikimori ? 'Выключить Shikimori' : 'Включить Shikimori');
   }
   if (note) {
-    note.textContent = settings.shikimori
-      ? 'Включён — используется Shikimori, AniList отключён.'
-      : 'Выключен — используется только AniList.';
+    note.textContent = autoShikimori
+      ? 'Временно включён: AniList не ответил, каталог загружается с Shikimori. После перезагрузки снова проверим AniList.'
+      : (settings.shikimori ? 'Включён — используется Shikimori, AniList отключён.' : 'Выключен — используется только AniList.');
     note.className = 'settings-note' + (settings.shikimori ? ' ok' : '');
   }
   if (probe) {
@@ -7114,6 +7120,7 @@ function setShikimoriEnabled(on) {
   if (settings.shikimori === val) { updateSettingsUI(); return; }
   settings.shikimori = val;
   settings.manual = true;
+  autoShikimori = false;
   saveSettings();
   aliProbeState = null;
   aliHadError = false;
