@@ -68,12 +68,23 @@ async function kodikSearch({ shikimoriId, title, wantType }) {
   };
   const filter = (list) => list.filter((r) => r && r.link && r.type && (!wantType || r.type === wantType));
   let results = [];
-  try {
-    if (shikimoriId) results = filter(await doSearch({ shikimori_id: String(shikimoriId), ...(wantType ? { type: wantType } : {}) }));
-    if (!results.length && title) results = filter(await doSearch({ title, ...(wantType ? { type: wantType } : {}) }));
-  } catch (e) {
-    if (!results.length) throw e;
+  let lastErr = null;
+  if (shikimoriId) {
+    try {
+      results = filter(await doSearch({ shikimori_id: String(shikimoriId), ...(wantType ? { type: wantType } : {}) }));
+    } catch (e) {
+      lastErr = e;
+    }
   }
+  if (!results.length && title) {
+    try {
+      results = filter(await doSearch({ title, ...(wantType ? { type: wantType } : {}) }));
+      lastErr = null;
+    } catch (e) {
+      if (!lastErr) lastErr = e;
+    }
+  }
+  if (!results.length && lastErr) throw lastErr;
   return results;
 }
 
