@@ -1694,6 +1694,11 @@ body[data-view="downloads"] .view-head::before{content:"ダウンロード"}
   white-space:normal !important; line-height:1.45 !important; max-height:none !important;
   overflow-wrap:anywhere;
 }
+.hero-media{
+  background-size:contain !important; background-position:right center !important;
+  background-repeat:no-repeat !important; background-color:#0b0b14 !important;
+  transform:none !important;
+}
 
 </style>
 
@@ -5253,7 +5258,7 @@ function setPlayerSource(src, silent, persist = true) {
   playerSource = src;
   if (persist !== false) store.write('aniverse.player.v1', src);
   if (state.modal) state.modal.kpMounted = '';
-  if (DESKTOP) { playerSource = 'kodik'; store.write('aniverse.player.v1', 'kodik'); }
+  if (DESKTOP && playerSource === 'clean') { playerSource = 'kodik'; store.write('aniverse.player.v1', 'kodik'); }
   updatePlayerTabs();
   mountPlayer();
   if (!silent) toast(src === 'kodik' ? 'Включён плеер Kodik' : (src === 'flixcdn' ? 'Включён плеер Flixcdn' : 'Включён плеер Alloha'));
@@ -5273,8 +5278,8 @@ function mountPlayer() {
   updatePlayerTabs();
   if (showManual) return;
   if (playerSource === 'clean' && !DESKTOP) mountCleanPlayer();
-  else if (playerSource === 'kinobox' && !DESKTOP) mountKinobox();
-  else if (playerSource === 'flixcdn' && !DESKTOP) mountFlixcdn();
+  else if (playerSource === 'kinobox') mountKinobox();
+  else if (playerSource === 'flixcdn') mountFlixcdn();
   else mountKodik();
 }
 
@@ -5498,7 +5503,6 @@ async function kinoboxIndexSources(kp) {
 }
 async function mountKinobox() {
   stopCleanPlayer();
-  if (DESKTOP) { playerSource = 'kodik'; mountKodik(); return; }
   const st = state.modal;
   if (!st) return;
   const el = $('#player-container');
@@ -5535,11 +5539,10 @@ async function mountKinobox() {
   el.innerHTML = `<iframe class="kinobox-frame" src="${esc(src)}" title="Плеер Alloha" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>`;
   updatePlayerMeta();
   const meta = $('.player-meta > span', $('#sheet'));
-  if (meta) meta.innerHTML = 'Плеер Alloha · источник найден' + (kp ? `<br><small>ID Кинопоиска: ${esc(kp)}</small>` : '');
+  if (meta) meta.innerHTML = 'Плеер Alloha · нажмите ▶ внутри плеера для запуска' + (kp ? `<br><small>ID Кинопоиска: ${esc(kp)}</small>` : '');
 }
 async function mountFlixcdn() {
   stopCleanPlayer();
-  if (DESKTOP) { playerSource = 'kodik'; mountKodik(); return; }
   const st = state.modal;
   if (!st) return;
   const el = $('#player-container');
@@ -5565,7 +5568,7 @@ async function mountFlixcdn() {
   el.innerHTML = `<iframe class="kinobox-frame" src="${esc(src)}" title="Плеер Flixcdn" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>`;
   updatePlayerMeta();
   const meta = $('.player-meta > span', $('#sheet'));
-  if (meta) meta.innerHTML = 'Плеер Flixcdn · источник найден' + `<br><small>ID Кинопоиска: ${esc(kp)}</small>`;
+  if (meta) meta.innerHTML = 'Плеер Flixcdn · нажмите ▶ внутри плеера для запуска' + `<br><small>ID Кинопоиска: ${esc(kp)}</small>`;
 }
 const shikiDetailInFlight = new Set();
 async function enrichShikimori(id) {
@@ -6130,9 +6133,7 @@ function renderModal() {
   const kp = isDl ? '' : (kpFor(m.id) || franchiseKpFor(m.id));
   const manualVisible = st.editingKp;
   const nav = isDl ? { season: 1, episode: 1, savedSeason: 0, savedEpisode: 0, explicit: false } : playerNav(m);
-  const pTabs = DESKTOP
-    ? '<span class="p-tab is-on" aria-current="true">Kodik · без рекламы</span>'
-    : '<button type="button" class="p-tab" data-mact="ptab" data-p="kodik">Kodik</button><button type="button" class="p-tab" data-mact="ptab" data-p="kinobox">Alloha</button><button type="button" class="p-tab" data-mact="ptab" data-p="flixcdn">Flixcdn</button>';
+  const pTabs = '<button type="button" class="p-tab" data-mact="ptab" data-p="kodik">Kodik</button><button type="button" class="p-tab" data-mact="ptab" data-p="kinobox">Alloha</button><button type="button" class="p-tab" data-mact="ptab" data-p="flixcdn">Flixcdn</button>';
   const playerHTML = isDl ? '' : `<div class="player">
     <div class="player-bar">
       <div class="p-ep-row"><span class="p-ep">Плеер</span>${pTabs}</div>
