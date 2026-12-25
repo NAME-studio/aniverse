@@ -1667,6 +1667,22 @@ body[data-view="downloads"] .view-head::before{content:"ダウンロード"}
   .card-body::after{margin-top:5px}
 }
 
+
+/* audit fixes */
+.badge-score::before{content:none !important}
+.tabbar button:focus-visible{outline:2px solid var(--cyan) !important;outline-offset:-2px !important;box-shadow:0 0 0 3px rgba(56,225,214,.25) !important}
+@media (max-width:980px){ .sheet .watch-col{align-self:stretch !important;width:100% !important;min-width:0 !important} }
+@media (max-width:920px){
+  .filters-apply{position:sticky !important;bottom:0 !important;z-index:5;margin-top:10px;box-shadow:0 -14px 24px rgba(6,6,11,.95)}
+  .filters{padding-bottom:16px}
+}
+@media (min-width:921px) and (max-width:1000px){
+  .topbar-inner{gap:8px;padding-left:14px;padding-right:14px}
+  .search{min-width:0}
+  .nav button{padding:0 10px;font-size:12px}
+  .conn{display:none}
+}
+
 </style>
 
 </head>
@@ -2068,8 +2084,8 @@ const ICON = {
   empty:'<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16v12H4z"/><path d="M8 7V5h8v2M9 12h6"/></svg>'
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const IMG_PROXY = (u, w = 300, q = 82) => 'https://images.weserv.nl/?url=' + encodeURIComponent(String(u || '').replace(/^https?:\/\//i, '')) + '&w=' + w + '&output=webp&q=' + q;
-const IMG_PROXY2 = (u, w = 300, q = 82) => 'https://wsrv.nl/?url=' + encodeURIComponent(String(u || '').replace(/^https?:\/\//i, '')) + '&w=' + w + '&output=webp&q=' + q;
+const IMG_PROXY = (u, w = 300, q = 82) => 'https://wsrv.nl/?url=' + encodeURIComponent(String(u || '').replace(/^https?:\/\//i, '')) + '&w=' + w + '&output=webp&q=' + q;
+const IMG_PROXY2 = (u, w = 300, q = 82) => 'https://images.weserv.nl/?url=' + encodeURIComponent(String(u || '').replace(/^https?:\/\//i, '')) + '&w=' + w + '&output=webp&q=' + q;
 function shikiFallbackCover(m, width = 300) {
   if (!m || !m.isShikimori) return '';
   return m.coverImage?.rawExtra || m.coverImage?.extraLarge || m.coverImage?.large || '';
@@ -2104,25 +2120,33 @@ function queueShikiCover(mal, cb) {
   if (!id) { cb(''); return; }
   const cache = getCoverPathCache();
   if (cache[id]) { cb(cache[id]); return; }
-  coverPathJobs.push({ id, cb });
+  const queued = coverPathJobs.find(j => j.id === id);
+  if (queued) { queued.cbs.push(cb); return; }
+  const job = { id, cbs: [cb] };
+  coverPathJobs.push(job);
   const drain = () => {
-    while (coverPathRunning < 8 && coverPathJobs.length) {
-      const job = coverPathJobs.shift();
+    while (coverPathRunning < 5 && coverPathJobs.length) {
+      const cur = coverPathJobs.shift();
       coverPathRunning++;
-      fetch('https://sakura.shikimori.site/api/animes/' + job.id, { headers:{ Accept:'application/json' } })
+      const finish = (base) => {
+        if (base) {
+          const c = getCoverPathCache();
+          c[cur.id] = base;
+          try { localStorage.setItem('aniverse.covers.v1', JSON.stringify(c)); } catch (e) {}
+        }
+        cur.cbs.forEach(fn => { try { fn(base); } catch (e) {} });
+      };
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 5000);
+      fetch('https://sakura.shikimori.site/api/animes/' + cur.id, { headers:{ Accept:'application/json' }, signal: ctrl.signal })
         .then(r => r.ok ? r.json() : null)
         .then(j => {
-          const path = j && j.image && (j.image.preview || j.image.original);
+          const path = j && j.image && (j.image.original || j.image.preview);
           const base = path ? (/^https?:/i.test(path) ? path : 'https://sakura.shikimori.site' + path) : '';
-          if (base) {
-            const c = getCoverPathCache();
-            c[job.id] = base;
-            try { localStorage.setItem('aniverse.covers.v1', JSON.stringify(c)); } catch (e) {}
-          }
-          job.cb(base);
+          finish(base);
         })
-        .catch(() => job.cb(''))
-        .finally(() => { coverPathRunning--; drain(); });
+        .catch(() => finish(''))
+        .finally(() => { clearTimeout(timer); coverPathRunning--; drain(); });
     }
   };
   drain();
@@ -2142,24 +2166,27 @@ function fastCoverUrl(m, src, width) {
 }
 function coverImg(src, opts = {}) {
   if (!src) return '';
-  const srcStr = String(src);
-  const isLocal = /^(http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/|\/|app:|file:)/i.test(srcStr);
-  const isProxy = /^https:\/\/(wsrv\.nl|images\.weserv\.nl)\//i.test(srcStr);
-  const shiki = /shikimori\./i.test(srcStr);
-  const fb = shiki ? '' : (opts.fallback || '');
-  const isAniListCdn = /anilistcdn\.media|s4\.anilist\.co/i.test(srcStr);
-  const proxy = (!isProxy && !isLocal && !isAniListCdn) ? IMG_PROXY(srcStr, opts.width || 300) : '';
-  const proxy2 = (!isProxy && !isLocal && !isAniListCdn && (shiki || opts.proxy2)) ? IMG_PROXY2(srcStr, opts.width || 300) : '';
+  const raw = String(src);
+  const isLocal = /^(http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/|\/|app:|file:)/i.test(raw);
+  const isProxy = /^https:\/\/(wsrv\.nl|images\.weserv\.nl)\//i.test(raw);
+  const shikiHost = /(^|\/\/)([^/]*\.)?(shikimori\.(co|site|one|io|me)|sakura\.shikimori\.site)\//i.test(raw);
+  const isAniListCdn = /anilistcdn\.media|s4\.anilist\.co/i.test(raw);
+  const width = opts.width || 300;
+  const fb = opts.fallback || '';
+  const initial = (shikiHost && !isProxy && !isLocal) ? IMG_PROXY(raw, width, 80) : raw;
+  const proxy = (!isProxy && !isLocal && !isAniListCdn && !shikiHost) ? IMG_PROXY(raw, width) : '';
+  const proxy2 = (!isProxy && !isLocal && !isAniListCdn) ? IMG_PROXY2(raw, width, shikiHost ? 80 : 82) : '';
   const attrs = [
-    `src="${esc(srcStr)}"`,
+    `src="${esc(initial)}"`,
     opts.cls ? `class="${esc(opts.cls)}"` : '',
     `alt="${esc(opts.alt || '')}"`,
     opts.eager || opts.priority ? 'fetchpriority="high"' : 'fetchpriority="auto"',
     `loading="${opts.lazy ? 'lazy' : 'eager'}"`,
     'decoding="async"',
     fb ? `data-fallback="${esc(fb)}"` : '',
-    `data-src-host="${esc(srcStr)}"`,
-    (opts.mal && !shiki) ? `data-mal="${esc(opts.mal)}"` : '',
+    `data-src-host="${esc(raw)}"`,
+    shikiHost ? 'data-shiki-host="1"' : '',
+    opts.mal ? `data-mal="${esc(opts.mal)}"` : '',
     proxy ? `data-proxy="${esc(proxy)}"` : '',
     proxy2 ? `data-proxy2="${esc(proxy2)}"` : '',
     'onerror="__imgErr(this)"',
@@ -2195,66 +2222,80 @@ window.__imgWatch = function() {
     document.querySelectorAll('img[data-watch-at]:not([data-err-step="9"])').forEach(img => {
       if (img.complete && img.naturalWidth > 0) { img.dataset.errStep = '9'; return; }
       if (img.complete && img.naturalWidth === 0) { img.dataset.watchAt = String(Date.now()); window.__imgErr(img); return; }
-      if (img.dataset.errStep === '4') return;
-      if (Date.now() - Number(img.dataset.watchAt || 0) > 1500) {
+      if (img.loading === 'lazy' && !img.dataset.inView) {
+        try {
+          const r = img.getBoundingClientRect();
+          if (r.top > window.innerHeight + 400 || r.bottom < -400) { img.dataset.watchAt = String(Date.now()); return; }
+          img.dataset.inView = '1';
+        } catch (e) {}
+      }
+      if (img.dataset.errStep === '2' && img.dataset.apiQueued) return;
+      if (Date.now() - Number(img.dataset.watchAt || 0) > 1800) {
         img.dataset.watchAt = String(Date.now());
         window.__imgErr(img);
       }
     });
-  }, 600);
+  }, 700);
 };
 window.__imgErr = function(img) {
-  if (img.dataset.errStep === '9') return;
+  if (!img || img.dataset.errStep === '9') return;
   const step = Number(img.dataset.errStep || 0);
-  if (step === 0 && img.dataset.fallback && !(img.dataset.mal && /anilistcdn\.media|s4\.anilist\.co/i.test(img.dataset.srcHost || ''))) { img.dataset.errStep = '1'; img.src = img.dataset.fallback; return; }
+  const mal = Number(img.dataset.mal) || 0;
   const isAniList = /anilistcdn\.media|s4\.anilist\.co/i.test(img.dataset.srcHost || '');
-  if ((isAniList || img.dataset.mal) && step !== 5 && step !== 6 && img.dataset.mal && !img.dataset.shikiTried) {
+  const kill = () => { img.dataset.errStep = '9'; img.dataset.watchAt = ''; img.onerror = null; img.style.display = 'none'; };
+  const next = (st, url) => { img.dataset.errStep = String(st); img.dataset.watchAt = String(Date.now()); img.src = url; };
+  const startMal = () => {
+    if (!mal || img.dataset.shikiTried) { kill(); return; }
     img.dataset.shikiTried = '1';
-    const mal = Number(img.dataset.mal);
     const fast = fastShikiCover(mal, 300);
-    if (fast) {
-      img.dataset.errStep = '4';
-      img.dataset.fastTried = '1';
-      img.dataset.watchAt = String(Date.now());
-      img.src = fast;
-      return;
-    }
-    img.dataset.errStep = '4';
+    if (fast) { next(2, fast); return; }
+    img.dataset.errStep = '2'; img.dataset.watchAt = String(Date.now());
+    if (img.dataset.apiQueued) return;
+    img.dataset.apiQueued = '1';
+    queueShikiCover(mal, base => {
+      if (!base) { kill(); return; }
+      img.dataset.shikiBase = base;
+      next(3, IMG_PROXY(base, 300, 80));
+    });
+  };
+  if (step === 0) {
+    if (img.dataset.fallback && !(mal && isAniList)) { next(1, img.dataset.fallback); return; }
+    if (img.dataset.proxy) { next(6, img.dataset.proxy); return; }
+    if (img.dataset.proxy2) { next(7, img.dataset.proxy2); return; }
+    if (mal) { startMal(); return; }
+    kill(); return;
+  }
+  if (step === 1) {
+    if (img.dataset.proxy) { next(6, img.dataset.proxy); return; }
+    if (img.dataset.proxy2) { next(7, img.dataset.proxy2); return; }
+    if (mal) { startMal(); return; }
+    kill(); return;
+  }
+  if (step === 6) {
+    if (img.dataset.proxy2) { next(7, img.dataset.proxy2); return; }
+    if (mal) { startMal(); return; }
+    kill(); return;
+  }
+  if (step === 7) {
+    if (mal) { startMal(); return; }
+    kill(); return;
+  }
+  if (step === 2) {
+    if (img.dataset.apiQueued) return;
+    img.dataset.apiQueued = '1';
     img.dataset.watchAt = String(Date.now());
     queueShikiCover(mal, base => {
-      if (!base) { img.dataset.errStep = '9'; img.onerror = null; img.style.display = 'none'; return; }
+      if (!base) { kill(); return; }
       img.dataset.shikiBase = base;
-      img.dataset.errStep = '5';
-      img.dataset.watchAt = String(Date.now());
-      img.src = base;
+      next(3, IMG_PROXY(base, 300, 80));
     });
     return;
   }
-  if (step === 4 && img.dataset.fastTried && img.dataset.mal) {
-    img.dataset.fastTried = '0';
-    img.dataset.errStep = '4';
-    img.dataset.watchAt = String(Date.now());
-    queueShikiCover(Number(img.dataset.mal), base => {
-      if (!base) { img.dataset.errStep = '9'; img.onerror = null; img.style.display = 'none'; return; }
-      img.dataset.shikiBase = base;
-      img.dataset.errStep = '5';
-      img.dataset.watchAt = String(Date.now());
-      img.src = base;
-    });
-    return;
+  if (step === 3) {
+    if (img.dataset.shikiBase) { next(4, IMG_PROXY2(img.dataset.shikiBase, 300, 80)); return; }
+    kill(); return;
   }
-  if (step === 4) return;
-  if (step === 5 && img.dataset.shikiBase) {
-    img.dataset.errStep = '6';
-    img.dataset.watchAt = String(Date.now());
-    img.src = IMG_PROXY(img.dataset.shikiBase, 300, 80);
-    return;
-  }
-  if (step <= 2 && img.dataset.proxy) { img.dataset.errStep = '3'; img.src = img.dataset.proxy; return; }
-  if (step <= 2 && img.dataset.proxy2) { img.dataset.errStep = '4'; img.src = img.dataset.proxy2; return; }
-  img.dataset.errStep = '9';
-  img.onerror = null;
-  img.style.display = 'none';
+  kill();
 };
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -2365,7 +2406,8 @@ const normalizeTitleCase = (value) => {
 };
 const TITLE_OVERRIDES = { 'синий замок': 'Блю Лок' };
 const titleOf = (m) => {
-  const t = normalizeTitleCase((m && (RU[m.id]?.t || locCache[m.id]?.t || m.titleRu || m.title?.romaji || m.title?.english || m.title?.native)) || 'Без названия');
+  const ru = m && !m.isShikimori ? (RU[m.id]?.t || locCache[m.id]?.t || '') : (locCache[m.id]?.t || '');
+  const t = normalizeTitleCase(ru || (m && (m.titleRu || m.title?.romaji || m.title?.english || m.title?.native)) || 'Без названия');
   return TITLE_OVERRIDES[t.toLowerCase()] || t;
 };
 const stripSeasonSuffix = (value) => {
@@ -2373,6 +2415,7 @@ const stripSeasonSuffix = (value) => {
   t = t.replace(/\s*[:,.\-–]?\s*(?:\d+\s*(?:-?й)?\s*сезон|сезон\s*\d+|season\s*\d+|\d+\s*(?:st|nd|rd|th)\s+season)(?:\s*[,:]?\s*часть\s*\d+|\s*[,:]?\s*part\s*\d+)?\s*$/i, '');
   t = t.replace(/\s*[:,.\-–]?\s*(?:финальный\s+сезон|final\s+season)\s*$/i, '');
   t = t.replace(/\s*[,:]?\s*(?:часть|part)\s*\d+\s*$/i, '');
+  t = t.replace(/[\s.,:;\-–—]+$/g, '');
   const numbered = t.replace(/\s+[1-9]\d?$/, '').trim();
   if (numbered.length >= 4) t = numbered;
   return t.trim() || String(value || '').trim();
@@ -2390,7 +2433,7 @@ const altTitleOf = (m) => {
   });
   return uniq.join(' · ');
 };
-const descOf = (m) => RU[m.id]?.d || locCache[m.id]?.d || stripHtml(m?.description) || '';
+const descOf = (m) => (!m?.isShikimori && RU[m.id]?.d) || locCache[m.id]?.d || stripHtml(m?.description) || '';
 const coverOf = (m) => m?.coverImage?.extraLarge || m?.coverImage?.large || m?.cover || '';
 const isSmallScreen = () => { try { return window.matchMedia('(max-width:700px)').matches; } catch (e) { return window.innerWidth <= 700; } };
 const cardCoverOf = (m) => m?.coverImage?.large || m?.coverImage?.extraLarge || m?.cover || '';
@@ -2882,7 +2925,7 @@ function updateModalDetails() {
     m.seasonYear ? `<span class="meta-pill">${esc(m.seasonYear)}</span>` : '',
     seasonNo > 1 ? `<span class="meta-pill">Сезон ${seasonNo}</span>` : '',
     m.format ? `<span class="meta-pill">${esc(FORMAT_SHORT[m.format] || m.format)}</span>` : '',
-    m.episodes ? `<span class="meta-pill"><b>${esc(m.episodes)}</b>&nbsp;${plural(Number(m.episodes), ['серия', 'серии', 'серий'])}</span>` : '',
+    (m.format !== 'MOVIE' && m.episodes) ? `<span class="meta-pill"><b>${esc(m.episodes)}</b>&nbsp;${plural(Number(m.episodes), ['серия', 'серии', 'серий'])}</span>` : '',
     m.averageScore ? `<span class="meta-pill accent">★ ${scoreText(m)}</span>` : '',
     m.status ? `<span class="meta-pill${m.status === 'RELEASING' ? ' live' : ''}">${esc(STATUS_RU[m.status] || m.status)}</span>` : ''
   ].join('');
@@ -2897,7 +2940,7 @@ function updateModalDetails() {
   const facts = {
     year: m.seasonYear || '—',
     format: FORMAT_SHORT[m.format] || m.format || '—',
-    episodes: m.episodes ? String(m.episodes) : 'неизвестно',
+    episodes: m.format === 'MOVIE' ? '—' : (m.episodes ? `${m.episodes} ${plural(Number(m.episodes), ['серия', 'серии', 'серий'])}` : 'неизвестно'),
     duration: m.duration ? m.duration + ' мин' : '—',
     status: STATUS_RU[m.status] || '—',
     studio: m.studios?.nodes?.[0]?.name || '—',
@@ -2942,6 +2985,7 @@ async function searchKinopoiskId(m) {
         ? candidates.find(c => c.classes.includes('Q11424'))
         : candidates.find(c => c.classes.includes('Q63952888'));
       if (!preferred) continue;
+      if (locCache[m.id]?.kp && locCache[m.id]?.kpSrc === 'kodik') return locCache[m.id].kp;
       locCache[m.id] = { ...(locCache[m.id] || {}), kp:preferred.kp, kpSrc:'search', mAt:locCache[m.id]?.mAt || Date.now() };
       store.write(K.loc, locCache);
       return preferred.kp;
@@ -2957,7 +3001,7 @@ function kpSearchUrl(m) {
 
 function parseKpInput(raw) {
   const value = String(raw || '').trim();
-  if (/^\d{1,9}$/.test(value)) return value;
+  if (/^\d{1,9}$/.test(value)) { const n = String(Number(value)); return n && n !== '0' ? n : ''; }
   const fromUrl = value.match(/kinopoisk\.(?:ru|by|kz|ua|com)\/(?:film|series)\/(\d+)/i) || value.match(/[?&]kp=(\d{1,9})/i);
   if (fromUrl) return fromUrl[1];
   return null;
@@ -3258,11 +3302,12 @@ const isSeriesPart = (m) => !!m && (m.format === 'TV' || m.format === 'TV_SHORT'
 const isFilmPart = (m) => !!m && m.format === 'MOVIE';
 function isHentaiMedia(m) {
   if (!m || typeof m !== 'object') return false;
+  if (m.isAdult) return true;
   const g = (m.genres || []).map(x => String(x).toLowerCase());
   if (g.includes('hentai')) return true;
   const tags = (m.tags || []).map(t => String((t && t.name) || t || ''));
   if (tags.some(t => /^hentai$/i.test(t))) return true;
-  const t = String((m.title && (m.title.ru || m.title.romaji || m.title.english || m.title.native)) || m.titleRu || '').toLowerCase();
+  const t = [m.title?.ru, m.title?.romaji, m.title?.english, m.title?.native, m.titleRu, locCache[m.id]?.t].filter(Boolean).join(' ').toLowerCase();
   return /(^|[^a-zа-я])(хентай|hentai)([^a-zа-я]|$)/i.test(t);
 }
 function isHentaiAllowed(m) { return !settings.hideHentai || !isHentaiMedia(m); }
@@ -3401,46 +3446,43 @@ function alSchedule(task) {
   return p;
 }
 async function gql(query, variables, attempt = 0) {
-  let res;
   const active = !settings.shikimori || state.dataSource === 'anilist' || !state.dataSource;
   const ms = active ? (attempt === 0 ? 1200 : 1000) : 5000;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms);
-  try {
-    const bridge = window.aniverseDesktop;
-    if (bridge && typeof bridge.anilistRequest === 'function') {
-      const br = await bridge.anilistRequest({ query, variables, timeoutMs: ms });
-      if (!br || !br.ok) {
-        const err = new Error((br && br.error) || 'network');
-        err.kind = br && br.timeout ? 'timeout' : 'network';
-        throw err;
+  const bridge = window.aniverseDesktop;
+  const task = async () => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ms);
+    try {
+      if (bridge && typeof bridge.anilistRequest === 'function') {
+        const br = await bridge.anilistRequest({ query, variables, timeoutMs: ms });
+        if (!br || !br.ok) {
+          const status = Number(br && br.status) || 0;
+          const err = new Error((br && br.error) || ('http ' + status) || 'network');
+          err.status = status;
+          err.kind = br && br.timeout ? 'timeout' : (status === 429 ? 'rate' : 'network');
+          throw err;
+        }
+        return { ok: true, status: br.status || 200, json: async () => JSON.parse(br.text || '{}') };
       }
-      clearTimeout(timer);
-      res = { ok: true, status: br.status || 200, json: async () => JSON.parse(br.text || '{}') };
-    } else {
-      res = await alSchedule(() => fetch(API, {
+      return await fetch(API, {
         method:'POST',
         headers:{ 'Content-Type':'application/json', 'Accept':'application/json' },
         body:JSON.stringify({ query, variables }),
         signal:ctrl.signal
-      }));
-    }
+      });
+    } finally { clearTimeout(timer); }
+  };
+  let res;
+  try {
+    res = (bridge && typeof bridge.anilistRequest === 'function') ? await task() : await alSchedule(task);
   } catch (e) {
-    clearTimeout(timer);
-    if (e && (e.name === 'AbortError' || e.kind === 'timeout')) {
-      if (active && attempt < 0) { await new Promise(r => setTimeout(r, 200)); return gql(query, variables, attempt + 1); }
-      markAnilistDown();
-      const err = new Error('timeout'); err.kind = 'timeout'; throw err;
-    }
-    if (attempt < 0) { await new Promise(r => setTimeout(r, 200)); return gql(query, variables, attempt + 1); }
+    if (e && e.kind === 'rate') { markAnilistDown(); throw e; }
+    if (e && e.kind === 'client') throw e;
+    if (e && (e.name === 'AbortError' || e.kind === 'timeout')) { markAnilistDown(); const err = new Error('timeout'); err.kind = 'timeout'; throw err; }
     markAnilistDown();
     const err = new Error('network'); err.kind = 'network'; throw err;
   }
-  clearTimeout(timer);
-  if (res.status === 429) {
-    if (attempt < 2) { await new Promise(r => setTimeout(r, attempt === 0 ? 2200 : 5000)); return gql(query, variables, attempt + 1); }
-    const err = new Error('rate'); err.kind = 'rate'; throw err;
-  }
+  if (res.status === 429) { markAnilistDown(); const err = new Error('rate'); err.kind = 'rate'; throw err; }
   if (!res.ok) {
     if (res.status >= 500) { markAnilistDown(); const err = new Error('http ' + res.status); err.kind = 'network'; throw err; }
     let msg = 'http ' + res.status;
@@ -3518,8 +3560,8 @@ function cleanShikiDesc(raw) {
 }
 function shikiPosterOf(p) {
   const orig = shikiAbs(p && p.originalUrl) || shikiAbs(p && p.mainUrl) || shikiAbs(p && p.previewUrl);
-  const prev = shikiAbs(p && p.mainUrl) || shikiAbs(p && p.previewUrl) || orig;
-  const thumb = shikiAbs(p && p.previewUrl) || prev;
+  const prev = orig || shikiAbs(p && p.mainUrl) || shikiAbs(p && p.previewUrl);
+  const thumb = orig || prev;
   return { extraLarge: orig, large: prev, medium: thumb, rawExtra: orig, rawLarge: prev, rawMedium: thumb, color: null };
 }
 function mapShikimoriItem(it) {
@@ -3529,8 +3571,8 @@ function mapShikimoriItem(it) {
   const fmt = shikiFormat(it.kind);
   const img = it.image || {};
   const orig = shikiAbs(img.original) || shikiAbs(img.preview) || shikiAbs(img.x96);
-  const prev = shikiAbs(img.preview) || orig;
-  const thumb = shikiAbs(img.x96) || prev;
+  const prev = orig || shikiAbs(img.preview);
+  const thumb = orig || prev;
   const year = it.aired_on ? (Number(String(it.aired_on).slice(0, 4)) || null) : null;
   const score = it.score ? Math.round(Number(it.score) * 10) : 0;
   if (it.russian) {
@@ -3753,7 +3795,7 @@ async function loadShikimoriPage(append, page, attempt = 0) {
       rawList = rawList.filter(it => String((it && it.status) || '').toLowerCase() === 'paused');
       hasMore = false;
     }
-    const media = rawList.map(mapShikimoriItem).filter(Boolean);
+    const media = rawList.map(mapShikimoriItem).filter(Boolean).filter(isHentaiAllowed);
     hideOffline();
     setConn('shikimori');
     const epoch = state.epoch || 0;
@@ -3817,7 +3859,7 @@ async function loadShikimoriHero() {
     if (!res.ok) return false;
     const list = await res.json();
     if ((state.epoch || 0) !== epoch || state.dataSource === 'anilist') return false;
-    const media = (Array.isArray(list) ? list : []).map(mapShikimoriItem).filter(Boolean);
+    const media = (Array.isArray(list) ? list : []).map(mapShikimoriItem).filter(Boolean).filter(isHentaiAllowed);
     if (!media.length) return false;
     state.heroIdx = 0;
     state.heroSource = 'shikimori';
@@ -4326,6 +4368,9 @@ function updateCounts() {
   const watchedRoots = new Set();
   entries.forEach(e => {
     if (!e) return;
+    const mid = resolveEntryMediaId(e);
+    const mm = (mid && mediaById(mid)) || e.m;
+    if (mm && !isHentaiAllowed(mm)) return;
     const rid = canonicalEntryId(e);
     if (e.fav) favRoots.add(ufFind(rid));
     if (e.done) watchedRoots.add(ufFind(rid));
@@ -4350,6 +4395,7 @@ function pushRecent(id) {
   store.write('aniverse.recent.v2', recent);
   store.write('aniverse.recentAt.v1', Date.now());
   renderRecent();
+  if (state.view === 'home' && typeof renderHome === 'function') renderHome();
   if (typeof cloudTouch === 'function') cloudTouch();
 }
 
@@ -4359,6 +4405,7 @@ function dropRecent(id) {
   store.write('aniverse.recent.v2', recent);
   store.write('aniverse.recentAt.v1', Date.now());
   renderRecent();
+  if (state.view === 'home' && typeof renderHome === 'function') renderHome();
   if (typeof cloudTouch === 'function') cloudTouch();
 }
 
@@ -4657,9 +4704,11 @@ async function loadHero() {
   }
 }
 
+let loadPageSeq = 0;
 async function loadPage(append, silent) {
   if (state.loading) { if (!append) state.pendingRefresh = true; return; }
   if (append && !state.hasNext) return;
+  const loadSeq = ++loadPageSeq;
   state.loading = true;
   if (!append) {
     state.page = 0;
@@ -4784,7 +4833,7 @@ async function loadPage(append, silent) {
       if (kind === 'rate') setTimeout(() => { if (state.view === 'catalog' && state.hasNext && !state.loading && !state.offline) loadPage(true); }, 4000);
     }
   } finally {
-    if ((state.epoch || 0) === loadEpoch) {
+    if (loadSeq === loadPageSeq) {
       state.loading = false;
       const gEl = $('#grid'); if (gEl) gEl.classList.remove('is-loading');
       $('#sentinel').hidden = !(state.view === 'catalog' && state.hasNext && !state.offline && state.items.length > 0);
@@ -5185,6 +5234,7 @@ function mountPlayer() {
   const manual = $('#playerManual');
   if (!el) return;
   const showManual = !!st.editingKp;
+  if (showManual && el) { stopCleanPlayer(); el.innerHTML = ''; }
   el.hidden = showManual;
   if (manual) manual.hidden = !showManual;
   updatePlayerMeta();
@@ -5248,9 +5298,9 @@ async function mountKodik() {
       toast('Kodik не отвечает — попробуйте перезагрузить плеер или выбрать Alloha', 'err');
       return;
     }
+    const tried = st.playerFallback || (st.playerFallback = {});
+    if (!tried.kinobox) { tried.kinobox = 1; toast('Kodik не нашёл тайтл — переключаю на Alloha', 'err'); setPlayerSource('kinobox', true, false); return; }
     el.innerHTML = '<div class="player-fail-inline">Источник Kodik не найден</div>';
-    toast('Kodik не нашёл тайтл — переключаю на запасной плеер', 'err');
-    setPlayerSource('kinobox', true, false);
     return;
   }
   st.kodikResults = results;
@@ -5436,8 +5486,9 @@ async function mountKinobox() {
   } catch (e) {}
   if (!el.isConnected || state.modal !== st || st.kpMounted !== mode) return;
   if (!src) {
-    toast('Alloha не нашёл источник — включён Kodik', 'err');
-    setPlayerSource('kodik', true, false);
+    const tried = st.playerFallback || (st.playerFallback = {});
+    if (!tried.kodik) { tried.kodik = 1; toast('Alloha не нашёл источник — включён Kodik', 'err'); setPlayerSource('kodik', true, false); return; }
+    el.innerHTML = '<div class="player-fail-inline">Alloha не нашёл источник для этого тайтла</div>';
     return;
   }
   el.innerHTML = `<iframe class="kinobox-frame" src="${esc(src)}" title="Плеер Alloha" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>`;
@@ -5697,7 +5748,7 @@ function openPlayerTab() {
 function nextPlayerSource() {
   if (playerSource === 'kodik') return nextKodikSource();
   if (playerSource === 'clean') { setPlayerSource('kodik'); return; }
-  toast('У этого плеера один источник — переключитесь на Kodik или Flixcdn', 'err');
+  toast(playerSource === 'flixcdn' ? 'У Flixcdn один источник — переключитесь на Kodik или Alloha' : 'У Alloha один источник — переключитесь на Kodik или Flixcdn', 'err');
 }
 
 let cleanHls = null;
@@ -5973,7 +6024,7 @@ function renderModal() {
 
   const partsHTML = isDl ? '' : partsHTMLFor(m);
 
-  const kp = isDl ? '' : kpFor(m.id);
+  const kp = isDl ? '' : (kpFor(m.id) || franchiseKpFor(m.id));
   const manualVisible = st.editingKp;
   const nav = isDl ? { season: 1, episode: 1, savedSeason: 0, savedEpisode: 0, explicit: false } : playerNav(m);
   const pTabs = DESKTOP
@@ -5998,7 +6049,7 @@ function renderModal() {
           <input id="kpInput" type="text" value="${esc(kp)}" placeholder="ID или ссылка kinopoisk.ru/…" aria-label="ID Кинопоиска или ссылка">
           <button type="button" data-mact="save-kp">Загрузить</button>
         </div>
-        ${kp ? `<button class="p-cancel" type="button" data-mact="cancel-kp">Отмена</button>` : ''}
+        <button class="p-cancel" type="button" data-mact="cancel-kp">Отмена</button>
       </div>
     </div>
     
@@ -6139,6 +6190,7 @@ function resetAll() {
   state.year = '';
   state.format = '';
   state.status = '';
+  state.sort = 'POPULARITY_DESC';
   state.q = '';
   $('#searchInput').value = '';
   toggleSearchUI();
@@ -6181,7 +6233,7 @@ function handleModalAct(act, el) {
     }
     return;
   }
-  if (act === 'ptab') { const src = el && el.dataset.p; if (src && src !== playerSource) setPlayerSource(src); return; }
+  if (act === 'ptab') { const src = el && el.dataset.p; if (src && src !== playerSource) { st.playerFallback = {}; setPlayerSource(src); } return; }
   if (act === 'open-player') return openPlayerTab();
   if (act === 'dl-ep') {
     const rel = el && el.dataset.rel;
@@ -6479,6 +6531,11 @@ $('#overlay').addEventListener('keydown', (e) => {
 
 function applySearch() {
   state.q = $('#searchInput').value.trim();
+  if (state.view === 'favorites' || state.view === 'watched') {
+    state.loadedQuery = state.q;
+    renderGrid();
+    return;
+  }
   if (state.view !== 'catalog') {
     if (state.q) { setView('catalog'); return; }
     renderGrid();
@@ -8777,7 +8834,7 @@ window.addEventListener('scroll', () => {
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (!reducedMotion) {
   setInterval(() => {
-    if (state.heroPaused || document.hidden || state.modal || state.view !== 'catalog' || state.hero.length < 2) return;
+    if (state.heroPaused || document.hidden || state.modal || state.view !== 'home' || state.hero.length < 2) return;
     state.heroIdx = (state.heroIdx + 1) % state.hero.length;
     renderHero();
   }, 9000);
