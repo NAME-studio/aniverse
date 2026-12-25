@@ -1684,6 +1684,17 @@ body[data-view="downloads"] .view-head::before{content:"ダウンロード"}
 }
 
 :root{--dim:#9993a6}
+
+/* fixes after user report */
+@media (max-width:920px){
+  body a[data-download-app], body .hero-download, body .banner{display:none !important}
+}
+.hero-alt,.sheet-alt{
+  display:block !important; -webkit-line-clamp:4 !important; overflow:visible !important;
+  white-space:normal !important; line-height:1.45 !important; max-height:none !important;
+  overflow-wrap:anywhere;
+}
+
 </style>
 
 </head>
@@ -3447,11 +3458,12 @@ function alSchedule(task) {
   alQueue = p.catch(() => {});
   return p;
 }
-async function gql(query, variables, attempt = 0) {
+async function gql(query, variables) {
   const active = !settings.shikimori || state.dataSource === 'anilist' || !state.dataSource;
-  const ms = active ? (attempt === 0 ? 1200 : 1000) : 5000;
+  const ms = active ? 3500 : 5000;
   const bridge = window.aniverseDesktop;
   const task = async () => {
+    if (settings.shikimori && state.dataSource !== 'anilist') { const err = new Error('disabled'); err.kind = 'client'; throw err; }
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), ms);
     try {
@@ -3582,7 +3594,7 @@ function mapShikimoriItem(it) {
   }
   return {
     id, idMal: id, isShikimori: true,
-    title: { romaji: it.name || it.english || '', english: it.english || it.name || '', native: it.japanese || '' },
+    title: { romaji: it.name || it.english || '', english: it.english || it.name || '', native: it.japanese || '', ru: it.russian || '' }, titleRu: it.russian || '',
     coverImage: { extraLarge: orig, large: prev, medium: thumb, rawExtra: orig, rawLarge: prev, rawMedium: thumb, color: null },
     bannerImage: orig,
     description: '',
@@ -3889,8 +3901,10 @@ function buildVars(page) {
   const q = state.q.trim();
   let search = null, ids = null;
   if (q) {
-    if (/[а-яё]/i.test(q)) ids = ruIdsFor(q);
-    else search = q;
+    if (/[а-яё]/i.test(q)) {
+      ids = ruIdsFor(q);
+      if (!ids.length && state.qOverride && state.qOverride.for === q) search = state.qOverride.text;
+    } else search = q;
   }
   return {
     page, perPage:30, search,
@@ -4802,6 +4816,7 @@ async function loadPage(append, silent) {
       autoShikimori = true;
       settings.shikimori = true;
       settings.manual = true;
+      setTimeout(() => { if (settings.shikimori && autoShikimori) probeAniList(); }, 15000);
       updateSettingsUI();
       clearSrcHint();
       hideOffline();
@@ -4914,11 +4929,22 @@ async function refresh() {
     if (state.loading) { state.pendingRefresh = true; return; }
     if (state.q.trim() !== q) return;
     if (!ids.length) {
-      state.items = [];
-      state.hasNext = false;
-      state.loadedQuery = q;
-      state.emptyHint = 'Совпадений не найдено. Проверьте название или включите Shikimori в настройках — там работает поиск по русским названиям.';
-      renderGrid();
+      let translated = '';
+      try { translated = await translateTitleRemote(q); } catch (e) {}
+      if (state.q.trim() !== q) return;
+      if (state.loading) { state.pendingRefresh = true; return; }
+      if (state.q.trim() !== q) return;
+      if (!translated || !/[a-z]/i.test(translated)) {
+        state.items = [];
+        state.hasNext = false;
+        state.loadedQuery = q;
+        state.emptyHint = 'Совпадений не найдено. Проверьте название или включите Shikimori в настройках — там работает поиск по русским названиям.';
+        renderGrid();
+        return;
+      }
+      state.qOverride = { for: q, text: translated };
+      state.emptyHint = '';
+      loadPage(false);
       return;
     }
   }
@@ -5446,6 +5472,30 @@ function loadKinoboxOnce() {
   return kinoboxPromise;
 }
 
+function withSeasonEpisode(url, isSeries, seasonNo, ep) {
+  if (!url || !isSeries) return url;
+  try {
+    const u = new URL(url, location.href);
+    if (!u.searchParams.has('season')) u.searchParams.set('season', String(seasonNo || 1));
+    if (!u.searchParams.has('episode')) u.searchParams.set('episode', String(ep || 1));
+    return u.toString();
+  } catch (e) { return url + (url.includes('?') ? '&' : '?') + 'season=' + encodeURIComponent(seasonNo || 1) + '&episode=' + encodeURIComponent(ep || 1); }
+}
+async function kinoboxIndexSources(kp) {
+  const bases = ['https://gimobrimo.lol/kinobox/index.php?', 'https://gimobrimo.cfd/kinobox/index.php?'];
+  for (const base of bases) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 6000);
+      const res = await fetch(base + 'kinopoisk=' + encodeURIComponent(kp), { headers: { Accept: 'application/json' }, signal: ctrl.signal });
+      clearTimeout(timer);
+      if (!res.ok) continue;
+      const j = await res.json();
+      if (j && Array.isArray(j.data) && j.data.length) return j.data;
+    } catch (e) {}
+  }
+  return [];
+}
 async function mountKinobox() {
   stopCleanPlayer();
   if (DESKTOP) { playerSource = 'kodik'; mountKodik(); return; }
@@ -5454,49 +5504,34 @@ async function mountKinobox() {
   const el = $('#player-container');
   if (!el) return;
   const m = st.media;
-  const kp = kpFor(m.id) || franchiseKpFor(m.id);
-  const title = isSeriesPart(m) ? baseTitleOf(m) : titleOf(m);
+  let kp = kpFor(m.id) || franchiseKpFor(m.id);
+  if (!kp) { try { kp = await searchKinopoiskId(m); } catch (e) {} }
+  if (state.modal !== st) return;
   const isSeries = m.format !== 'MOVIE';
   const seasonNo = isSeries ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : 0;
   const nav = playerNav(m);
   const ep = nav.explicit ? nav.episode : 1;
-  const mode = `al:${kp ? 'kp:' + kp : 't:' + title}:${seasonNo}:${ep}`;
+  const mode = 'al:' + (kp || 'none') + ':' + seasonNo + ':' + ep;
   if (st.kpMounted === mode && el.querySelector('iframe')) return;
   st.kpMounted = mode;
   el.classList.remove('kinobox');
   el.innerHTML = '<div class="player-fail-inline">Загружаем плеер Alloha…</div>';
   let src = '';
-  try {
-    const q = new URLSearchParams({ token: 'd317441359e505c343c2063edc97e7' });
-    if (kp) q.set('kp', String(kp)); else q.set('name', title);
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 6000);
-    let res;
-    try { res = await fetch('https://api.alloha.tv/?' + q.toString(), { headers: { Accept: 'application/json' }, signal: ctrl.signal }); }
-    finally { clearTimeout(timer); }
-    if (res.ok) {
-      const j = await res.json();
-      const d = j && j.status === 'success' ? j.data : null;
-      if (d) {
-        if (isSeries) {
-          const seasons = d.seasons || {};
-          const s = seasons[String(seasonNo)] || seasons[Object.keys(seasons)[0]];
-          const eps = (s && s.episodes) || {};
-          const e = eps[String(ep)] || eps[Object.keys(eps)[0]];
-          src = String((e && e.iframe) || (s && s.iframe) || d.iframe || '');
-        } else {
-          src = String(d.iframe || '');
-        }
-      }
-    }
-  } catch (e) {}
-  if (!el.isConnected || state.modal !== st || st.kpMounted !== mode) return;
+  if (kp) {
+    const list = await kinoboxIndexSources(kp);
+    if (!el.isConnected || state.modal !== st || st.kpMounted !== mode) return;
+    const pick = list.find(p => p && /api\.datavex\.ws\/embed\/movie\//i.test(String(p.iframeUrl || '')))
+      || list.find(p => p && /api\.domem\.ws\/embed\/kp\//i.test(String(p.iframeUrl || '')));
+    if (pick && pick.iframeUrl) src = String(pick.iframeUrl);
+    if (!src) src = 'https://api.domem.ws/embed/kp/' + encodeURIComponent(kp);
+  }
   if (!src) {
     const tried = st.playerFallback || (st.playerFallback = {});
-    if (!tried.kodik) { tried.kodik = 1; toast('Alloha не нашёл источник — включён Kodik', 'err'); setPlayerSource('kodik', true, false); return; }
+    if (!tried.kodik) { tried.kodik = 1; toast('Alloha не нашёл тайтл — включён Kodik', 'err'); setPlayerSource('kodik', true, false); return; }
     el.innerHTML = '<div class="player-fail-inline">Alloha не нашёл источник для этого тайтла</div>';
     return;
   }
+  src = withSeasonEpisode(src, isSeries, seasonNo, ep);
   el.innerHTML = `<iframe class="kinobox-frame" src="${esc(src)}" title="Плеер Alloha" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>`;
   updatePlayerMeta();
   const meta = $('.player-meta > span', $('#sheet'));
@@ -5517,7 +5552,7 @@ async function mountFlixcdn() {
   const seasonNo = isSeries ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : 0;
   const nav = playerNav(m);
   const ep = nav.explicit ? nav.episode : 1;
-  const mode = `fx:${kp}:${seasonNo}:${ep}`;
+  const mode = 'fx:' + (kp || '') + ':' + seasonNo + ':' + ep;
   if (st.kpMounted === mode && el.querySelector('iframe')) return;
   st.kpMounted = mode;
   el.classList.remove('kinobox');
@@ -5526,7 +5561,7 @@ async function mountFlixcdn() {
     setPlayerSource('kodik', true, false);
     return;
   }
-  const src = 'https://tarantino.factorios.live/show/kinopoisk/' + encodeURIComponent(kp) + (isSeries ? `?season=${encodeURIComponent(seasonNo)}&episode=${encodeURIComponent(ep)}` : '');
+  const src = withSeasonEpisode('https://api.domem.ws/embed/kp/' + encodeURIComponent(kp), isSeries, seasonNo, ep);
   el.innerHTML = `<iframe class="kinobox-frame" src="${esc(src)}" title="Плеер Flixcdn" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>`;
   updatePlayerMeta();
   const meta = $('.player-meta > span', $('#sheet'));
@@ -5594,6 +5629,66 @@ function confirmAdult(m) {
     return !!ok;
   });
 }
+
+let franchiseSearchBusy = false;
+searchFranchiseExtras.done = new Set();
+function franchiseTokensOf(m) {
+  const out = new Set();
+  const raw = [m.titleRu, titleOf(m), m.title?.ru, m.title?.romaji, m.title?.english, m.title?.native].filter(Boolean).join(' ').toLowerCase().replace(/ё/g, 'е');
+  raw.split(/[^a-zа-я0-9]+/).filter(Boolean).forEach(w => {
+    if (w.length >= 6 && !['season', 'сезон', 'фильм', 'movie', 'the', 'and', 'часть', 'part', 'final', 'финал'].includes(w)) out.add(w);
+  });
+  return out;
+}
+async function searchFranchiseExtras(root) {
+  if (!root || !root.id || franchiseSearchBusy) return;
+  if (searchFranchiseExtras.done.has(root.id)) return;
+  franchiseSearchBusy = true;
+  const epoch = state.epoch || 0;
+  try {
+    const q = root.title?.romaji || root.title?.english || titleOf(root);
+    if (!q) return;
+    const rootTokens = franchiseTokensOf(root);
+    if (!rootTokens.size) return;
+    let found = [];
+    if (settings.shikimori) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 7000);
+      try {
+        const res = await fetch(SHIKI_API + '/animes?search=' + encodeURIComponent(q) + '&limit=30', { headers: { Accept: 'application/json' }, signal: ctrl.signal });
+        if (res.ok) { const arr = await res.json(); if (Array.isArray(arr)) found = arr.map(mapShikimoriItem).filter(Boolean); }
+      } finally { clearTimeout(timer); }
+    } else {
+      const data = await gql(`query($s:String){Page(page:1,perPage:24){media(search:$s,type:ANIME){${MEDIA_FIELDS}}}}`, { s: q });
+      found = (data.Page?.media || []).filter(Boolean);
+    }
+    if (epoch !== (state.epoch || 0)) return;
+    let added = false;
+    found.forEach(c => {
+      if (!c || !c.id || c.id === root.id) return;
+      if (!['TV', 'TV_SHORT', 'MOVIE', 'OVA', 'ONA', 'SPECIAL'].includes(String(c.format || ''))) return;
+      if (!c.seasonYear || isPromo(c)) return;
+      if (!isHentaiAllowed(c)) return;
+      if (extraMedia.has(c.id) || state.items.some(x => x.id === c.id)) return;
+      const ct = franchiseTokensOf(c);
+      const shared = [...ct].some(t => rootTokens.has(t));
+      if (!shared) return;
+      extraMedia.set(c.id, c);
+      added = true;
+    });
+    searchFranchiseExtras.done.add(root.id);
+    if (added) {
+      indexFranchise([...state.items, ...extraMedia.values()]);
+      store.write(K.loc, locCache);
+      renderGrid();
+      if (state.modal) {
+        const w = document.getElementById('partsWrap');
+        if (w) w.innerHTML = partsHTMLFor(state.modal.media);
+        updateModalDetails();
+      }
+    }
+  } catch (e) {} finally { franchiseSearchBusy = false; }
+}
 async function openModal(id) {
   const m = mediaById(id);
   if (!m) return;
@@ -5606,6 +5701,8 @@ async function openModal(id) {
   document.body.classList.add('locked');
   $('#sheet').scrollTop = 0;
   renderModal();
+  setTimeout(() => { if (state.modal && state.modal.media.id === m.id) searchFranchiseExtras(state.modal.media); }, 600);
+  setTimeout(() => { if (state.modal && state.modal.media.id === m.id) searchFranchiseExtras(state.modal.media); }, 2200);
   if (m.isShikimori) enrichShikimori(m.id);
   setTimeout(() => { const btn = $('.sheet-close', $('#sheet')); if (btn) btn.focus({ preventScroll:true }); }, 60);
   ensureDescription(m);
@@ -7096,6 +7193,11 @@ async function probeAniList() {
   if (!settings.shikimori) return;
   aliProbeState = ok;
   updateSettingsUI();
+  if (ok && autoShikimori) {
+    autoShikimori = false;
+    toast('AniList снова отвечает — возвращаемся на AniList');
+    setShikimoriEnabled(false);
+  }
 }
 function setHideHentaiEnabled(on) {
   const val = !!on;
