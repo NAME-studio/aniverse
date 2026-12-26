@@ -2426,6 +2426,46 @@ select:hover{border-color:rgba(255,255,255,.18)}
   .card:hover{transform:none}
 }
 
+/* ── 0.4.45: mobile comfort, filter sheet, episode pill ─────────────── */
+.badge-seasons.is-eps{border-color:rgba(255,255,255,.22) !important;color:#ece7fb !important}
+@media (max-width:920px){
+  /* Filter sheet: scrollable body + pinned "Показать", so the button never
+     covers the last selects (sort/status) while the sheet is open. */
+  .filters{display:flex;flex-direction:column;overflow:hidden}
+  .filters > .filters-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 2px 4px;margin:0 -2px;scrollbar-width:none;-ms-overflow-style:none}
+  .filters-body::-webkit-scrollbar{display:none;width:0;height:0}
+  .filters-apply{position:static !important;bottom:auto !important;flex:none;margin-top:12px;box-shadow:0 -14px 24px rgba(6,6,11,.55),0 12px 26px -12px rgba(240,80,143,.75)}
+  .filters-close{width:38px;height:38px}
+}
+@media (max-width:620px){
+  .filters{padding:18px 16px calc(14px + env(safe-area-inset-bottom)) !important}
+  .filters-body{padding-bottom:2px}
+  /* readable small print */
+  .card-sub{font-size:11px}
+  .badge-score{font-size:10.5px}
+  .badge-seasons{font-size:10px}
+  .hero-chip-idx{font-size:10.5px}
+  .hero-chip-score{font-size:10.5px}
+  .hero-chip-meta{font-size:11px}
+  .genre-card .genre-count{font-size:10.5px;letter-spacing:.06em}
+  .stat span{font-size:10.5px}
+  .eyebrow{font-size:10px;letter-spacing:.1em}
+  /* bigger tap targets */
+  .card .card-actions .icon-btn{width:32px;height:32px;border-radius:9px}
+  .poster > .badge-hentai{left:7px;bottom:44px}
+  .search-clear{width:36px;height:36px;right:2px}
+  .link-btn,.recent-clear{min-height:36px;padding:0 6px;display:inline-flex;align-items:center}
+  .sync-close{width:38px;height:38px;top:14px;right:12px}
+  .sync-panel{padding-top:28px;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+  .sync-panel::before{content:"";position:absolute;top:9px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:99px;background:rgba(255,255,255,.24)}
+  .sync-actions .btn{flex:1 1 auto;justify-content:center;min-height:42px}
+  .sync-panel .link-row input,.sync-panel input[type="text"],.sync-panel input[type="password"],.sync-panel input:not([type]){min-height:44px}
+  .sync-panel .btn{min-height:40px}
+  .topbar-inner{padding:7px 12px 8px}
+  /* toasts at the top on phones: never cover bottom-sheet actions or the tab bar */
+  .toasts{top:calc(10px + env(safe-area-inset-top));bottom:auto;left:10px;right:10px}
+}
+
 </style>
 
 </head>
@@ -2491,27 +2531,29 @@ select:hover{border-color:rgba(255,255,255,.18)}
 
   <div class="layout">
     <aside class="filters" id="filters" aria-label="Фильтры каталога">
-      <div class="filters-head">
-        <h2>Фильтры</h2>
-        <button class="link-btn" type="button" data-act="reset">Сбросить</button>
-        <button class="icon-btn filters-close" type="button" id="filtersClose" aria-label="Закрыть фильтры">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
-        </button>
-      </div>
-      <div class="filter-group">
-        <h3>Жанры</h3>
-        <div class="chips" id="genreChips"></div>
-      </div>
-      <div class="filter-group filter-row">
-        <label>Год<select id="yearSel"></select></label>
-        <label>Формат<select id="formatSel"></select></label>
-      </div>
-      <div class="filter-group filter-row">
-        <label>Статус<select id="statusSel"></select></label>
-        <label>Сортировка<select id="sortSel"></select></label>
-      </div>
-      <div class="filter-note">
-        Каталог, обложки и описания подгружаются из AniList. Если AniList недоступен, включите Shikimori в настройках. Плееры Kodik, Alloha и Flixcdn, источник переключается прямо в карточке.
+      <div class="filters-body">
+        <div class="filters-head">
+          <h2>Фильтры</h2>
+          <button class="link-btn" type="button" data-act="reset">Сбросить</button>
+          <button class="icon-btn filters-close" type="button" id="filtersClose" aria-label="Закрыть фильтры">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="filter-group">
+          <h3>Жанры</h3>
+          <div class="chips" id="genreChips"></div>
+        </div>
+        <div class="filter-group filter-row">
+          <label>Год<select id="yearSel"></select></label>
+          <label>Формат<select id="formatSel"></select></label>
+        </div>
+        <div class="filter-group filter-row">
+          <label>Статус<select id="statusSel"></select></label>
+          <label>Сортировка<select id="sortSel"></select></label>
+        </div>
+        <div class="filter-note">
+          Каталог, обложки и описания подгружаются из AniList. Если AniList недоступен, включите Shikimori в настройках. Плееры Kodik, Alloha и Flixcdn, источник переключается прямо в карточке.
+        </div>
       </div>
       <button class="btn btn-primary filters-apply" type="button" id="filtersApply">Показать</button>
     </aside>
@@ -2618,19 +2660,49 @@ select:hover{border-color:rgba(255,255,255,.18)}
       <p class="settings-note" id="hideHentaiNote">Включено — хентай скрыт из каталога и поиска.</p>
     </div>
     <div class="settings-block">
-      <h3>Синхронизация сайта и приложения</h3>
-      <p class="sync-hint">Один код для сайта и приложения: избранное, просмотренное, «Смотрю сейчас» и прогресс сезонов/серий. Введите одинаковый код в приложении и на сайте.</p>
-      <div class="link-row">
-        <input id="cloudCodeInput" type="text" placeholder="Код синхронизации" aria-label="Код синхронизации" spellcheck="false" autocomplete="off">
-        <button type="button" data-sync="cloud-save">Подключить</button>
+      <h3>Аккаунт и синхронизация</h3>
+      <div class="sync-mode" role="tablist" aria-label="Способ синхронизации">
+        <button type="button" role="tab" data-sync="tab-account" class="is-on" aria-selected="true">Аккаунт</button>
+        <button type="button" role="tab" data-sync="tab-code" aria-selected="false">Код синхронизации</button>
       </div>
-      <div class="sync-actions">
-        <button class="btn btn-primary btn-sm" type="button" data-sync="cloud-create">Создать код</button>
-        <button class="btn btn-ghost btn-sm" type="button" data-sync="cloud-sync">Синхронизировать</button>
-        <button class="btn btn-ghost btn-sm" type="button" data-sync="cloud-copy">Скопировать код</button>
-        <button class="btn btn-ghost btn-sm" type="button" data-sync="cloud-off">Отключить</button>
+      <div id="syncAccountPane">
+        <p class="sync-hint">Один аккаунт для сайта и приложения: избранное, просмотренное, «Смотрю сейчас» и прогресс сезонов/серий. Коллекции с разных устройств объединяются. Данные шифруются паролем прямо на устройстве и уходят в облако только шифром; сам пароль на устройстве не сохраняется.</p>
+        <div id="accForm">
+          <div class="sync-account">
+            <label>Логин<input id="accLogin" type="text" placeholder="например, otaku" aria-label="Логин" spellcheck="false" autocomplete="username" autocapitalize="none" maxlength="32"></label>
+            <label>Пароль<input id="accPass" type="password" placeholder="минимум 6 символов" aria-label="Пароль" autocomplete="current-password" maxlength="128"></label>
+          </div>
+          <div class="sync-actions">
+            <button class="btn btn-primary btn-sm" type="button" data-sync="acc-login">Войти</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-sync="acc-register">Создать аккаунт</button>
+          </div>
+          <p class="sync-account-note">На новом устройстве введите тот же логин и пароль. Восстановить пароль нельзя — сохраните его в надёжном месте.</p>
+        </div>
+        <div id="accLogged" hidden>
+          <div class="settings-row" style="margin-top:10px">
+            <div><strong id="accWho">—</strong><p id="accSummary">Коллекция синхронизируется автоматически при изменениях.</p></div>
+          </div>
+          <div class="sync-actions">
+            <button class="btn btn-primary btn-sm" type="button" data-sync="acc-sync">Синхронизировать</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-sync="acc-logout">Выйти</button>
+          </div>
+        </div>
+        <p class="sync-status" id="accStatus"></p>
       </div>
-      <p class="sync-status" id="cloudStatus"></p>
+      <div id="syncCodePane" hidden>
+        <p class="sync-hint">Запасной способ без логина: один код для сайта и приложения. Введите одинаковый код в приложении и на сайте.</p>
+        <div class="link-row">
+          <input id="cloudCodeInput" type="text" placeholder="Код синхронизации" aria-label="Код синхронизации" spellcheck="false" autocomplete="off">
+          <button type="button" data-sync="cloud-save">Подключить</button>
+        </div>
+        <div class="sync-actions">
+          <button class="btn btn-primary btn-sm" type="button" data-sync="cloud-create">Создать код</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-sync="cloud-sync">Синхронизировать</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-sync="cloud-copy">Скопировать код</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-sync="cloud-off">Отключить</button>
+        </div>
+        <p class="sync-status" id="cloudStatus"></p>
+      </div>
     </div>
     <div class="settings-block">
       <h3>Коллекция</h3>
@@ -4959,9 +5031,14 @@ function cardHTML(m, group, opts = {}) {
       ? `${seasonCount} ${plural(seasonCount, ['сезон', 'сезона', 'сезонов'])}`
       : filmCount ? `${filmCount} ${plural(filmCount, ['фильм', 'фильма', 'фильмов'])}` : ''
     : '';
+  const hentai = isHentaiMedia(m);
+  // AniLibria-style corner pill: seasons for franchises, episodes/format for single titles.
+  const epsBadge = !badge && !hentai
+    ? (total ? `${total} эп.` : (m.format === 'MOVIE' ? 'фильм' : ''))
+    : '';
+  const topBadge = badge || epsBadge;
   const ids = members.map(x => x.id).join(',');
   const label = count > 1 && !opts.rawTitle ? `${t} — ${partsLabel(members)}` : t;
-  const hentai = isHentaiMedia(m);
   const adultLocked = isAdultLocked(m);
   const fastCover = fastCoverUrl(m, cover, 300);
   const coverHtml = fastCover
@@ -4978,7 +5055,7 @@ function cardHTML(m, group, opts = {}) {
       <div class="poster-ph" style="${phStyle(m)}"><span aria-hidden="true">${esc(initials(t))}</span></div>
       ${coverHtml}
       ${score ? `<span class="badge-score${m.averageScore < 60 ? ' is-low' : ''}">★ ${score}</span>` : ''}
-      ${badge ? `<span class="badge-seasons">${badge}</span>` : ''}
+      ${topBadge ? `<span class="badge-seasons${badge ? '' : ' is-eps'}">${esc(topBadge)}</span>` : ''}
       ${hentai ? '<span class="badge-hentai">Хентай</span>' : ''}
       <div class="card-actions">
         <button class="icon-btn" type="button" data-act="fav" aria-pressed="${fav}" aria-label="${fav ? 'Убрать из избранного' : 'В избранное'}" title="Избранное">${ICON.heart}</button>
@@ -7776,28 +7853,43 @@ function applySyncPayload(data) {
   if (data.recent != null && !Array.isArray(data.recent)) throw new Error('bad');
   if (data.lib && Object.keys(data.lib).length > 20000) throw new Error('bad');
   if (data.progress && Object.keys(data.progress).length > 20000) throw new Error('bad');
-  // Imported / cloud collections are untrusted input: keep only known field
-  // shapes, strip control characters and reject non-http(s) cover URLs.
+  // Imported / cloud collections are untrusted input: build each entry from an
+  // explicit whitelist (no spread of unknown keys, so __proto__/constructor can
+  // never sneak in), strip control characters and reject non-http(s) URLs.
+  const cleanText = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, max) : '');
   const cleanSyncEntry = (raw, id) => {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-    const e = { ...raw, id: Number(id) };
-    if (e.cover != null) {
-      const cover = httpsUrlOr(e.cover);
-      if (cover) e.cover = cover; else delete e.cover;
-    }
-    if (e.titleRu != null) {
-      if (typeof e.titleRu === 'string') e.titleRu = e.titleRu.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 200);
-      else delete e.titleRu;
-    }
-    ['addedAt', 'updatedAt', 'idMal', 'year', 'episodes'].forEach(k => {
-      if (e[k] == null) return;
-      const n = Number(e[k]);
-      if (Number.isFinite(n)) e[k] = n; else delete e[k];
+    const e = { id: Number(id) };
+    const put = (key, max) => { const s = cleanText(raw[key], max); if (s) e[key] = s; };
+    put('titleRu', 200); put('titleRomaji', 200); put('titleEnglish', 200); put('titleNative', 200);
+    put('studio', 160); put('format', 24); put('status', 32); put('description', 4000);
+    ['cover', 'bannerImage'].forEach(k => {
+      if (raw[k] == null) return;
+      const u = httpsUrlOr(raw[k]);
+      if (u) e[k] = u;
     });
-    if (e.watched != null && (typeof e.watched !== 'object' || Array.isArray(e.watched))) delete e.watched;
-    if (e.fav != null) e.fav = !!e.fav;
-    if (e.done != null) e.done = !!e.done;
-    if (e.isShikimori != null) e.isShikimori = !!e.isShikimori;
+    ['addedAt', 'updatedAt', 'idMal', 'year', 'episodes', 'duration', 'score'].forEach(k => {
+      if (raw[k] == null) return;
+      const n = Number(raw[k]);
+      if (Number.isFinite(n)) e[k] = n;
+    });
+    if (raw.watched != null && typeof raw.watched === 'object' && !Array.isArray(raw.watched)) {
+      const w = {};
+      let count = 0;
+      for (const [k, v] of Object.entries(raw.watched)) {
+        if (!/^\d{1,3}$/.test(k) || count >= 80) continue;
+        const n = Number(v);
+        if (!Number.isFinite(n)) continue;
+        w[k] = Math.max(0, Math.min(9999, Math.floor(n)));
+        count++;
+      }
+      e.watched = w;
+    }
+    if (Array.isArray(raw.genres)) {
+      e.genres = raw.genres.filter(g => typeof g === 'string').slice(0, 24)
+        .map(g => g.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 40)).filter(Boolean);
+    }
+    ['fav', 'done', 'isShikimori'].forEach(k => { if (raw[k] != null) e[k] = !!raw[k]; });
     return e;
   };
   const curLib = store.read(K.lib, {}) || {};
@@ -7838,9 +7930,8 @@ function applySyncPayload(data) {
   });
   const localRecentAt = Number(store.read('aniverse.recentAt.v1', 0)) || 0;
   const remoteRecentAt = Number(data.recentAt) || 0;
-  const nextRecent = remoteRecentAt > localRecentAt
-    ? [...new Set((data.recent || []).map(Number).filter(Boolean))].slice(0, 12)
-    : [...new Set(curRecent.map(Number).filter(Boolean))].slice(0, 12);
+  const cleanRecentIds = (arr) => [...new Set((Array.isArray(arr) ? arr : []).map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 12);
+  const nextRecent = remoteRecentAt > localRecentAt ? cleanRecentIds(data.recent) : cleanRecentIds(curRecent);
   if (remoteRecentAt > localRecentAt) store.write('aniverse.recentAt.v1', remoteRecentAt);
 
   Object.keys(lib).forEach(k => delete lib[k]);
@@ -7858,10 +7949,6 @@ function applySyncPayload(data) {
   if (state.hero.length) renderHero();
   return { titles: Object.keys(lib).length, progress: Object.keys(progress).length };
 }
-const SYNC_ACCOUNT_KEY = 'aniverse.account.v1';
-function readSyncAccount() { return store.read(SYNC_ACCOUNT_KEY, null); }
-function saveSyncAccount(login) { store.write(SYNC_ACCOUNT_KEY, { login, at: Date.now() }); }
-
 const bytesToB64 = (bytes) => {
   const arr = new Uint8Array(bytes);
   let s = '';
@@ -7903,109 +7990,25 @@ async function decodeSyncV2(code, password) {
   );
   return { login: body.l || '', data: JSON.parse(new TextDecoder().decode(pt)) };
 }
-function updateSyncAccountNote() {
-  const note = $('#syncAccountNote');
-  const loginEl = $('#syncLogin');
-  if (!note) return;
-  const account = readSyncAccount();
-  if (account && account.login) {
-    note.textContent = `Аккаунт: ${account.login} · пароль на сайте не хранится`;
-    if (loginEl && !loginEl.value) loginEl.value = account.login;
-  } else {
-    note.textContent = 'Придумайте логин и пароль — они и есть ключ к вашему коду.';
-  }
-}
-
-const SUPABASE_URL = '';
-const SUPABASE_KEY = '';
-const SB_CFG_KEY = 'aniverse.supabase.v1';
-const SB_SESSION_KEY = 'aniverse.session.v1';
-function sbConfig() {
-  if (SUPABASE_URL && SUPABASE_KEY) return { url: SUPABASE_URL, key: SUPABASE_KEY };
-  return store.read(SB_CFG_KEY, null);
-}
-function sbSession() { return store.read(SB_SESSION_KEY, null); }
-function sbSetSession(s) {
-  if (s) store.write(SB_SESSION_KEY, s);
-  else localStorage.removeItem(SB_SESSION_KEY);
-}
-function sbSaveSession(data, email) {
-  sbSetSession({
-    access_token: data.access_token,
-    refresh_token: data.refresh_token,
-    expires_at: Date.now() + (data.expires_in || 3600) * 1000,
-    email: email || (data.user && data.user.email) || ''
-  });
-}
-async function sbRequest(path, opts = {}, withAuth = false) {
-  const cfg = sbConfig();
-  if (!cfg || !cfg.url || !cfg.key) throw new Error('Подключите Supabase');
-  const headers = Object.assign({ apikey: cfg.key, 'Content-Type': 'application/json' }, opts.headers || {});
-  if (withAuth) {
-    const s = sbSession();
-    if (!s || !s.access_token) throw new Error('Нужно войти');
-    headers.Authorization = 'Bearer ' + s.access_token;
-  }
-  let res;
-  try {
-    res = await fetch(String(cfg.url).replace(/\/+$/, '') + path, Object.assign({}, opts, { headers }));
-  } catch (e) {
-    throw new Error('Не удалось связаться с сервером: проверьте URL проекта и интернет.');
-  }
-  const text = await res.text();
-  let data = null;
-  try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
-  if (!res.ok) {
-    const msg = (data && (data.error_description || data.msg || data.message || data.error)) || ('Ошибка ' + res.status);
-    const err = new Error(msg);
-    err.status = res.status;
-    err.data = data;
-    throw err;
-  }
-  return data;
-}
-async function sbEnsureSession() {
-  const s = sbSession();
-  if (!s) return null;
-  if (Date.now() < (s.expires_at || 0) - 60000) return s;
-  if (!s.refresh_token) { sbSetSession(null); return null; }
-  const data = await sbRequest('/auth/v1/token?grant_type=refresh_token', { method:'POST', body: JSON.stringify({ refresh_token: s.refresh_token }) });
-  sbSaveSession(data, s.email);
-  return sbSession();
-}
-async function sbSignIn(email, password) {
-  const data = await sbRequest('/auth/v1/token?grant_type=password', { method:'POST', body: JSON.stringify({ email, password }) });
-  sbSaveSession(data, email);
-  return data;
-}
-async function sbSignUp(email, password) {
-  const data = await sbRequest('/auth/v1/signup', { method:'POST', body: JSON.stringify({ email, password }) });
-  if (data && data.access_token) sbSaveSession(data, email);
-  return data;
-}
-async function sbPull() {
-  const s = await sbEnsureSession();
-  if (!s) return null;
-  const user = await sbRequest('/auth/v1/user', { method:'GET' }, true);
-  const meta = user && user.user_metadata && user.user_metadata.aniverse;
-  if (meta && meta.lib) applySyncPayload(meta);
-  return meta || null;
-}
-async function sbPush() {
-  const s = await sbEnsureSession();
-  if (!s) return false;
-  await sbRequest('/auth/v1/user', { method:'PUT', body: JSON.stringify({ data: { aniverse: buildSyncPayload() } }) }, true);
-  return true;
-}
 const CLOUD_KEY = 'aniverse.cloud.v1';
 const CLOUD_SALT = new TextEncoder().encode('aniverse-cloud-v1');
 let cloudPushTimer = null, cloudSyncing = false, cloudQueued = false, cloudLastError = '';
 function cloudCfg() {
   const c = store.read(CLOUD_KEY, null);
-  return c && c.code && typeof c.code === 'string' ? c : null;
+  if (!c || !c.code || typeof c.code !== 'string') return null;
+  if (c.kind === 'account') {
+    // Account config holds only the login, room id and public salt. The password is
+    // never persisted: the derived AES key lives in IndexedDB as a non-extractable
+    // CryptoKey (legacy configs with `secret` are migrated lazily).
+    if (!c.login || typeof c.login !== 'string' || !c.salt || typeof c.salt !== 'string') return null;
+    const out = { kind:'account', code:c.code, login:c.login, salt:c.salt, at:c.at || 0, lastSyncAt:c.lastSyncAt || 0 };
+    if (typeof c.secret === 'string' && c.secret) out.secret = c.secret;
+    return out;
+  }
+  return { ...c, kind: 'code' };
 }
-function saveCloudCfg(code) {
-  const cfg = { code: String(code || '').trim(), at: Date.now() };
+function saveCloudCfg(code, extra) {
+  const cfg = Object.assign({ code: String(code || '').trim(), at: Date.now() }, extra || {});
   store.write(CLOUD_KEY, cfg);
   return cfg;
 }
@@ -8017,12 +8020,16 @@ function cloudSetStatus(text, isErr) {
 }
 function renderCloudUI() {
   const cfg = cloudCfg();
+  const codeCfg = cfg && cfg.kind !== 'account' ? cfg : null;
   const inp = $('#cloudCodeInput');
-  if (inp && cfg && document.activeElement !== inp) inp.value = cfg.code;
-  if (cfg && !cloudLastError) {
-    const when = cfg.lastSyncAt ? (' · ' + new Date(cfg.lastSyncAt).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' })) : '';
+  if (inp) {
+    if (codeCfg && document.activeElement !== inp) inp.value = codeCfg.code;
+    else if (!codeCfg && cfg && document.activeElement !== inp) inp.value = '';
+  }
+  if (codeCfg && !cloudLastError) {
+    const when = codeCfg.lastSyncAt ? (' · ' + new Date(codeCfg.lastSyncAt).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' })) : '';
     cloudSetStatus('Подключено. Код синхронизации активен' + when + '.');
-  } else if (!cfg && !cloudLastError) {
+  } else if (!codeCfg && !cloudLastError) {
     cloudSetStatus('Создайте код здесь и вставьте его в настройках на сайте — или наоборот.');
   }
 }
@@ -8049,29 +8056,109 @@ async function cloudGunzip(bytes) {
   w.write(bytes); w.close();
   return new Uint8Array(await new Response(ds.readable).arrayBuffer());
 }
-async function cloudEncrypt(payload, code) {
-  try {
-    let bytes = new TextEncoder().encode(JSON.stringify(payload));
-    let gz = 0;
-    const packed = await cloudGzip(bytes);
-    if (packed && packed.length < bytes.length) { bytes = packed; gz = 1; }
-    const key = await deriveSyncKey(String(code), CLOUD_SALT);
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv, additionalData:new TextEncoder().encode('aniverse-cloud') }, key, bytes);
-    return JSON.stringify({ v:1, e:1, z:gz, i:bytesToB64(iv), d:bytesToB64(ct) });
-  } catch (e) {
-    return JSON.stringify({ v:1, e:0, data: payload });
-  }
+// ── Account key storage: non-extractable CryptoKey in IndexedDB ──────────────
+const ACC_DB = 'aniverse-keys', ACC_STORE = 'keys';
+let accountKeyCache = null; // { login, key } — memory only, for the current tab
+function accIdbOpen() {
+  return new Promise((resolve, reject) => {
+    try {
+      const req = indexedDB.open(ACC_DB, 1);
+      req.onupgradeneeded = () => { try { if (!req.result.objectStoreNames.contains(ACC_STORE)) req.result.createObjectStore(ACC_STORE); } catch (e) {} };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('idb'));
+      req.onblocked = () => reject(new Error('idb-blocked'));
+    } catch (e) { reject(e); }
+  });
 }
-async function cloudDecrypt(text, code) {
+async function accountKeyStore(login, key) {
+  // Returns true only when the key really landed in IndexedDB; callers use
+  // false to fall back to the legacy (password-backed) config.
+  try {
+    const db = await accIdbOpen();
+    await new Promise((res, rej) => {
+      const tx = db.transaction(ACC_STORE, 'readwrite');
+      tx.objectStore(ACC_STORE).put(key, login);
+      tx.oncomplete = () => res();
+      tx.onerror = () => rej(tx.error);
+      tx.onabort = () => rej(tx.error);
+    });
+    db.close();
+    return true;
+  } catch (e) { return false; }
+}
+async function accountKeyLoad(login) {
+  try {
+    const db = await accIdbOpen();
+    const key = await new Promise((res, rej) => {
+      const tx = db.transaction(ACC_STORE, 'readonly');
+      const rq = tx.objectStore(ACC_STORE).get(login);
+      rq.onsuccess = () => res(rq.result || null);
+      rq.onerror = () => rej(rq.error);
+    });
+    db.close();
+    return key || null;
+  } catch (e) { return null; }
+}
+async function accountKeyDelete(login) {
+  try {
+    const db = await accIdbOpen();
+    await new Promise((res) => {
+      const tx = db.transaction(ACC_STORE, 'readwrite');
+      tx.objectStore(ACC_STORE).delete(login);
+      tx.oncomplete = () => res();
+      tx.onerror = () => res();
+      tx.onabort = () => res();
+    });
+    db.close();
+  } catch (e) {}
+}
+async function accountCryptoKey(cfg) {
+  if (accountKeyCache && accountKeyCache.login === cfg.login) return accountKeyCache.key;
+  let key = await accountKeyLoad(cfg.login);
+  if (!key && cfg.secret && cfg.salt) {
+    // One-time migration from the old format where the password sat in localStorage.
+    key = await deriveSyncKey(String(cfg.secret), b64ToBytes(cfg.salt));
+    const saved = await accountKeyStore(cfg.login, key);
+    if (saved) {
+      try {
+        const c = store.read(CLOUD_KEY, null);
+        if (c && c.kind === 'account' && c.login === cfg.login) { delete c.secret; store.write(CLOUD_KEY, c); }
+        delete cfg.secret;
+      } catch (e) {}
+    }
+  }
+  if (!key) {
+    const err = new Error('Ключ аккаунта не найден на этом устройстве — войдите в аккаунт заново');
+    err.code = 'key_missing';
+    throw err;
+  }
+  accountKeyCache = { login: cfg.login, key };
+  return key;
+}
+async function codeCryptoKey(code) { return deriveSyncKey(String(code), CLOUD_SALT); }
+async function cloudEncrypt(payload, key, saltB64) {
+  const isAcc = !!saltB64;
+  let bytes = new TextEncoder().encode(JSON.stringify(payload));
+  let gz = 0;
+  const packed = await cloudGzip(bytes);
+  if (packed && packed.length < bytes.length) { bytes = packed; gz = 1; }
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv, additionalData:new TextEncoder().encode('aniverse-cloud') }, key, bytes);
+  const out = { v:1, e:1, z:gz, i:bytesToB64(iv), d:bytesToB64(ct) };
+  // Account mode: the per-account random salt travels with the ciphertext.
+  if (isAcc) out.s = saltB64;
+  return JSON.stringify(out);
+}
+async function cloudDecrypt(text, key, isAcc) {
   const obj = JSON.parse(text);
   if (obj && obj.e === 1) {
-    const key = await deriveSyncKey(String(code), CLOUD_SALT);
+    if (!key) throw new Error('шифрование недоступно');
     const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv:b64ToBytes(obj.i), additionalData:new TextEncoder().encode('aniverse-cloud') }, key, b64ToBytes(obj.d));
     let bytes = new Uint8Array(pt);
     if (obj.z === 1) bytes = await cloudGunzip(bytes);
     return JSON.parse(new TextDecoder().decode(bytes));
   }
+  if (isAcc) throw new Error('повреждённый формат данных аккаунта');
   return obj && obj.data ? obj.data : obj;
 }
 async function cloudCreateRoom() {
@@ -8130,31 +8217,217 @@ async function cloudTextWrite(key, value) {
   }
   throw lastErr;
 }
-async function cloudFetchRemote(code) {
-  const text = (await cloudTextRead(code)).trim();
-  if (!text) return null;
-  let obj = null;
-  try { obj = JSON.parse(text); } catch (e) { throw new Error('данные синхронизации повреждены'); }
-  let envText = text;
-  if (obj && obj.av === 2 && obj.n > 0) {
-    const parts = [];
-    for (let i = 0; i < obj.n; i++) parts.push(await cloudTextRead(code + '-c' + (i + 1)));
-    envText = parts.join('');
-    if (obj.len && envText.length !== obj.len) throw new Error('данные синхронизации неполные');
-    if (obj.h && cloudHash(envText) !== obj.h) throw new Error('данные синхронизации повреждены');
-  }
-  return await cloudDecrypt(envText, code);
+// ── Sync transports ─────────────────────────────────────────────────────────
+// A room lives in two independent places: the textdb.online key/value text
+// service (legacy + still primary for large chunked payloads) and retained
+// MQTT messages on public brokers (HiveMQ and its dashboard broker). Both see the
+// encrypted envelope; the envelope carries a "t" timestamp so the newest copy
+// wins when transports are briefly out of sync. Writing goes to every
+// transport, reading takes the newest copy any transport returned.
+const CLOUD_MQTT = ['wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt-dashboard.com:8884/mqtt'];
+const CLOUD_TOPIC_PREFIX = 'aniverse/v2/';
+const CLOUD_MQTT_MAX = 200000;
+const CLOUD_ENC = new TextEncoder();
+const CLOUD_DEC = new TextDecoder();
+const isSaltB64 = (s) => typeof s === 'string' && /^[A-Za-z0-9+/=]{16,64}$/.test(s);
+function mqttEncLen(n) {
+  const out = [];
+  do { let b = n % 128; n = Math.floor(n / 128); if (n > 0) b |= 128; out.push(b); } while (n > 0);
+  return out;
 }
-async function cloudUploadRemote(code, payload) {
-  const env = await cloudEncrypt(payload, code);
-  if (env.length <= 9000) {
-    await cloudTextWrite(code, env);
-    return;
+function mqttStr(str) { const b = CLOUD_ENC.encode(str); return [b.length >> 8, b.length & 255, ...b]; }
+function mqttPacket(type, flags, body) { return new Uint8Array([(type << 4) | flags, ...mqttEncLen(body.length), ...body]); }
+// One-shot MQTT 3.1.1 exchange over WebSocket: read = SUBSCRIBE and wait for the
+// retained message (or timeout → ''), write = PUBLISH with the retain flag.
+function mqttOp(broker, action, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    let ws = null, done = false, published = false;
+    const finish = (err, val) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { if (ws && ws.readyState === 1) ws.send(new Uint8Array([0xE0, 0])); } catch (e) {}
+      try { if (ws) ws.close(); } catch (e) {}
+      if (err) reject(err); else resolve(val);
+    };
+    const timer = setTimeout(() => {
+      if (action.type === 'read') finish(null, '');
+      else finish(published ? null : new Error('сервер синхронизации не ответил'), true);
+    }, timeoutMs);
+    try {
+      if (typeof WebSocket === 'undefined') return finish(new Error('websocket недоступен'));
+      ws = new WebSocket(broker, 'mqtt');
+      ws.binaryType = 'arraybuffer';
+    } catch (e) { return finish(new Error('websocket недоступен')); }
+    ws.onerror = () => finish(new Error('сервер синхронизации недоступен'));
+    ws.onclose = () => {
+      if (action.type === 'read') finish(null, '');
+      else finish(published ? null : new Error('сервер синхронизации недоступен'), true);
+    };
+    ws.onopen = () => {
+      const cid = 'anv-' + Math.random().toString(36).slice(2, 12);
+      ws.send(mqttPacket(1, 0, [...mqttStr('MQTT'), 4, 2, 0, 45, ...mqttStr(cid)]));
+    };
+    ws.onmessage = (ev) => {
+      let chunk;
+      try { chunk = new Uint8Array(ev.data); } catch (e) { return; }
+      let i = 0;
+      while (i < chunk.length) {
+        const h = chunk[i++]; const type = h >> 4;
+        let mul = 1, len = 0, byte;
+        do { if (i >= chunk.length) return; byte = chunk[i++]; len += (byte & 127) * mul; mul *= 128; } while (byte & 128);
+        const body = chunk.subarray(i, i + len); i += len;
+        if (type === 2) {
+          if (body[1] !== 0) return finish(new Error('сервер синхронизации недоступен'));
+          if (action.type === 'read') ws.send(mqttPacket(8, 2, [0, 1, ...mqttStr(action.topic), 0]));
+          else {
+            ws.send(mqttPacket(3, 1, [...mqttStr(action.topic), ...CLOUD_ENC.encode(action.payload)]));
+            published = true;
+            setTimeout(() => finish(null, true), 350);
+          }
+        } else if (type === 3 && action.type === 'read') {
+          const tl = (body[0] << 8) | body[1];
+          if (CLOUD_DEC.decode(body.subarray(2, 2 + tl)) !== action.topic) continue;
+          const qos = (h >> 1) & 3;
+          return finish(null, CLOUD_DEC.decode(body.subarray(2 + tl + (qos ? 2 : 0))));
+        } else if (type === 9 && action.type === 'read' && body[2] === 0x80) {
+          return finish(null, '');
+        }
+      }
+    };
+  });
+}
+// Reads the salt/existence of a room without decrypting (login needs the salt
+// before the key can be derived).
+async function cloudReadHead(code) {
+  let found = false, anyOk = false, firstErr = null;
+  const salts = [];
+  const jobs = [];
+  jobs.push((async () => {
+    try {
+      const text = (await cloudTextRead(code)).trim();
+      anyOk = true;
+      if (!text) return;
+      let obj = null; try { obj = JSON.parse(text); } catch (e) { return; }
+      if (!obj || typeof obj !== 'object') return;
+      found = true;
+      if (isSaltB64(obj.s)) salts.push(obj.s);
+    } catch (e) { if (!firstErr) firstErr = e; }
+  })());
+  CLOUD_MQTT.forEach((broker, idx) => jobs.push((async () => {
+    try {
+      const payload = await mqttOp(broker, { type:'read', topic: CLOUD_TOPIC_PREFIX + code }, idx === 0 ? 5000 : 4500);
+      anyOk = true;
+      if (!payload) return;
+      let obj = null; try { obj = JSON.parse(payload); } catch (e) { return; }
+      if (!obj || typeof obj !== 'object') return;
+      found = true;
+      if (isSaltB64(obj.s)) salts.push(obj.s);
+    } catch (e) { if (!firstErr) firstErr = e; }
+  })()));
+  await Promise.all(jobs);
+  if (!found && !anyOk && firstErr) throw firstErr;
+  return { found, salt: salts[0] || '' };
+}
+async function cloudFetchRemote(cfg) {
+  const isAcc = cfg.kind === 'account';
+  const code = cfg.code;
+  const cands = [];
+  let anyOk = false, firstErr = null;
+  const jobs = [];
+  jobs.push((async () => {
+    try {
+      const text = (await cloudTextRead(code)).trim();
+      anyOk = true;
+      if (!text) return;
+      let obj = null;
+      try { obj = JSON.parse(text); } catch (e) { throw new Error('данные синхронизации повреждены'); }
+      let envText = text, at = Number(obj && obj.t) || 0;
+      if (obj && obj.av === 2 && obj.n > 0) {
+        if (!Number.isInteger(obj.n) || obj.n < 1 || obj.n > 60) throw new Error('данные синхронизации повреждены');
+        const parts = [];
+        for (let i = 0; i < obj.n; i++) parts.push(await cloudTextRead(code + '-c' + (i + 1)));
+        envText = parts.join('');
+        if (obj.len && envText.length !== obj.len) throw new Error('данные синхронизации неполные');
+        if (obj.h && cloudHash(envText) !== obj.h) throw new Error('данные синхронизации повреждены');
+        at = Math.max(at, Number(obj.at) || 0);
+        try { at = Math.max(at, Number(JSON.parse(envText).t) || 0); } catch (e) {}
+      }
+      cands.push({ i: 0, env: envText, at });
+    } catch (e) { if (!firstErr) firstErr = e; }
+  })());
+  CLOUD_MQTT.forEach((broker, idx) => jobs.push((async () => {
+    try {
+      const payload = await mqttOp(broker, { type:'read', topic: CLOUD_TOPIC_PREFIX + code }, idx === 0 ? 5000 : 4500);
+      anyOk = true;
+      if (!payload) return;
+      let obj = null; try { obj = JSON.parse(payload); } catch (e) { return; }
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj) || obj.av === 2) return;
+      cands.push({ i: idx + 1, env: payload, at: Number(obj.t) || 0 });
+    } catch (e) { if (!firstErr) firstErr = e; }
+  })()));
+  await Promise.all(jobs);
+  if (!cands.length) {
+    if (!anyOk && firstErr) throw firstErr;
+    return null;
   }
-  const chunks = [];
-  for (let i = 0; i < env.length; i += CLOUD_CHUNK) chunks.push(env.slice(i, i + CLOUD_CHUNK));
-  for (let i = 0; i < chunks.length; i++) await cloudTextWrite(code + '-c' + (i + 1), chunks[i]);
-  await cloudTextWrite(code, JSON.stringify({ av:2, n:chunks.length, len:env.length, h:cloudHash(env), at:Date.now() }));
+  cands.sort((a, b) => (b.at - a.at) || (a.i - b.i));
+  const key = isAcc ? await accountCryptoKey(cfg) : await codeCryptoKey(code).catch(() => null);
+  let lastErr = null;
+  for (const c of cands) {
+    let obj = null; try { obj = JSON.parse(c.env); } catch (e) { continue; }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) continue;
+    if (isAcc && !isSaltB64(obj.s)) {
+      if (!lastErr) { lastErr = new Error('данные аккаунта повреждены'); lastErr.code = 'corrupt'; }
+      continue;
+    }
+    try {
+      const data = await cloudDecrypt(c.env, key, isAcc);
+      if (data && typeof data === 'object') return data;
+    } catch (e) {
+      lastErr = new Error(isAcc ? 'Неверный логин или пароль' : 'данные синхронизации повреждены');
+      lastErr.code = isAcc ? 'wrong_password' : 'corrupt';
+    }
+  }
+  throw lastErr || Object.assign(new Error(isAcc ? 'Неверный логин или пароль' : 'данные синхронизации повреждены'), { code: isAcc ? 'wrong_password' : 'corrupt' });
+}
+async function cloudUploadRemote(cfg, payload) {
+  const isAcc = cfg.kind === 'account';
+  const code = cfg.code;
+  const at = Date.now();
+  let env;
+  if (isAcc) {
+    if (!cfg.salt || typeof cfg.salt !== 'string') throw new Error('данные аккаунта повреждены — войдите заново');
+    env = await cloudEncrypt(payload, await accountCryptoKey(cfg), cfg.salt);
+  } else {
+    try { env = await cloudEncrypt(payload, await codeCryptoKey(code), null); }
+    catch (e) { env = JSON.stringify({ v:1, e:0, data: payload }); }
+  }
+  env = env.replace(/\}$/, ',"t":' + at + '}');
+  const useMqtt = env.length <= CLOUD_MQTT_MAX;
+  const errs = [];
+  const jobs = [];
+  jobs.push((async () => {
+    try {
+      if (env.length <= 9000) { await cloudTextWrite(code, env); return; }
+      const chunks = [];
+      for (let i = 0; i < env.length; i += CLOUD_CHUNK) chunks.push(env.slice(i, i + CLOUD_CHUNK));
+      if (chunks.length > 60) throw new Error('коллекция слишком большая для синхронизации');
+      for (let i = 0; i < chunks.length; i++) await cloudTextWrite(code + '-c' + (i + 1), chunks[i]);
+      const head = { av:2, n:chunks.length, len:env.length, h:cloudHash(env), at };
+      if (isAcc) head.s = cfg.salt;
+      await cloudTextWrite(code, JSON.stringify(head));
+    } catch (e) { errs.push(e); }
+  })());
+  if (useMqtt) {
+    CLOUD_MQTT.forEach((broker) => jobs.push((async () => {
+      try { await mqttOp(broker, { type:'write', topic: CLOUD_TOPIC_PREFIX + code, payload: env }, 7000); }
+      catch (e) { errs.push(e); }
+    })()));
+  }
+  await Promise.all(jobs);
+  const total = 1 + (useMqtt ? CLOUD_MQTT.length : 0);
+  if (errs.length >= total) throw (errs[0] || new Error('не удалось сохранить данные в облако'));
 }
 function cloudCanon(v) {
   if (Array.isArray(v)) return '[' + v.map(cloudCanon).join(',') + ']';
@@ -8164,32 +8437,59 @@ function cloudCanon(v) {
 function cloudPayloadSig(p) {
   return cloudCanon({ lib:(p && p.lib) || {}, progress:(p && p.progress) || {}, recent:(p && p.recent) || [], recentAt:(p && p.recentAt) || 0 });
 }
-async function cloudSyncNow(opts = {}) {
+function cloudStatus(text, isErr) {
   const cfg = cloudCfg();
-  if (!cfg) { if (!opts.silent) { cloudSetStatus('Сначала создайте или вставьте код синхронизации.', true); toast('Нет кода синхронизации', 'err'); } return false; }
+  if (cfg && cfg.kind === 'account') accountSetStatus(text, isErr);
+  else cloudSetStatus(text, isErr);
+}
+async function cloudSyncNow(opts = {}) {
+  const cfg = opts.cfg || cloudCfg();
+  if (!cfg) { if (!opts.silent) { cloudSetStatus('Сначала создайте аккаунт или код синхронизации.', true); toast('Синхронизация не настроена', 'err'); } return false; }
   if (cloudSyncing) { cloudQueued = true; return false; }
   cloudSyncing = true;
-  cloudSetStatus('Синхронизация…');
+  const isAcc = cfg.kind === 'account';
+  cloudStatus('Синхронизация…');
   try {
     let remote = null;
     let fetchErr = null;
-    try { remote = await cloudFetchRemote(cfg.code); } catch (e) { if (opts.needRemote) throw e; fetchErr = e; }
+    if (!opts.skipPull) { try { remote = await cloudFetchRemote(cfg); } catch (e) { if (opts.needRemote) throw e; fetchErr = e; } }
+    if (isAcc && opts.needRemote && !remote && !fetchErr) {
+      const e = new Error('Аккаунт не найден — проверьте логин или нажмите «Создать аккаунт»');
+      e.code = 'not_found';
+      throw e;
+    }
     if (remote && typeof remote === 'object') applySyncPayload(remote);
     const payload = buildSyncPayload();
     const same = remote && typeof remote === 'object' && !fetchErr && cloudPayloadSig(remote) === cloudPayloadSig(payload);
-    if (!same) await cloudUploadRemote(cfg.code, payload);
-    const cfg2 = cloudCfg() || saveCloudCfg(cfg.code);
-    cfg2.lastSyncAt = Date.now();
-    store.write(CLOUD_KEY, cfg2);
+    if (!same) await cloudUploadRemote(cfg, payload);
+    const stored = cloudCfg();
+    const target = (stored && stored.code === cfg.code) ? stored : cfg;
+    target.lastSyncAt = Date.now();
+    if (isAcc && cfg.salt) target.salt = cfg.salt;
+    store.write(CLOUD_KEY, target);
     cloudLastError = '';
     if (typeof renderGrid === 'function' && (state.view === 'home' || state.view === 'favorites' || state.view === 'watched')) renderGrid();
     const parts = [Object.keys(payload.lib || {}).length + ' в коллекции', Object.keys(payload.progress || {}).length + ' с прогрессом'];
-    cloudSetStatus('Синхронизировано в ' + new Date(cfg2.lastSyncAt).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) + ' · ' + parts.join(' · ') + '.' + (fetchErr ? ' (не удалось прочитать чужие изменения — отправлены только ваши)' : ''));
-    if (!opts.silent) toast('Синхронизация завершена');
+    cloudStatus('Синхронизировано в ' + new Date(target.lastSyncAt).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) + ' · ' + parts.join(' · ') + '.' + (fetchErr ? ' (не удалось прочитать чужие изменения — отправлены только ваши)' : ''));
+    if (isAcc) updateAccountSummary();
+    if (!opts.silent) toast(isAcc ? 'Коллекция синхронизирована' : 'Синхронизация завершена');
     return true;
   } catch (e) {
-    const msg = e && e.name === 'AbortError' ? 'сервер не отвечает' : (e && e.message ? e.message : 'ошибка сети');
-    cloudSetStatus('Не удалось синхронизировать: ' + msg, true);
+    const keyMissing = !!(e && e.code === 'key_missing');
+    const msg = keyMissing ? e.message
+      : e && e.name === 'AbortError' ? 'сервер не отвечает'
+      : (e && e.message ? e.message : 'ошибка сети');
+    if (keyMissing) {
+      // The device key is gone (cleared site data / new browser profile): return
+      // to the login form instead of leaving a session that can never sync.
+      accountKeyCache = null;
+      dropCloudCfg();
+      renderAccountUI();
+      accountSetStatus('Не удалось синхронизировать: ' + msg, true);
+      if (!opts.silent) toast('Не удалось синхронизировать: ' + msg, 'err');
+      return false;
+    }
+    cloudStatus('Не удалось синхронизировать: ' + msg, true);
     if (!opts.silent) toast('Не удалось синхронизировать: ' + msg, 'err');
     return false;
   } finally {
@@ -8204,10 +8504,174 @@ function cloudTouch() {
 }
 function initCloudSync() {
   renderCloudUI();
+  renderAccountUI();
   if (cloudCfg()) setTimeout(() => { if (cloudCfg()) cloudSyncNow({ silent: true }); }, 1500);
   setInterval(() => { if (cloudCfg() && !document.hidden) cloudSyncNow({ silent: true }); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cloudCfg()) cloudSyncNow({ silent: true }); });
   window.addEventListener('online', () => { if (cloudCfg()) cloudSyncNow({ silent: true }); });
+}
+
+// ── Aniverse ID: account = login + password, synced through the encrypted cloud room ──
+const ACC_LOGIN_RE = /^[A-Za-z0-9_.-]{3,32}$/;
+async function accountRoomKey(login) {
+  const norm = String(login || '').trim().toLowerCase();
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('aniverse-account-v2:' + norm));
+  const bytes = new Uint8Array(buf);
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  let id = '';
+  for (let i = 0; i < 24; i++) id += alphabet[bytes[i] % alphabet.length];
+  return 'acc-' + id;
+}
+function accountSetStatus(text, isErr) {
+  cloudLastError = isErr ? (text || '') : '';
+  const el = $('#accStatus');
+  if (el) { el.textContent = text || ''; el.classList.toggle('err', !!isErr); }
+}
+function updateAccountSummary() {
+  const cfg = cloudCfg();
+  const who = $('#accWho');
+  const sum = $('#accSummary');
+  if (!cfg || cfg.kind !== 'account') return;
+  if (who) who.textContent = 'Аккаунт: ' + cfg.login;
+  if (sum) {
+    const when = cfg.lastSyncAt ? new Date(cfg.lastSyncAt).toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : 'ещё не синхронизировано';
+    sum.textContent = 'Коллекция синхронизируется автоматически. Последняя синхронизация: ' + when + '.';
+  }
+}
+function renderAccountUI() {
+  const cfg = cloudCfg();
+  const isAcc = !!(cfg && cfg.kind === 'account');
+  const form = $('#accForm');
+  const logged = $('#accLogged');
+  if (form) form.hidden = isAcc;
+  if (logged) logged.hidden = !isAcc;
+  const loginEl = $('#accLogin');
+  if (loginEl && isAcc && !loginEl.value && document.activeElement !== loginEl) loginEl.value = cfg.login;
+  if (isAcc) {
+    updateAccountSummary();
+    if (!cloudLastError) {
+      const when = cfg.lastSyncAt ? (' · ' + new Date(cfg.lastSyncAt).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' })) : '';
+      accountSetStatus('Вы вошли. Синхронизация активна' + when + '.', false);
+    }
+  } else if (!cloudLastError) {
+    accountSetStatus(cfg ? 'Сейчас включена синхронизация по коду — вход в аккаунт заменит её.' : 'Войдите на обоих устройствах — коллекция объединится автоматически.', false);
+  }
+}
+let syncCloudMode = 'account';
+function syncMode(name) {
+  const isAccount = name !== 'code';
+  syncCloudMode = isAccount ? 'account' : 'code';
+  $$('.sync-mode button').forEach(b => {
+    const on = b.dataset.sync === 'tab-' + syncCloudMode;
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const a = $('#syncAccountPane');
+  const c = $('#syncCodePane');
+  if (a) a.hidden = !isAccount;
+  if (c) c.hidden = isAccount;
+}
+async function accountAuth(mode) {
+  const loginEl = $('#accLogin');
+  const passEl = $('#accPass');
+  const loginRaw = String(loginEl && loginEl.value || '').trim();
+  const pass = String(passEl && passEl.value || '');
+  const login = loginRaw.toLowerCase();
+  if (!ACC_LOGIN_RE.test(loginRaw)) { accountSetStatus('Логин: 3–32 символа — латиница, цифры, точка, дефис или подчёркивание.', true); return; }
+  if (pass.length < 6) { accountSetStatus('Пароль — минимум 6 символов, лучше 10+.', true); return; }
+  if (pass.length > 128) { accountSetStatus('Слишком длинный пароль (максимум 128 символов).', true); return; }
+  let btn = $('[data-sync="acc-' + (mode === 'register' ? 'register' : 'login') + '"]');
+  if (btn) btn.disabled = true;
+  const prev = cloudCfg();
+  try {
+    const code = await accountRoomKey(login);
+    accountSetStatus('Сервер…', false);
+    let head = null;
+    try { head = await cloudReadHead(code); }
+    catch (e) { accountSetStatus('Сервер не отвечает: ' + (e && e.message ? e.message : 'ошибка сети'), true); return; }
+    const restorePrev = () => {
+      accountKeyCache = null;
+      if (prev) store.write(CLOUD_KEY, prev); else dropCloudCfg();
+      renderAccountUI();
+    };
+    if (mode === 'register') {
+      if (head.found) { accountSetStatus('Этот логин уже занят — нажмите «Войти» или выберите другой.', true); return; }
+      const salt = bytesToB64(crypto.getRandomValues(new Uint8Array(16)));
+      const key = await deriveSyncKey(pass, b64ToBytes(salt));
+      accountKeyCache = { login, key };
+      saveCloudCfg(code, { kind:'account', login, salt });
+      renderAccountUI();
+      accountSetStatus('Создаём аккаунт и отправляем коллекцию…', false);
+      const ok = await cloudSyncNow({ silent:true, needRemote:false, skipPull:true, cfg: cloudCfg() });
+      if (ok) {
+        const saved = await accountKeyStore(login, key);
+        if (saved) {
+          if (passEl) passEl.value = '';
+        } else {
+          // IndexedDB unavailable (rare, e.g. storage disabled): keep the old
+          // password-backed config so the next visit can still unlock the room.
+          const c = store.read(CLOUD_KEY, null);
+          if (c && c.kind === 'account' && c.login === login) { c.secret = pass; store.write(CLOUD_KEY, c); }
+        }
+        cloudLastError = '';
+        renderAccountUI();
+        toast('Аккаунт создан — коллекция в облаке');
+      } else {
+        const msg = cloudLastError || 'Не удалось создать аккаунт';
+        restorePrev();
+        accountSetStatus(msg, true);
+        toast(msg, 'err');
+      }
+      return;
+    }
+    if (!head.found) { accountSetStatus('Аккаунт не найден. Проверьте логин или нажмите «Создать аккаунт».', true); return; }
+    if (!isSaltB64(head.salt)) {
+      accountSetStatus('Данные аккаунта на сервере повреждены — создать его заново с этим логином нельзя.', true);
+      return;
+    }
+    const salt = head.salt;
+    const key = await deriveSyncKey(pass, b64ToBytes(salt));
+    accountKeyCache = { login, key };
+    saveCloudCfg(code, { kind:'account', login, salt });
+    renderAccountUI();
+    accountSetStatus('Проверяем пароль и синхронизируем…', false);
+    const ok = await cloudSyncNow({ silent:true, needRemote:true, cfg: cloudCfg() });
+    if (ok) {
+      const saved = await accountKeyStore(login, key);
+      if (saved) {
+        if (passEl) passEl.value = '';
+      } else {
+        const c = store.read(CLOUD_KEY, null);
+        if (c && c.kind === 'account' && c.login === login) { c.secret = pass; store.write(CLOUD_KEY, c); }
+      }
+      cloudLastError = '';
+      renderAccountUI();
+      toast('Вход выполнен — коллекция синхронизирована');
+    } else {
+      const msg = cloudLastError || 'Не удалось войти';
+      restorePrev();
+      accountSetStatus(msg, true);
+      toast(msg, 'err');
+    }
+  } finally {
+    btn = $('[data-sync="acc-' + (mode === 'register' ? 'register' : 'login') + '"]');
+    if (btn) btn.disabled = false;
+  }
+}
+function accountLogout() {
+  const cfg = cloudCfg();
+  if (cfg && cfg.kind === 'account') accountKeyDelete(cfg.login);
+  accountKeyCache = null;
+  if (cloudPushTimer) { clearTimeout(cloudPushTimer); cloudPushTimer = null; }
+  dropCloudCfg();
+  cloudLastError = '';
+  const passEl = $('#accPass');
+  if (passEl) passEl.value = '';
+  const loginEl = $('#accLogin');
+  if (loginEl) loginEl.value = '';
+  renderAccountUI();
+  renderCloudUI();
+  toast('Вы вышли из аккаунта');
 }
 function setSyncStatus(text, isErr) {
   const el = $('#syncStatus');
@@ -8215,24 +8679,6 @@ function setSyncStatus(text, isErr) {
   el.textContent = text || '';
   el.classList.toggle('err', !!isErr);
 }
-function renderSyncUI() {
-  const session = sbSession();
-  const auth = $('#syncAuth');
-  const logged = $('#syncLogged');
-  if (!auth || !logged) return;
-  auth.hidden = !!session;
-  logged.hidden = !session;
-  if (session && $('#sbWho')) $('#sbWho').textContent = session.email || 'аккаунт';
-}
-function syncMode(name) {
-  const isAccount = name === 'account';
-  $$('.sync-mode button').forEach(b => b.classList.toggle('is-on', b.dataset.sync === 'tab-' + name));
-  const a = $('#syncAccountPane');
-  const c = $('#syncCodePane');
-  if (a) a.hidden = !isAccount;
-  if (c) c.hidden = isAccount;
-}
-
 function showSrcHint(html, kind = 'warn', ms = 0) {
   const el = $('#srcHint');
   if (!el) return;
@@ -8407,7 +8853,11 @@ function updMarkdown(text) {
   const inline = (s) => esc(s)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, url) => {
+      // Only web links: javascript:/data: targets from release notes are dropped.
+      const href = /^https?:\/\//i.test(url) ? url : '#';
+      return `<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    });
   const out = [];
   let inUl = false;
   const closeUl = () => { if (inUl) { out.push('</ul>'); inUl = false; } };
@@ -9875,7 +10325,10 @@ function openSync() {
   setSyncStatus('');
   updateSettingsUI();
   refreshDesktopUI();
+  cloudLastError = '';
+  renderAccountUI();
   renderCloudUI();
+  syncMode(cloudCfg() && cloudCfg().kind === 'code' ? 'code' : syncCloudMode);
   if (settings.shikimori) probeAniList();
   setTimeout(() => { const close = $('.sync-close', o); if (close) close.focus({ preventScroll: true }); }, 40);
 }
@@ -9916,6 +10369,12 @@ document.addEventListener('click', async (e) => {
   const act = btn.dataset.sync;
   if (act === 'open') return openSync();
   if (act === 'close') return closeSync();
+  if (act === 'tab-account') { syncCloudMode = 'account'; syncMode('account'); return; }
+  if (act === 'tab-code') { syncCloudMode = 'code'; syncMode('code'); return; }
+  if (act === 'acc-login') { accountAuth('login'); return; }
+  if (act === 'acc-register') { accountAuth('register'); return; }
+  if (act === 'acc-sync') { cloudSyncNow({ silent: false, needRemote: true }); return; }
+  if (act === 'acc-logout') { accountLogout(); return; }
   if (act === 'cloud-create') {
     const btn = e.target.closest('button');
     if (btn) btn.disabled = true;
@@ -9954,10 +10413,14 @@ document.addEventListener('click', async (e) => {
   }
   if (act === 'cloud-off') {
     if (cloudPushTimer) { clearTimeout(cloudPushTimer); cloudPushTimer = null; }
+    const offCfg = cloudCfg();
+    if (offCfg && offCfg.kind === 'account') accountKeyDelete(offCfg.login);
+    accountKeyCache = null;
     dropCloudCfg();
     const inp = $('#cloudCodeInput'); if (inp) inp.value = '';
     cloudLastError = '';
     cloudSetStatus('Синхронизация отключена на этом устройстве.');
+    renderAccountUI();
     toast('Синхронизация отключена');
     return;
   }
@@ -9985,6 +10448,16 @@ document.addEventListener('click', async (e) => {
     if (input) input.click();
     return;
   }
+});
+
+['#accLogin', '#accPass'].forEach(sel => {
+  const el = $(sel);
+  if (!el) return;
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    accountAuth('login');
+  });
 });
 
 const importInputEl = $('#importInput');

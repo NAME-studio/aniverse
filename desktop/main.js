@@ -93,8 +93,29 @@ function mimeFor(file) {
   return 'application/octet-stream';
 }
 
+// Content-Security-Policy for the desktop shell (app://). Inline script/style is
+// still needed because the core is a single self-contained HTML file; everything
+// else is locked to the app itself, the catalogue/player/kinobox hosts and HTTPS.
+// object-src/base-uri/form-action are 'none' so injected markup cannot load plugins
+// or redirect forms, and frame-ancestors blocks the shell from being embedded.
+const APP_CSP = [
+  "default-src 'self' app:",
+  "script-src 'self' app: 'unsafe-inline' blob: https://gimobrimo.cfd https://gimobrimo.lol",
+  "worker-src 'self' app: blob:",
+  "style-src 'self' app: 'unsafe-inline' https://gimobrimo.cfd https://gimobrimo.lol",
+  "img-src 'self' app: data: blob: https:",
+  "media-src 'self' app: data: blob: https: http://127.0.0.1:* http://localhost:*",
+  "font-src 'self' app: data: https:",
+  "connect-src 'self' app: https: http://127.0.0.1:* http://localhost:* ws: wss:",
+  "frame-src https: http://127.0.0.1:* http://localhost:*",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'"
+].join('; ');
+
 function registerAppProtocol() {
-  protocol.handle(APP_SCHEME, (request) => {
+  protocol.handle(APP_SCHEME, async (request) => {
     try {
       const url = new URL(request.url);
       if (url.host !== APP_HOST) return new Response('Not Found', { status: 404 });
@@ -107,7 +128,12 @@ function registerAppProtocol() {
       if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
         return new Response('Not Found', { status: 404 });
       }
-      return net.fetch(pathToFileURL(target).toString());
+      const res = await net.fetch(pathToFileURL(target).toString());
+      const headers = new Headers(res.headers);
+      headers.set('X-Content-Type-Options', 'nosniff');
+      headers.set('Referrer-Policy', 'no-referrer');
+      if (/\.html?$/i.test(target)) headers.set('Content-Security-Policy', APP_CSP);
+      return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
     } catch {
       return new Response('Error', { status: 500 });
     }
@@ -1406,7 +1432,14 @@ function registerIpc() {
 
   ipcMain.handle('update:download', async (event, payload) => {
     const url = String(payload && payload.url || '');
-    if (!/^https:\/\//i.test(url)) return { ok: false, error: 'bad_url' };
+    // Updates may only come from this repository's GitHub release assets.
+    let updateUrlOk = false;
+    try {
+      const u = new URL(url);
+      updateUrlOk = u.protocol === 'https:' && /^github\.com$/i.test(u.hostname)
+        && /^\/NAME-studio\/aniverse\/releases\/download\//i.test(u.pathname);
+    } catch {}
+    if (!updateUrlOk) return { ok: false, error: 'bad_url' };
     const rawName = String(payload && payload.name || 'Aniverse-Setup.exe');
     const fileName = safeName(rawName, 120).replace(/\s+/g, '-').replace(/[^A-Za-z0-9._-]/g, '_');
     const finalName = /\.exe$/i.test(fileName) ? fileName : fileName + '.exe';
