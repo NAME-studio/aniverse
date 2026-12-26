@@ -377,6 +377,13 @@ async function fetchLatestRelease() {
 const smokeNet = [];
 function setupWebRequest() {
   const ses = session.defaultSession;
+  // Security baseline for store distribution: the renderer never needs camera,
+  // microphone, geolocation, notifications, MIDI, USB/serial or HID access.
+  try {
+    const allowed = new Set(['fullscreen', 'clipboard-sanitized-write']);
+    ses.setPermissionRequestHandler((_wc, permission, callback) => callback(allowed.has(permission)));
+    ses.setPermissionCheckHandler((_wc, permission) => allowed.has(permission));
+  } catch {}
   if (process.env.ANIVERSE_SMOKE === '1') {
     ses.webRequest.onCompleted({ urls: ['<all_urls>'] }, (details) => {
       const u = String(details.url || '');
@@ -1474,10 +1481,16 @@ function registerIpc() {
 
   ipcMain.handle('library:open-file', async (_event, filePath) => {
     const root = await ensureLibraryDir();
+    const rootReal = await fsp.realpath(root).catch(() => root);
     let target = path.resolve(String(filePath || ''));
     if (!target.startsWith(root + path.sep)) target = path.resolve(root, String(filePath || ''));
     if (!target.startsWith(root + path.sep) || !fs.existsSync(target)) return { ok: false, error: 'Файл не найден' };
-    const err = await shell.openPath(target);
+    const real = await fsp.realpath(target).catch(() => '');
+    if (!real || !real.startsWith(rootReal + path.sep)) return { ok: false, error: 'Путь вне библиотеки' };
+    const ext = path.extname(real).toLowerCase();
+    // Only media files are handed to the OS shell (never .exe/.bat/.lnk or library metadata).
+    if (!VIDEO_EXT.has(ext) && !/^\.(srt|ass|ssa|vtt|sub)$/i.test(ext)) return { ok: false, error: 'Неподдерживаемый тип файла' };
+    const err = await shell.openPath(real);
     return { ok: !err, error: err || '' };
   });
 
@@ -1651,7 +1664,14 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      nodeIntegrationInSubFrames: false,
+      nodeIntegrationInWorker: false,
       sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false,
+      navigateOnDragDrop: false,
+      safeDialogs: true,
       spellcheck: false,
       backgroundThrottling: false
     }
@@ -1989,6 +2009,11 @@ function createWindow() {
       const parsed = new URL(url);
       if (/^https?:$/i.test(parsed.protocol)) shell.openExternal(parsed.toString());
     } catch {}
+  });
+
+  mainWindow.webContents.on('will-redirect', (event, url) => {
+    if (url.startsWith(`${APP_SCHEME}://${APP_HOST}/`)) return;
+    event.preventDefault();
   });
 
   mainWindow.webContents.on('will-attach-webview', (event) => event.preventDefault());
