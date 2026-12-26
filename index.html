@@ -297,7 +297,7 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 .icon-btn:hover{background:rgba(139,92,246,.8);border-color:rgba(200,170,255,.7)}
 .icon-btn[aria-pressed="true"]{color:#ffd3e4;background:rgba(240,66,139,.78);border-color:rgba(255,170,205,.8)}
 .card .icon-btn[data-act="done"][aria-pressed="true"]{color:#c8fff2;background:rgba(20,184,166,.75);border-color:rgba(120,240,220,.75)}
-.card-progress{position:absolute;left:0;right:0;bottom:0;height:4px;z-index:2;background:rgba(0,0,0,.5)}
+.card-progress{position:absolute;left:0;right:0;bottom:0;height:4px;z-index:2;background:rgba(0,0,0,.5);pointer-events:none}
 .card-progress i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--pink));box-shadow:0 0 10px rgba(240,66,139,.8);transition:width .3s}
 .card.is-done .card-progress i{background:linear-gradient(90deg,#10b981,#38e1d6)}
 .card-body{padding:10px 2px 0;min-width:0}
@@ -1956,7 +1956,7 @@ body::after{opacity:.32;background-size:22px 22px}
 .poster{
   position:relative;aspect-ratio:2/3;border-radius:18px !important;overflow:hidden;background:#111222;
   border:1px solid rgba(255,255,255,.08);box-shadow:0 22px 44px -30px rgba(0,0,0,.96);
-  transition:box-shadow .3s,border-color .3s;isolation:isolate;
+  transition:box-shadow .3s,border-color .3s;
 }
 .card:hover .poster{
   border-color:rgba(255,255,255,.2);
@@ -2014,7 +2014,7 @@ body::after{opacity:.32;background-size:22px 22px}
 .card:hover .card-title{color:#fff}
 .card-sub{font-size:11.5px;color:var(--dim);margin-top:5px;letter-spacing:.02em}
 .card-hit{border-radius:18px}
-.card-progress{position:absolute;left:0;right:0;bottom:0;height:3px;z-index:2;background:rgba(0,0,0,.45);border-radius:0 0 18px 18px;overflow:hidden}
+.card-progress{position:absolute;left:0;right:0;bottom:0;height:3px;z-index:2;background:rgba(0,0,0,.45);border-radius:0 0 18px 18px;overflow:hidden;pointer-events:none}
 .card-progress i{background:linear-gradient(90deg,var(--gold),var(--pink));box-shadow:none}
 .card.is-done .card-progress i{background:linear-gradient(90deg,#10b981,#3ee0d2)}
 .skeleton .poster,.skeleton .line{background:linear-gradient(100deg,#111222 25%,#1c1d33 37%,#111222 63%);background-size:400% 100%}
@@ -3305,7 +3305,13 @@ const stripHtml = (html) => String(html || '')
   .replace(/\[\/?(?:manga|anime|character|person|studio|genre|ranobe|ln|light\s*novel)(?:=[^\]]*)?\]/gi, '')
   .replace(/\[[a-zа-я][a-zа-я0-9_-]{0,20}(?:=[^\]]*)?\]/gi, '')
   .replace(/\[\/[a-zа-я][a-zа-я0-9_-]{0,20}\]/gi, '')
-  .replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  .replace(/&nbsp;/g, ' ')
+  .replace(/&quot;/g, '"').replace(/&#0?39;|&#x27;|&apos;/g, "'")
+  .replace(/&laquo;/g, '«').replace(/&raquo;/g, '»').replace(/&mdash;/g, '—').replace(/&ndash;/g, '–').replace(/&hellip;/g, '…')
+  .replace(/&lsquo;|&ldquo;/g, '“').replace(/&rsquo;|&rdquo;/g, '”')
+  .replace(/&#(\d{1,7});/g, (m, n) => { const c = Number(n); return c > 31 && c < 0x110000 ? String.fromCodePoint(c) : m; })
+  .replace(/&#x([0-9a-f]{1,6});/gi, (m, n) => { const c = parseInt(n, 16); return c > 31 && c < 0x110000 ? String.fromCodePoint(c) : m; })
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
   .replace(/[ \t]{2,}/g, ' ')
   .replace(/\n{3,}/g, '\n\n')
   .trim();
@@ -3862,7 +3868,7 @@ function updateModalDetails() {
   const m = state.modal.media;
   const seasonNo = isSeriesPart(m) ? (seasonNumberMap(modalGroupMembers()).get(m.id) || 0) : 0;
   const title = $('.sheet-title', sheet);
-  if (title) title.textContent = isSeriesPart(m) ? baseTitleOf(m) : titleOf(m);
+  if (title) title.textContent = partHeadingFor(m);
   const alt = $('.sheet-alt', sheet);
   const altText = altTitleOf(m);
   if (alt) { alt.textContent = altText; alt.hidden = !altText; }
@@ -3900,7 +3906,7 @@ function updateModalDetails() {
   if (wrap) wrap.innerHTML = partsHTMLFor(m);
   updatePlayerMeta();
   const playerEl = $('#player-container');
-  if (playerEl && !state.modal.editingKp) playerEl.dataset.title = isSeriesPart(m) ? baseTitleOf(m) : titleOf(m);
+  if (playerEl && !state.modal.editingKp) playerEl.dataset.title = partHeadingFor(m);
 }
 function applyLocalizationToModal() { updateModalDetails(); }
 
@@ -4004,9 +4010,7 @@ async function ensureDescription(m) {
           const sr = await fetchT(SHIKI_API + '/animes/' + mal, { headers:{ Accept:'application/json' } }, 5000);
           if (sr.ok) {
             const sj = await sr.json();
-            let d = String(sj.description || '');
-            d = d.replace(/\[(?:character|url|quote|spoiler)[^\]]*\]/gi, '').replace(/\[\/[^\]]*\]/g, '');
-            const cleaned = stripHtml(d);
+            const cleaned = cleanShikiDesc(sj.description);
             if (cleaned && cleaned.length > 40) text = cleaned;
           }
         } catch (e) {}
@@ -4094,7 +4098,9 @@ function isFranchiseEdge(edge) {
   if (!node || node.type !== 'ANIME' || !SEASON_FORMATS.includes(node.format)) return false;
   const rt = edge.relationType;
   if (rt === 'PREQUEL' || rt === 'SEQUEL' || rt === 'SUMMARY') return true;
-  if ((rt === 'ALTERNATIVE' || rt === 'PARENT' || rt === 'FULL_STORY') && node.format === 'MOVIE') return true;
+  // Spin-offs, side stories, alternative retellings and parent stories belong to the
+  // same franchise card too — no matter whether they are films, OVA/ONA or TV shorts.
+  if (rt === 'ALTERNATIVE' || rt === 'PARENT' || rt === 'FULL_STORY' || rt === 'SIDE_STORY' || rt === 'SPIN_OFF') return true;
   return false;
 }
 function indexFranchise(list) {
@@ -4335,6 +4341,7 @@ const LIST_FIELDS = `${MEDIA_FIELDS} relations{edges{relationType node{id type f
 // (the hero query drops from ~186 KB to ~74 KB, the home bundle from ~370 KB to ~107 KB).
 const CARD_FIELDS = `id idMal title{romaji english} coverImage{extraLarge large medium} genres isAdult episodes format seasonYear averageScore popularity status`;
 const HERO_FIELDS = `id idMal title{romaji english native} coverImage{extraLarge large medium} bannerImage genres isAdult episodes format seasonYear averageScore popularity status description`;
+const HOME_CARD_FIELDS = CARD_FIELDS + ' relations{edges{relationType node{id type format}}}';
 function listRequest(v) {
   const defs = ['$page:Int', '$perPage:Int', '$sort:[MediaSort]'];
   const args = ['type:ANIME', 'sort:$sort'];
@@ -4557,8 +4564,13 @@ function cleanShikiDesc(raw) {
   return stripHtml(String(raw || '')
     .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (m, a, b) => b || a)
     .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '$1')
-    .replace(/\[(?:character|url|quote|spoiler)[^\]]*\]/gi, '')
-    .replace(/\[\/[^\]]*\]/g, '')
+    // BBCode: drop the tags but keep the text (Shikimori wraps quotes in [b], links in [anime=…] / [url=…])
+    .replace(/\[(?:b|i|u|s|spoiler|quote|cut|center|left|right|justify|list)\]/gi, '')
+    .replace(/\[\/(?:b|i|u|s|spoiler|quote|cut|center|left|right|justify|list)\]/gi, '')
+    .replace(/\[(?:anime|manga|ranobe|character|person|studio|genre|kind|tag|url|quote|spoiler|color|size|font|background)=[^\]]*\]/gi, '')
+    .replace(/\[\/(?:anime|manga|ranobe|character|person|studio|genre|kind|tag|url|color|size|font|background)\]/gi, '')
+    .replace(/\[\*\]/g, '• ')
+    .replace(/\[\/?(?:br|hr|p)\]/gi, ' ')
     .replace(/\[([^\]]+)\]/g, '$1'));
 }
 function shikiPosterOf(p, id) {
@@ -5152,7 +5164,7 @@ async function loadHomeData() {
       freshNew = weeklyPickStable(freshPool, 36, 'home-fresh', prevIds.fresh, prevWeek, week);
     } else {
       // One bundled GraphQL request instead of four queued ones (AniList gap ~700 ms).
-      const homeQ = `query{trending:Page(page:1,perPage:50){media(type:ANIME,sort:TRENDING_DESC){${CARD_FIELDS}}} top:Page(page:1,perPage:20){media(type:ANIME,sort:SCORE_DESC){${CARD_FIELDS}}} freshCur:Page(page:1,perPage:50){media(type:ANIME,sort:POPULARITY_DESC,seasonYear:${yearNow}){${CARD_FIELDS}}} freshPrev:Page(page:1,perPage:50){media(type:ANIME,sort:POPULARITY_DESC,seasonYear:${yearNow - 1}){${CARD_FIELDS}}}}`;
+      const homeQ = `query{trending:Page(page:1,perPage:50){media(type:ANIME,sort:TRENDING_DESC){${HOME_CARD_FIELDS}}} top:Page(page:1,perPage:20){media(type:ANIME,sort:SCORE_DESC){${HOME_CARD_FIELDS}}} freshCur:Page(page:1,perPage:50){media(type:ANIME,sort:POPULARITY_DESC,seasonYear:${yearNow}){${HOME_CARD_FIELDS}}} freshPrev:Page(page:1,perPage:50){media(type:ANIME,sort:POPULARITY_DESC,seasonYear:${yearNow - 1}){${HOME_CARD_FIELDS}}}}`;
       const data = await gql(homeQ, undefined, { priority: 1 });
       if ((state.epoch || 0) !== epoch || (settings.shikimori ? 'shikimori' : 'anilist') !== src) return;
       const pick = k => (data && data[k] && data[k].media) || [];
@@ -5166,6 +5178,7 @@ async function loadHomeData() {
     const top = topNew.length ? topNew : (prev.top || []);
     const fresh = freshNew.length ? freshNew : (prev.fresh || []);
     if (!trending.length && !top.length && !fresh.length) return;
+    try { indexFranchise(trending.concat(top, fresh)); } catch (e) {}
     const partial = !trendingNew.length || !topNew.length || !freshNew.length;
     state.homeData = {
       at: partial && prev.at ? prev.at : Date.now(),
@@ -5230,7 +5243,24 @@ function renderHome() {
   const wantSrc = settings.shikimori ? 'shikimori' : 'anilist';
   const storedLive = state.homeData || {};
   const live = ((storedLive.src || 'anilist') === wantSrc) ? storedLive : {};
-  const groups = buildGroups(filterHentai(state.items || []));
+  // Every franchise is one card: catalog items, hero, home picks and franchise extras
+  // all take part in the union-find, so live shelves never show two seasons/films separately.
+  const liveAll = [];
+  ['trending', 'top', 'fresh'].forEach(k => (Array.isArray(live[k]) ? live[k] : []).forEach(m => {
+    if (m && m.id && isHentaiAllowed(m) && !isPromo(m)) liveAll.push(m);
+  }));
+  try { indexFranchise(liveAll); } catch (e) {}
+  const homePool = [];
+  const homePoolSeen = new Set();
+  [...(state.items || []), ...(state.hero || []), ...liveAll, ...extraMedia.values()].forEach(m => {
+    const id = m && Number(m.id);
+    if (!id || homePoolSeen.has(id)) return;
+    homePoolSeen.add(id);
+    homePool.push(m);
+  });
+  const groups = buildGroups(filterHentai(homePool));
+  const groupByMedia = new Map();
+  groups.forEach(g => { if (g && g.count > 1) g.members.forEach(m => groupByMedia.set(Number(m.id), g)); });
   const hasLive = (live.trending && live.trending.length) || (live.top && live.top.length) || (live.fresh && live.fresh.length);
   if (!groups.length && !hasLive) {
     swapHTML(root, state.offline
@@ -5239,7 +5269,25 @@ function renderHome() {
     return;
   }
   const railBtns = `<div class="sec-actions"><button class="rail-btn" type="button" data-rail-dir="-1" aria-label="Пролистать назад"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button class="rail-btn" type="button" data-rail-dir="1" aria-label="Пролистать вперёд"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>`;
-  const liveEntries = arr => (Array.isArray(arr) ? arr : []).filter(m => m && isHentaiAllowed(m)).map(m => ({ m, group:null }));
+  const liveEntries = arr => {
+    const out = [];
+    const seen = new Set();
+    (Array.isArray(arr) ? arr : []).filter(m => m && isHentaiAllowed(m)).forEach(m => {
+      const g = groupByMedia.get(Number(m.id));
+      if (g) {
+        const key = 'g' + g.key;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({ m: g.rep, group: g });
+      } else {
+        const key = 'm' + m.id;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({ m, group: null });
+      }
+    });
+    return out;
+  };
   const groupEntries = arr => (arr || []).filter(g => g && isHentaiAllowed(g.rep)).map(g => ({ m:g.rep, group:g }));
   const renderEntry = (entry, idx = 0, rank = 0) => entry.group
     ? cardHTML(entry.m, entry.group, { priority: idx < 4, rank })
@@ -5284,7 +5332,10 @@ function renderHome() {
   const scoreVals = statPool.map(m => Number(m.averageScore) || 0).filter(Boolean);
   const avgScore = scoreVals.length ? (scoreVals.reduce((a, b) => a + b, 0) / scoreVals.length / 10).toFixed(1) : '—';
   const totalGenres = Object.keys(genreMap).length;
-  const homeRecent = (recent || []).map(id => mediaById(id)).filter(Boolean).filter(m => isHentaiAllowed(m)).slice(0, 10);
+  const homeRecentSeen = new Set();
+  const homeRecent = (recent || []).map(id => mediaById(id)).filter(Boolean).filter(m => isHentaiAllowed(m))
+    .filter(m => { const root = ufFind(m.id); if (homeRecentSeen.has(root)) return false; homeRecentSeen.add(root); return true; })
+    .slice(0, 10);
   let recentHtml = '';
   if (homeRecent.length) {
     const cards = homeRecent.map(m => {
@@ -5524,7 +5575,10 @@ function renderRecent() {
   const sec = $('#recentSection');
   const row = $('#recentRow');
   if (!sec || !row) return;
-  const items = recent.map(mediaById).filter(Boolean).filter(m => isHentaiAllowed(m)).slice(0, 10);
+  const seenRecentRoots = new Set();
+  const items = recent.map(mediaById).filter(Boolean).filter(m => isHentaiAllowed(m))
+    .filter(m => { const root = ufFind(m.id); if (seenRecentRoots.has(root)) return false; seenRecentRoots.add(root); return true; })
+    .slice(0, 10);
   if (items.length < 1) {
     sec.hidden = true;
     row.innerHTML = '';
@@ -6143,6 +6197,10 @@ function modalGroupMembers() {
   const root = ufFind(state.modal.media.id);
   const members = state.items.filter(x => ufFind(x.id) === root);
   extraMedia.forEach(x => { if (ufFind(x.id) === root && !members.some(m => m.id === x.id)) members.push(x); });
+  const hd = state.homeData;
+  if (hd) ['trending', 'top', 'fresh'].forEach(k => (Array.isArray(hd[k]) ? hd[k] : []).forEach(x => {
+    if (x && x.id && ufFind(x.id) === root && !members.some(m => m.id === x.id)) members.push(x);
+  }));
   if (!members.some(x => x.id === state.modal.media.id)) members.push(state.modal.media);
   return members;
 }
@@ -6216,10 +6274,7 @@ function stripFranchiseBase(full, bases) {
   }
   return '';
 }
-function partsHTMLFor(m) {
-  const parts = sortParts(modalGroupMembers());
-  if (parts.length < 2) return '';
-  const seasonNumbers = seasonNumberMap(parts);
+function buildPartsLayout(m, parts, seasonNumbers) {
   const titleKeyOf = (x) => [x?.title?.romaji, x?.title?.english, x?.title?.native, x?.titleRomaji].filter(Boolean).join(' ')
     .toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, ' ').trim();
   const dedupMap = new Map();
@@ -6290,6 +6345,12 @@ function partsHTMLFor(m) {
     const kb = kindRank[b.format] ?? 4;
     return (ka - kb) || ((a.seasonYear || 9999) - (b.seasonYear || 9999)) || (a.id - b.id);
   });
+  return { ordered, labels, partLabel };
+}
+function partsHTMLFor(m) {
+  const parts = sortParts(modalGroupMembers());
+  if (parts.length < 2) return '';
+  const { ordered, partLabel } = buildPartsLayout(m, parts, seasonNumberMap(parts));
   return `<h3 class="parts-title">Сезоны и фильмы</h3>
         <div class="parts">${ordered.map(x => `<button class="part-item${x.id === m.id ? ' is-current' : ''}" type="button" data-mact="member" data-id="${x.id}" title="${esc(tidyTitle(titleOf(x)))}">
           <span class="part-year">${esc(String(x.seasonYear || '—'))}</span>
@@ -6298,6 +6359,29 @@ function partsHTMLFor(m) {
         </button>`).join('')}</div>`;
 }
 
+// Heading of the open franchise card: shows the selected part (season / film / OVA),
+// so switching parts visibly changes the title together with cover, description and player.
+function partHeadingFor(m) {
+  if (!m) return '';
+  const base = isSeriesPart(m) ? baseTitleOf(m) : titleOf(m);
+  if (!state.modal) return base;
+  let members = [];
+  try { members = modalGroupMembers(); } catch (e) { members = []; }
+  if (!members || members.length < 2) return base;
+  let label = '';
+  try {
+    const layout = buildPartsLayout(m, sortParts(members), seasonNumberMap(members));
+    label = layout.labels.get(m.id) || '';
+  } catch (e) { label = ''; }
+  if (!label) return base;
+  const norm = (v) => String(v || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+  const nb = norm(base), nlbl = norm(label);
+  if (!nlbl || nb.includes(nlbl)) return base;
+  if (isSeriesPart(m)) return base + ' — ' + label;
+  const otherTitles = members.filter(x => x.id !== m.id).map(x => norm(titleOf(x)));
+  if (otherTitles.includes(nb)) return base + ' — ' + label;
+  return base;
+}
 let lastFocused = null;
 
 function seasonFromTitle(t) {
@@ -6440,7 +6524,17 @@ async function mountKodik() {
       clearTimeout(timer);
     }
   };
-  const filterKodik = (list) => list.filter(r => r && r.link && r.type && (!wantType || r.type === wantType));
+  const malId = String(m.idMal || (m.isShikimori ? m.id : '') || '');
+  const filterKodik = (list) => {
+    const ok = list.filter(r => r && r.link && r.type);
+    if (!wantType) return ok;
+    const typed = ok.filter(r => r.type === wantType);
+    if (typed.length) return typed;
+    // Films / OVAs are often stored on Kodik as anime-serial compilations:
+    // accept the exact shikimori_id match rather than losing the player.
+    const byId = malId ? ok.filter(r => String(r.shikimori_id || '') === malId) : [];
+    return byId.length ? byId : [];
+  };
   const body = new URLSearchParams({ token: KODIK_TOKEN, limit: '20', with_episodes: 'true', include_material_data: 'true' });
   if (m.idMal) body.set('shikimori_id', String(m.idMal));
   else body.set('title', isSeriesPart(m) ? baseTitleOf(m) : titleOf(m));
@@ -6502,7 +6596,7 @@ async function mountKodik() {
     }
   }
   let qs = [];
-  if (m.format !== 'MOVIE') {
+  if (m.format !== 'MOVIE' || (pick && pick.type === 'anime-serial')) {
     const seasons = (pick && pick.seasons) || {};
     const keys = Object.keys(seasons).filter(k => /^\d+$/.test(k));
     const catSeason = seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1;
@@ -6547,7 +6641,7 @@ function updatePlayerMeta() {
   const meta = $('.player-meta span', $('#sheet'));
   if (!meta) return;
   const ownKp = kpFor(st.media.id);
-  const kp = ownKp || franchiseKpFor(st.media.id);
+  const kp = ownKp || (st.media.format === 'MOVIE' ? '' : franchiseKpFor(st.media.id));
   const origin = kpIds[st.media.id] ? 'вручную' : (locCache[st.media.id]?.kp ? 'авто' : '');
   if (ownKp) {
     const url = `https://www.kinopoisk.ru/${st.media.format === 'MOVIE' ? 'film' : 'series'}/${kp}/`;
@@ -6640,8 +6734,11 @@ async function mountKinobox() {
   const el = $('#player-container');
   if (!el) return;
   const m = st.media;
-  let kp = kpFor(m.id) || franchiseKpFor(m.id);
+  // A film inside a franchise has its own Kinopoisk id: never reuse the series id
+  // for movies, otherwise Alloha opens another season of the TV show.
+  let kp = kpFor(m.id) || (m.format === 'MOVIE' ? '' : franchiseKpFor(m.id));
   if (!kp) { try { kp = await searchKinopoiskId(m); } catch (e) {} }
+  if (!kp && m.format !== 'MOVIE') kp = franchiseKpFor(m.id);
   if (state.modal !== st) return;
   const isSeries = m.format !== 'MOVIE';
   const seasonNo = isSeries ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : 0;
@@ -6684,8 +6781,9 @@ async function mountFlixcdn() {
   const el = $('#player-container');
   if (!el) return;
   const m = st.media;
-  let kp = kpFor(m.id) || franchiseKpFor(m.id);
+  let kp = kpFor(m.id) || (m.format === 'MOVIE' ? '' : franchiseKpFor(m.id));
   if (!kp) { try { kp = await searchKinopoiskId(m); } catch (e) {} }
+  if (!kp && m.format !== 'MOVIE') kp = franchiseKpFor(m.id);
   if (state.modal !== st) return;
   const isSeries = m.format !== 'MOVIE';
   const seasonNo = isSeries ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : 0;
@@ -6964,6 +7062,12 @@ async function switchPart(id) {
   if (state.modal !== st) return;
   const sheetEl = $('#sheet');
   st.media = m;
+  // A part may only have been available on a fallback player (e.g. a movie missing
+  // on Kodik). Switching to another part starts from the source the user picked.
+  try {
+    const pref = store.read('aniverse.player.v1', 'kodik');
+    playerSource = ['kodik', 'kinobox', 'flixcdn'].includes(pref) ? pref : 'kodik';
+  } catch (e) {}
   st.editingKp = false;
   st.kpMounted = ''; st.kodikResults = null; st.kodikPick = null;
   st.playerFallback = null;
@@ -7249,7 +7353,7 @@ function renderModal() {
   const isDl = !!st.downloaded;
   const dlItems = isDl && st.dlTitle && Array.isArray(st.dlTitle.items) ? st.dlTitle.items : [];
   const seasonNo = !isDl && isSeriesPart(m) ? (seasonNumberMap(modalGroupMembers()).get(m.id) || 0) : 0;
-  const t = isDl ? dlTitleName(st.dlTitle) : (isSeriesPart(m) ? baseTitleOf(m) : titleOf(m));
+  const t = isDl ? dlTitleName(st.dlTitle) : partHeadingFor(m);
   const alt = isDl ? (String(m.title?.romaji || '') + (m.title?.native ? ' · ' + m.title.native : '')).trim() || '' : altTitleOf(m);
   const entry = isDl ? {} : (libEntryFor(m) || {});
   const flagMembers = isDl ? [m] : modalGroupMembers();
@@ -10302,12 +10406,14 @@ document.addEventListener('click', async (e) => {
         else updStatus.textContent = 'Не удалось проверить обновления. Проверьте соединение.';
       }
     } else if (act === 'whats-new') {
+      // "What's new" must always show the release notes, even when the installed
+      // version is already the latest one (updCheck({manual}) would otherwise leave
+      // the dialog in the "you are up to date" state without any notes).
       const res = await updCheck({ manual: true });
       if (res && res.ok) {
         UPD.data = res;
-        UPD.info = { mode: 'new' };
-        UPD.state = res.hasUpdate ? 'idle' : 'uptodate';
-        if (res.hasUpdate) { UPD.info = { mode: 'update' }; UPD.state = 'idle'; }
+        UPD.info = { mode: res.hasUpdate ? 'update' : 'new' };
+        UPD.state = 'idle';
         showUpdateDialog(UPD.info);
       }
     }

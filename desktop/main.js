@@ -313,29 +313,108 @@ function localChangelogNotes(version) {
     const dir = app.isPackaged ? process.resourcesPath : __dirname;
     const candidates = [
       path.join(dir, 'CHANGELOG.md'),
+      path.join(dir, 'app.asar', 'CHANGELOG.md'),
       path.join(dir, 'app', 'CHANGELOG.md'),
       path.join(dir, '..', 'CHANGELOG.md'),
       path.join(__dirname, 'CHANGELOG.md')
     ];
+    let raw = '';
     for (const file of candidates) {
-      if (!fs.existsSync(file)) continue;
-      const raw = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-      const lines = raw.split('\n');
-      const idx = lines.findIndex((l) => /^#\s+/.test(l));
-      if (idx < 0) continue;
-      const head = lines[idx].replace(/^#\s+/, '').trim();
-      const headVer = (/(\d+\.\d+\.\d+)/.exec(head) || [])[1] || '';
-      if (version && headVer && headVer !== String(version)) continue;
-      const body = lines.slice(idx + 1).join('\n').replace(/^([-*])\s+/gm, '• ').trim();
-      if (body) return body;
+      try {
+        if (!fs.existsSync(file)) continue;
+        const text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+        if (/^#\s+/m.test(text)) { raw = text; break; }
+      } catch {}
     }
+    if (!raw) return '';
+    // Split the changelog into "# Aniverse X.Y.Z" sections so we can show exactly
+    // the notes for a requested version, or every newer section when the app
+    // skipped a few releases.
+    const sections = [];
+    let cur = null;
+    for (const line of raw.split('\n')) {
+      const m = /^#\s+(.+)$/.exec(line);
+      if (m) {
+        const title = m[1].trim();
+        cur = { ver: (/(\d+\.\d+\.\d+)/.exec(title) || [])[1] || '', lines: [] };
+        sections.push(cur);
+      } else if (cur) {
+        cur.lines.push(line);
+      }
+    }
+    const clean = (sec) => sec.lines.join('\n').replace(/^([-*])\s+/gm, '• ').trim();
+    if (!sections.length) return '';
+    const want = String(version || '').trim().replace(/^v/i, '');
+    if (want) {
+      const exact = sections.find((s) => s.ver === want);
+      if (exact) return clean(exact);
+      const newer = sections.filter((s) => s.ver && compareVersions(s.ver, want) > 0);
+      if (newer.length) return newer.map(clean).filter(Boolean).join('\n\n');
+    }
+    return clean(sections[0]);
   } catch {}
   return '';
+}
+
+async function fetchLatestReleaseViaRedirect() {
+  // GitHub's anonymous REST API allows only 60 requests per hour per IP, and shared
+  // connections (CGNAT, VPN, WARP) hit that limit quickly with HTTP 403/429.
+  // The regular releases/latest page is not rate-limited: it answers with a 302 to
+  // /releases/tag/<tag>, from which the asset URLs can be built deterministically.
+  const latestUrl = 'https://github.com/NAME-studio/aniverse/releases/latest';
+  const ua = 'Aniverse/' + app.getVersion();
+  let location = '';
+  try {
+    location = await new Promise((resolve, reject) => {
+      const https = require('https');
+      const req = https.get(latestUrl, {
+        headers: { 'User-Agent': ua, 'Accept': 'text/html', 'Connection': 'close' },
+        timeout: 8000
+      }, (r) => {
+        const loc = r.headers && r.headers.location ? String(r.headers.location) : '';
+        r.resume();
+        resolve(loc);
+      });
+      req.on('timeout', () => { req.destroy(new Error('timeout')); });
+      req.on('error', reject);
+    });
+  } catch {}
+  if (!location) {
+    try {
+      const res = await fetch(latestUrl, { redirect: 'manual', headers: { 'User-Agent': ua, 'Accept': 'text/html' } });
+      location = (res.headers && res.headers.get('location')) || '';
+    } catch {}
+  }
+  if (!location) return { ok: false, error: 'redirect_unavailable' };
+  let abs = location;
+  try { abs = new URL(location, latestUrl).href; } catch {}
+  const m = /\/releases\/tag\/([^/?#]+)/i.exec(abs);
+  const tag = m ? decodeURIComponent(m[1]) : '';
+  const version = tag.replace(/^v/i, '');
+  if (!tag || !/^\d+(?:\.\d+)+/.test(version)) return { ok: false, error: 'redirect_no_tag' };
+  const base = 'https://github.com/NAME-studio/aniverse/releases/download/' + encodeURIComponent(tag) + '/';
+  const assets = [
+    { name: 'Aniverse-Setup-' + version + '.exe', url: base + 'Aniverse-Setup-' + version + '.exe', size: 0, contentType: 'application/octet-stream' },
+    { name: 'Aniverse-Portable-' + version + '.exe', url: base + 'Aniverse-Portable-' + version + '.exe', size: 0, contentType: 'application/octet-stream' }
+  ];
+  const notes = localChangelogNotes(version) || localChangelogNotes(app.getVersion());
+  return {
+    ok: true,
+    version,
+    tag,
+    name: 'Aniverse ' + version,
+    notes,
+    publishedAt: '',
+    htmlUrl: 'https://github.com/NAME-studio/aniverse/releases/tag/' + encodeURIComponent(tag),
+    assets,
+    viaRedirect: true
+  };
 }
 
 async function fetchLatestRelease() {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
+  let failError = '';
   try {
     const res = await fetch('https://api.github.com/repos/NAME-studio/aniverse/releases/latest', {
       headers: {
@@ -371,33 +450,44 @@ async function fetchLatestRelease() {
       const localNotes = localChangelogNotes(app.getVersion());
       return { ok: true, version: app.getVersion(), tag: '', name: '', notes: localNotes, publishedAt: '', htmlUrl: 'https://github.com/NAME-studio/aniverse/releases', assets: [], local: true };
     }
-    if (!res.ok) return { ok: false, error: 'http_' + res.status };
-    const j = await res.json();
-    const tag = String(j.tag_name || '').trim();
-    const version = tag.replace(/^v/i, '');
-    const assets = Array.isArray(j.assets) ? j.assets.map((a) => ({
-      name: String(a.name || ''),
-      url: String(a.browser_download_url || ''),
-      size: Number(a.size) || 0,
-      contentType: String(a.content_type || '')
-    })).filter((a) => a.url) : [];
-    let notes = String(j.body || '');
-    if (!notes.trim()) notes = localChangelogNotes(version || app.getVersion());
-    return {
-      ok: true,
-      version: version || app.getVersion(),
-      tag,
-      name: String(j.name || ('Aniverse ' + version)),
-      notes,
-      publishedAt: String(j.published_at || ''),
-      htmlUrl: String(j.html_url || ''),
-      assets
-    };
+    if (!res.ok) {
+      failError = 'http_' + res.status;
+    } else {
+      try {
+        const j = await res.json();
+        const tag = String(j.tag_name || '').trim();
+        const version = tag.replace(/^v/i, '');
+        const assets = Array.isArray(j.assets) ? j.assets.map((a) => ({
+          name: String(a.name || ''),
+          url: String(a.browser_download_url || ''),
+          size: Number(a.size) || 0,
+          contentType: String(a.content_type || '')
+        })).filter((a) => a.url) : [];
+        let notes = String(j.body || '');
+        if (!notes.trim()) notes = localChangelogNotes(version || app.getVersion());
+        return {
+          ok: true,
+          version: version || app.getVersion(),
+          tag,
+          name: String(j.name || ('Aniverse ' + version)),
+          notes,
+          publishedAt: String(j.published_at || ''),
+          htmlUrl: String(j.html_url || ''),
+          assets
+        };
+      } catch (e) {
+        failError = 'bad_response';
+      }
+    }
   } catch (e) {
-    return { ok: false, error: e && e.name === 'AbortError' ? 'timeout' : 'network' };
+    failError = e && (e.name === 'AbortError' || /timeout|aborted/i.test(String(e.message || ''))) ? 'timeout' : 'network';
   } finally {
     clearTimeout(timer);
   }
+  // API failed (403/429 rate limit, 5xx, timeout, bad JSON): fall back to the redirect.
+  const viaRedirect = await fetchLatestReleaseViaRedirect();
+  if (viaRedirect.ok) return viaRedirect;
+  return { ok: false, error: failError || viaRedirect.error || 'network' };
 }
 
 const smokeNet = [];
