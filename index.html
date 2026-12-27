@@ -1563,9 +1563,10 @@ body::after{
 .view-head{position:relative;overflow:hidden}
 .view-head h2,.view-head p{position:relative;z-index:1}
 .view-head::before{
-  content:"マイリスト";position:absolute;right:26px;bottom:-18px;pointer-events:none;
+  content:"マイリスト";position:absolute;right:26px;top:50%;transform:translateY(-50%);pointer-events:none;
   font-family:var(--jp-font);font-size:78px;font-weight:900;line-height:1;letter-spacing:.04em;
   color:transparent;-webkit-text-stroke:1.2px rgba(255,255,255,.11);opacity:.9;
+  white-space:nowrap;
 }
 body[data-view="favorites"] .view-head::before{content:"お気に入り"}
 body[data-view="watched"] .view-head::before{content:"視聴済み"}
@@ -1659,7 +1660,7 @@ body[data-view="downloads"] .view-head::before{content:"ダウンロード"}
   body::after{display:none}
   .hero-card::after{display:none}
   .sheet .sheet-hero::after{display:none}
-  .view-head::before{font-size:52px;right:16px;bottom:-10px}
+  .view-head::before{font-size:52px;right:16px}
 }
 @media (max-width:620px){
   .brand-text strong::after{font-size:7px;letter-spacing:.22em;margin-top:2px}
@@ -2343,7 +2344,7 @@ select:hover{border-color:rgba(255,255,255,.18)}
   .view-head{margin:14px 0;padding:22px 18px;border-radius:20px}
   .view-head h2{font-size:26px}
   .view-head p{font-size:12px}
-  .view-head::before{font-size:46px;right:12px;bottom:-8px}
+  .view-head::before{font-size:46px;right:12px}
   .toolbar{margin-bottom:12px}
   .result-info{font-size:10.5px;letter-spacing:.07em}
   .empty{padding:40px 16px;border-radius:20px}
@@ -4518,7 +4519,7 @@ const SHIKI_GENRE_MAP = {
   'thriller':'Thriller', 'psychological':'Psychological', 'sports':'Sports', 'slice of life':'Slice of Life',
   'mecha':'Mecha', 'music':'Music', 'horror':'Horror', 'hentai':'Hentai'
 };
-const SHIKI_REL_MAP = { sequel:'SEQUEL', prequel:'PREQUEL', summary:'SUMMARY', alternative:'ALTERNATIVE', parent:'PARENT', full_story:'FULL_STORY', side_story:'SIDE_STORY', spin_off:'SPIN_OFF' };
+const SHIKI_REL_MAP = { sequel:'SEQUEL', prequel:'PREQUEL', summary:'SUMMARY', alternative:'ALTERNATIVE', parent:'PARENT', parent_story:'PARENT', full_story:'FULL_STORY', side_story:'SIDE_STORY', spin_off:'SPIN_OFF', alternative_version:'ALTERNATIVE' };
 const SHIKI_SKIP_KINDS = new Set(['music', 'cm', 'pv', 'game']);
 function shikimoriOrder(sort) {
   if (sort === 'SCORE_DESC') return 'ranked';
@@ -5332,37 +5333,9 @@ function renderHome() {
   const scoreVals = statPool.map(m => Number(m.averageScore) || 0).filter(Boolean);
   const avgScore = scoreVals.length ? (scoreVals.reduce((a, b) => a + b, 0) / scoreVals.length / 10).toFixed(1) : '—';
   const totalGenres = Object.keys(genreMap).length;
-  const homeRecentSeen = new Set();
-  const homeRecent = (recent || []).map(id => mediaById(id)).filter(Boolean).filter(m => isHentaiAllowed(m))
-    .filter(m => { const root = ufFind(m.id); if (homeRecentSeen.has(root)) return false; homeRecentSeen.add(root); return true; })
-    .slice(0, 10);
-  let recentHtml = '';
-  if (homeRecent.length) {
-    const cards = homeRecent.map(m => {
-      const pr = progress[m.id] || {};
-      const bits = [];
-      if (pr.season && isSeriesPart(m)) bits.push(`${pr.season} сезон`);
-      if (pr.episode) bits.push(`${pr.episode} серия`);
-      if (!bits.length && m.seasonYear) bits.push(String(m.seasonYear));
-      const cv = thumbCoverOf(m);
-      const fastCv = fastCoverUrl(m, cv, 200);
-      const hentai = isAdultLocked(m);
-      return `<div class="recent-card" data-recent="${esc(m.id)}" role="button" tabindex="0">
-        ${fastCv ? coverImg(fastCv, { cls:'recent-poster' + (hentai ? ' is-hentai' : ''), alt:'', mal: malIdOfMedia(m) || undefined, fallback: anilistRetryCover(cv) || undefined }) : `<span class="recent-poster ph${hentai ? ' is-hentai' : ''}" style="${phStyle(m)}" aria-hidden="true">${esc(initials(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m)))}</span>`}
-        <span class="recent-body"><span class="recent-title">${esc(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m))}</span><span class="recent-sub">${esc(bits.join(' · ') || 'Продолжить')}</span></span>
-        <span class="recent-play" aria-hidden="true">${ICON.play}</span>
-        <button class="recent-x" type="button" data-recent-drop="${esc(m.id)}" aria-label="Убрать из «Смотрю сейчас»">${ICON.close}</button>
-      </div>`;
-    }).join('');
-    recentHtml = `<section class="home-recents">
-      <div class="recent-head"><h2>Продолжить просмотр</h2><div class="rec-tools">${railBtns}<button class="recent-clear" type="button" data-act="recent-clear">Очистить</button></div></div>
-      <div class="recent-row">${cards}</div>
-    </section>`;
-  }
   const srcName = settings.shikimori ? 'Shikimori' : 'AniList';
   const weekLabel = weekRangeLabel();
   swapHTML(root, `
-    ${recentHtml}
     ${shelf('В тренде недели', `Еженедельная подборка популярного ${srcName} · неделя ${weekLabel} — состав меняется каждый понедельник.`, trending, 14, true)}
     ${shelf('Высокий рейтинг', `Лучшие оценки сообщества ${srcName}.`, top)}
     ${shelf('Свежие релизы', `Реально свежие и популярные тайтлы ${yearNow - 1}–${yearNow} годов из ${srcName} — новая подборка каждую неделю.`, fresh, 42)}
@@ -5575,8 +5548,10 @@ function renderRecent() {
   const sec = $('#recentSection');
   const row = $('#recentRow');
   if (!sec || !row) return;
+  const catalogView = state.view === 'catalog';
+  const filtering = !!String(state.q || '').trim() || !!(state.genres && state.genres.length) || !!state.year || !!state.format || !!state.status;
   const seenRecentRoots = new Set();
-  const items = recent.map(mediaById).filter(Boolean).filter(m => isHentaiAllowed(m))
+  const items = (!catalogView || filtering) ? [] : recent.map(mediaById).filter(Boolean).filter(m => isHentaiAllowed(m))
     .filter(m => { const root = ufFind(m.id); if (seenRecentRoots.has(root)) return false; seenRecentRoots.add(root); return true; })
     .slice(0, 10);
   if (items.length < 1) {
@@ -6205,10 +6180,24 @@ function modalGroupMembers() {
   return members;
 }
 
+function franchiseSpinOffIds(parts) {
+  const list = Array.isArray(parts) ? parts.filter(Boolean) : [];
+  const ids = new Set(list.map(x => Number(x.id)));
+  const out = new Set();
+  list.forEach(x => {
+    ((x.relations && x.relations.edges) || []).forEach(e => {
+      if (!e || !e.node || e.relationType !== 'SPIN_OFF') return;
+      const nid = Number(e.node.id);
+      if (nid && nid !== Number(x.id) && ids.has(nid)) out.add(nid);
+    });
+  });
+  return out;
+}
 function franchiseSeriesList(parts) {
   const list = Array.isArray(parts) ? parts.filter(Boolean) : [];
-  const include = new Set(list.filter(x => x.format === 'TV' || x.format === 'TV_SHORT').map(x => x.id));
-  if (!include.size) return sortParts(list.filter(isSeriesPart));
+  const spinOffs = franchiseSpinOffIds(list);
+  const include = new Set(list.filter(x => (x.format === 'TV' || x.format === 'TV_SHORT') && !spinOffs.has(Number(x.id))).map(x => x.id));
+  if (!include.size) return sortParts(list.filter(x => isSeriesPart(x) && !spinOffs.has(Number(x.id))));
   let changed = true;
   while (changed) {
     changed = false;
@@ -6269,7 +6258,9 @@ function stripFranchiseBase(full, bases) {
   const lowFull = String(full || '').toLowerCase();
   for (const base of list) {
     if (!lowFull.startsWith(base.toLowerCase())) continue;
-    const rest = String(full).slice(base.length).replace(/^[\s,:·.\-–—]+/, '').trim();
+    let rest = String(full).slice(base.length).replace(/^[\s,:·.\-–—]+/, '').trim();
+    const noNum = rest.replace(/^\d+\s*[:.\-–—]\s*/, '').trim();
+    if (noNum.length >= 2) rest = noNum;
     if (rest.length >= 2) return rest;
   }
   return '';
@@ -6288,6 +6279,7 @@ function buildPartsLayout(m, parts, seasonNumbers) {
   });
   const seriesList = [...dedupMap.values()];
   const seriesIds = new Set(seriesList.map(x => x.id));
+  const spinOffs = franchiseSpinOffIds(parts);
   const franchiseBases = [baseTitleOf(seriesList[0] || m), seriesList[0]?.title?.romaji, m.title?.romaji].filter(Boolean);
   const seasonBuckets = {};
   seriesList.forEach(x => {
@@ -6321,7 +6313,7 @@ function buildPartsLayout(m, parts, seasonNumbers) {
   const cleanParts = [];
   parts.forEach(x => {
     if (seriesIds.has(x.id)) { cleanParts.push(x); return; }
-    if (isSeriesPart(x)) return;
+    if (isSeriesPart(x) && !spinOffs.has(Number(x.id))) return;
     const key = [titleOf(x), x.episodes || '', x.seasonYear || ''].join('|').toLowerCase();
     if (seenOther.has(key)) return;
     seenOther.add(key);
@@ -6337,8 +6329,8 @@ function buildPartsLayout(m, parts, seasonNumbers) {
   const partLabel = (x) => labels.get(x.id) || (isSeriesPart(x) ? `Сезон ${seasonNumbers.get(x.id) || 1}` : '');
   const kindRank = { MOVIE:0, OVA:1, SPECIAL:2, ONA:3 };
   const ordered = cleanParts.slice().sort((a, b) => {
-    const sa = (isSeriesPart(a) || seriesIds.has(a.id)) ? 0 : 1;
-    const sb = (isSeriesPart(b) || seriesIds.has(b.id)) ? 0 : 1;
+    const sa = seriesIds.has(a.id) ? 0 : 1;
+    const sb = seriesIds.has(b.id) ? 0 : 1;
     if (sa !== sb) return sa - sb;
     if (!sa) return (seasonNumbers.get(a.id) - seasonNumbers.get(b.id)) || ((a.seasonYear || 9999) - (b.seasonYear || 9999)) || (a.id - b.id);
     const ka = kindRank[a.format] ?? 4;
@@ -10067,6 +10059,7 @@ function renderDownloadsGrid() {
   });
   const files = (state.downloadsFiles || []).filter(f => titles.some(t => (t.items || []).some(it => it.rel === f.rel)));
   document.body.dataset.view = 'downloads';
+  renderRecent();
   const head = $('#viewHead');
   if (head) {
     head.hidden = false;
