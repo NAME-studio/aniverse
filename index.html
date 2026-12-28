@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aniverse — локальный каталог аниме</title>
-<meta name="description" content="Aniverse — локальный каталог аниме: AniList и Shikimori, поиск, фильтры, избранное, просмотренное и плееры Kodik, Alloha и Flixcdn.">
+<meta name="description" content="Aniverse — локальный каталог аниме: AniList и Shikimori, поиск, фильтры, избранное, просмотренное и плееры Kodik, Kinobox и Flixcdn.">
 <link rel="preconnect" href="https://graphql.anilist.co" crossorigin>
 <link rel="preconnect" href="https://s4.anilist.co">
 <link rel="preconnect" href="https://query.wikidata.org" crossorigin>
@@ -381,6 +381,12 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 
 .p-tab{flex:none;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#bdb4dc;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:7px;padding:4px 9px;cursor:pointer}
 .p-tab.is-on{color:#fff;background:linear-gradient(135deg,var(--violet),var(--pink));border-color:transparent}
+.p-ep-row{flex-wrap:wrap}
+.kb-source-wrap{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+.kb-source-wrap[hidden]{display:none}
+.kb-source-label{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
+.kb-select{max-width:230px;height:24px;border-radius:7px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#e2dcf3;font-size:10.5px;font-weight:700;padding:0 6px;outline:none;cursor:pointer}
+.kb-select:focus{border-color:rgba(139,92,246,.75);box-shadow:0 0 0 3px rgba(139,92,246,.14)}
 .kodik-frame{display:block;width:100%;height:100%;border:0;background:#000}
 .kinobox-frame{display:block;width:100%;height:100%;border:0;background:#000}
 .clean-video{display:block;width:100%;height:100%;border:0;background:#000;object-fit:contain}
@@ -496,6 +502,8 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
   .footer{padding:18px 18px 32px}
   .result-info{font-size:12px}
   .player-bar{gap:8px}
+  .kb-source-wrap{flex:1 1 100%}
+  .kb-select{flex:1;width:100%;max-width:none;height:30px;font-size:13px}
   .p-nav{width:100%;margin-left:0;justify-content:flex-start;padding-top:2px;border-top:1px solid var(--line)}
   .p-nav-f{font-size:9.5px}
   .p-nav-f input{width:52px;height:27px}
@@ -2553,7 +2561,7 @@ select:hover{border-color:rgba(255,255,255,.18)}
           <label>Сортировка<select id="sortSel"></select></label>
         </div>
         <div class="filter-note">
-          Каталог, обложки и описания подгружаются из AniList. Если AniList недоступен, включите Shikimori в настройках. Плееры Kodik, Alloha и Flixcdn, источник переключается прямо в карточке.
+          Каталог, обложки и описания подгружаются из AniList. Если AniList недоступен, включите Shikimori в настройках. Плееры Kodik, Kinobox и Flixcdn, источник переключается прямо в карточке.
         </div>
       </div>
       <button class="btn btn-primary filters-apply" type="button" id="filtersApply">Показать</button>
@@ -2597,7 +2605,7 @@ select:hover{border-color:rgba(255,255,255,.18)}
 </main>
 
 <footer class="footer">
-  <p>Aniverse · локальный каталог без сервера. Данные и обложки — AniList; Shikimori включается в настройках. Плееры Kodik, Alloha и Flixcdn, ID Кинопоиска задаётся в карточке тайтла.</p>
+  <p>Aniverse · локальный каталог без сервера. Данные и обложки — AniList; Shikimori включается в настройках. Плееры Kodik, Kinobox и Flixcdn, ID Кинопоиска задаётся в карточке тайтла.</p>
   <p class="footer-dim">Избранное, прогресс и ссылки хранятся в локальном хранилище устройства.</p>
 </footer>
 
@@ -5357,7 +5365,7 @@ function updateSourceCopy() {
     sub.textContent = `Полная база ${srcName}: выбирайте жанры, годы и формат. Наведите на карточку, чтобы открыть подробности, или нажмите на неё.`;
   }
   const foot = document.querySelector('.filter-note');
-  if (foot) foot.textContent = `Каталог, обложки и описания подгружаются из ${settings.shikimori ? 'Shikimori' : 'AniList'}. Если ${settings.shikimori ? 'Shikimori' : 'AniList'} недоступен, переключите источник в настройках. Плееры Kodik, Alloha и Flixcdn, ID Кинопоиска задаётся в карточке тайтла.`;
+  if (foot) foot.textContent = `Каталог, обложки и описания подгружаются из ${settings.shikimori ? 'Shikimori' : 'AniList'}. Если ${settings.shikimori ? 'Shikimori' : 'AniList'} недоступен, переключите источник в настройках. Плееры Kodik, Kinobox и Flixcdn, ID Кинопоиска задаётся в карточке тайтла.`;
 }
 // Replace innerHTML without flashing already-loaded covers: identical markup is
 // skipped and loaded <img> nodes with the same src are carried over, so
@@ -6405,19 +6413,127 @@ function playerNav(m) {
   return { season, episode, explicit: !!(savedSeason || savedEpisode), savedSeason, savedEpisode };
 }
 
-function playerParams(m) {
-  if (!m || m.format === 'MOVIE') return '';
-  const nav = playerNav(m);
-  if (nav.explicit) return `season=${nav.season}&episode=${nav.episode}`;
-  if (kpFor(m.id)) return '';
-  return `season=${nav.season}&episode=1`;
+function seasonForPlayer(m) {
+  if (!m || m.format === 'MOVIE') return 1;
+  return seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1;
 }
 
-function franchiseKpFor(id) {
+function episodeForPlayer(m) {
+  const nav = playerNav(m);
+  return nav.explicit ? Math.max(1, nav.episode) : 1;
+}
+
+function playerParams(m) {
+  if (!m || m.format === 'MOVIE') return '';
+  return `season=${seasonForPlayer(m)}&episode=${episodeForPlayer(m)}`;
+}
+
+// Shared Kinopoisk id for the TV seasons of a franchise. Only series parts may use it:
+// an OVA or a special has its own Kinopoisk entry, and borrowing the series id would
+// silently open an unrelated episode of the main show.
+function franchisePool(id) {
   const root = ufFind(id);
-  const rep = sortParts(state.items.filter(x => ufFind(x.id) === root))[0];
-  if (!rep || rep.id === id) return '';
-  return kpFor(rep.id);
+  const seen = new Set();
+  const pool = [];
+  const add = (x) => { if (x && x.id && !seen.has(x.id) && ufFind(x.id) === root) { seen.add(x.id); pool.push(x); } };
+  state.items.forEach(add);
+  if (state.modal) { try { modalGroupMembers().forEach(add); } catch (e) {} }
+  return pool;
+}
+function franchiseSeries(id) {
+  return franchiseSeriesList(franchisePool(id)).filter(isSeriesPart);
+}
+function seriesKpFrom(series, id) {
+  for (const rep of series) {
+    if (Number(rep.id) === Number(id)) continue;
+    const kp = kpFor(rep.id);
+    if (kp) return kp;
+  }
+  return '';
+}
+// Only numbered TV seasons share the Kinopoisk series id. OVAs, films, specials and
+// spin-offs (like the chibi short) have their own entries and must not borrow it.
+function franchiseKpFor(id) {
+  const series = franchiseSeries(id);
+  if (!series.some(x => Number(x.id) === Number(id))) return '';
+  return seriesKpFrom(series, id);
+}
+// The Kinopoisk id of the main series, even when asked for an attached special/film.
+function franchiseSeriesKp(id) {
+  return seriesKpFrom(franchiseSeries(id), id);
+}
+
+function kodikNorm(s) {
+  return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\[[^\]]*\]/g, ' ').replace(/\([^)]*\)/g, ' ').replace(/[^a-zа-я0-9]+/g, ' ').trim();
+}
+
+function kodikTitleKeys(m) {
+  const raw = [baseTitleOf(m), titleOf(m), m?.title?.romaji, m?.title?.english, m?.title?.native, m?.titleRomaji].filter(Boolean);
+  const out = [];
+  raw.forEach(t => {
+    const full = kodikNorm(t);
+    const base = kodikNorm(stripSeasonSuffix(tidyTitle(t)));
+    if (full.length > 2) out.push(full);
+    if (base.length > 2) out.push(base);
+  });
+  return [...new Set(out)];
+}
+
+// Kodik's entries carry kinopoisk_id. For OVA/specials/films (and anything else without
+// an own Kinopoisk id) Kodik is the fastest exact source: lookup is strictly by the same
+// shikimori_id, so it can never return another title.
+async function kodikKpLookup(m) {
+  const malId = String(m?.idMal || (m?.isShikimori ? m.id : '') || '');
+  if (!malId) return '';
+  const ask = async (params) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6500);
+    try {
+      const res = await fetch('https://kodik-api.com/search?' + params.toString(), { method: 'POST', signal: ctrl.signal });
+      if (!res.ok) return [];
+      const json = await res.json();
+      return Array.isArray(json?.results) ? json.results : [];
+    } catch (e) {
+      return [];
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const body = () => new URLSearchParams({ token: KODIK_TOKEN, limit: '20', with_episodes: 'true' });
+  const wantType = isSeriesPart(m) ? 'anime-serial' : (m.format === 'MOVIE' ? 'anime' : '');
+  const pick = (results) => {
+    const usable = (results || []).filter(r => r && r.link && r.type && String(r.shikimori_id || '') === malId);
+    if (!usable.length) return '';
+    const typed = wantType ? usable.filter(r => r.type === wantType) : usable;
+    const pool = typed.length ? typed : usable;
+    const hit = pool.find(r => r.kinopoisk_id && /^\d+$/.test(String(r.kinopoisk_id)));
+    return hit ? String(hit.kinopoisk_id) : '';
+  };
+  const byId = body();
+  byId.set('shikimori_id', malId);
+  let kp = pick(await ask(byId));
+  if (kp) return kp;
+  const title = isSeriesPart(m) ? (baseTitleOf(m) || titleOf(m)) : (titleOf(m) || baseTitleOf(m));
+  if (title) {
+    const byTitle = body();
+    byTitle.set('title', title);
+    kp = pick(await ask(byTitle));
+  }
+  return kp || '';
+}
+
+// Resolve the Kinopoisk id used by the Kinobox / Flixcdn tabs.
+async function resolvePlayerKp(m) {
+  let kp = kpFor(m.id) || (isSeriesPart(m) ? franchiseKpFor(m.id) : '');
+  if (kp) return kp;
+  try { kp = await kodikKpLookup(m); } catch (e) {}
+  if (!kp) { try { kp = await searchKinopoiskId(m); } catch (e) {} }
+  if (!kp && isSeriesPart(m)) kp = franchiseKpFor(m.id);
+  if (kp && !kpFor(m.id)) {
+    locCache[m.id] = { ...(locCache[m.id] || {}), kp: String(kp), kpSrc: 'kodik', mAt: locCache[m.id]?.mAt || Date.now() };
+    store.write(K.loc, locCache);
+  }
+  return kp;
 }
 
 async function probePlayer(url) {
@@ -6443,6 +6559,7 @@ function kodikTranslationKey(pick) {
   return (tr.id != null ? String(tr.id) : '') + '|' + String(tr.title || '');
 }
 let playerSource = store.read('aniverse.player.v1', 'kodik');
+if (playerSource === 'alloha') playerSource = 'kinobox';
 if (!['clean', 'kodik', 'kinobox', 'flixcdn'].includes(playerSource)) playerSource = 'kodik';
 if (playerSource === 'clean') playerSource = 'kodik';
 
@@ -6452,6 +6569,8 @@ function updatePlayerTabs() {
     b.classList.toggle('is-on', on);
     b.setAttribute('aria-pressed', String(on));
   });
+  const kbWrap = $('#kbSourceWrap');
+  if (kbWrap && playerSource !== 'kinobox') kbWrap.hidden = true;
 }
 
 function setPlayerSource(src, silent, persist = true) {
@@ -6465,7 +6584,7 @@ function setPlayerSource(src, silent, persist = true) {
   if (DESKTOP && playerSource === 'clean') { playerSource = 'kodik'; store.write('aniverse.player.v1', 'kodik'); }
   updatePlayerTabs();
   mountPlayer();
-  if (!silent) toast(src === 'kodik' ? 'Включён плеер Kodik' : (src === 'flixcdn' ? 'Включён плеер Flixcdn' : 'Включён плеер Alloha'));
+  if (!silent) toast(src === 'kodik' ? 'Включён плеер Kodik' : (src === 'flixcdn' ? 'Включён плеер Flixcdn' : 'Включён плеер Kinobox'));
 }
 
 function mountPlayer() {
@@ -6474,6 +6593,7 @@ function mountPlayer() {
   const el = $('#player-container');
   const manual = $('#playerManual');
   if (!el) return;
+  st.playerNote = '';
   const showManual = !!st.editingKp;
   if (showManual && el) { stopCleanPlayer(); el.innerHTML = ''; }
   el.hidden = showManual;
@@ -6500,6 +6620,7 @@ async function mountKodik() {
   const mode = `kodik:${m.id}:${m.idMal || ''}:${m.format !== 'MOVIE' ? startEp : 0}:${st.kodikPick || 0}`;
   if (st.kpMounted === mode && el.childElementCount) return;
   st.kpMounted = mode;
+  st.playerNote = '';
   el.innerHTML = '<div class="player-fail-inline">Загружаем плеер Kodik…</div>';
   const wantType = isSeriesPart(m) ? 'anime-serial' : (m.format === 'MOVIE' ? 'anime' : '');
   const askKodik = async (params) => {
@@ -6517,41 +6638,90 @@ async function mountKodik() {
     }
   };
   const malId = String(m.idMal || (m.isShikimori ? m.id : '') || '');
-  const filterKodik = (list) => {
-    const ok = list.filter(r => r && r.link && r.type);
-    if (!wantType) return ok;
-    const typed = ok.filter(r => r.type === wantType);
-    if (typed.length) return typed;
-    // Films / OVAs are often stored on Kodik as anime-serial compilations:
-    // accept the exact shikimori_id match rather than losing the player.
-    const byId = malId ? ok.filter(r => String(r.shikimori_id || '') === malId) : [];
-    return byId.length ? byId : [];
+  const wantYear = Number(m.seasonYear) || 0;
+  const titleKeys = kodikTitleKeys(m);
+  const matchTitle = (r) => {
+    if (!r || !titleKeys.length) return false;
+    const candidates = [r.title, r.title_orig, ...(Array.isArray(r.other_title) ? r.other_title : [r.other_title])]
+      .filter(x => typeof x === 'string').map(kodikNorm);
+    if (!candidates.some(x => x && titleKeys.includes(x))) return false;
+    const ry = Number(r.year) || 0;
+    if (wantYear && ry && Math.abs(ry - wantYear) > 1) return false;
+    return true;
   };
-  const body = new URLSearchParams({ token: KODIK_TOKEN, limit: '20', with_episodes: 'true', include_material_data: 'true' });
-  if (m.idMal) body.set('shikimori_id', String(m.idMal));
-  else body.set('title', isSeriesPart(m) ? baseTitleOf(m) : titleOf(m));
-  if (wantType) body.set('type', wantType);
-  const first = await askKodik(body);
-  if (!el.isConnected || state.modal !== st || st.kpMounted !== mode || st.media.id !== m.id) return;
-  let netOk = first.ok;
-  let results = filterKodik(first.results);
-  if (!results.length) {
-    const body2 = new URLSearchParams({ token: KODIK_TOKEN, limit: '20', with_episodes: 'true', include_material_data: 'true', title: isSeriesPart(m) ? baseTitleOf(m) : titleOf(m) });
-    if (wantType) body2.set('type', wantType);
-    const second = await askKodik(body2);
-    if (!el.isConnected || state.modal !== st || st.kpMounted !== mode || st.media.id !== m.id) return;
-    netOk = netOk || second.ok;
-    results = filterKodik(second.results);
+  // Exact shikimori_id is the identity. A title search is only a second chance to find
+  // an entry with that same id (Kodik sometimes misses it in the id index) — results
+  // without the id are rejected, otherwise "Рекап" happily opens another season.
+  const selectKodik = (list) => {
+    const usable = (Array.isArray(list) ? list : []).filter(r => r && r.link && r.type);
+    let pool;
+    if (malId) {
+      pool = usable.filter(r => String(r.shikimori_id || '') === malId);
+      if (!pool.length) return [];
+    } else {
+      pool = usable.filter(matchTitle);
+      if (!pool.length) return [];
+    }
+    if (wantType) {
+      const typed = pool.filter(r => r.type === wantType);
+      if (typed.length) pool = typed;
+      // Films are often stored on Kodik as anime-serial compilations: an exact
+      // shikimori_id match may use another type, a title guess without the id may not.
+      else if (!malId) return [];
+    }
+    return pool;
+  };
+  const baseBody = () => new URLSearchParams({ token: KODIK_TOKEN, limit: '20', with_episodes: 'true', include_material_data: 'true' });
+  const seen = new Set();
+  let netOk = false;
+  const tryQuery = async (params) => {
+    const res = await askKodik(params);
+    netOk = netOk || res.ok;
+    if (!res.ok) return [];
+    const picked = selectKodik(res.results);
+    const fresh = [];
+    picked.forEach(r => {
+      const key = r.id || r.link;
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      fresh.push(r);
+    });
+    return fresh;
+  };
+  let results = [];
+  if (malId) {
+    const byId = baseBody();
+    byId.set('shikimori_id', malId);
+    results = await tryQuery(byId);
   }
+  const titleQuery = isSeriesPart(m) ? (baseTitleOf(m) || titleOf(m)) : (titleOf(m) || baseTitleOf(m));
+  if (!results.length && titleQuery) {
+    const byTitle = baseBody();
+    byTitle.set('title', titleQuery);
+    results = await tryQuery(byTitle);
+  }
+  const romaji = m?.title?.romaji || m?.titleRomaji || '';
+  if (!results.length && !malId && romaji && kodikNorm(romaji) !== kodikNorm(titleQuery)) {
+    const byOrig = baseBody();
+    byOrig.set('title', romaji);
+    results = await tryQuery(byOrig);
+  }
+  if (!el.isConnected || state.modal !== st || st.kpMounted !== mode || st.media.id !== m.id) return;
   if (!results.length) {
     if (!netOk) {
       el.innerHTML = '<div class="player-fail-inline">Kodik не отвечает. Проверьте соединение или повторите позже.</div>';
-      toast('Kodik не отвечает — попробуйте перезагрузить плеер или выбрать Alloha', 'err');
+      toast('Kodik не отвечает — попробуйте перезагрузить плеер или выбрать Kinobox', 'err');
       return;
     }
     const tried = st.playerFallback || (st.playerFallback = {});
-    if (!tried.kinobox) { tried.kinobox = 1; toast('Kodik не нашёл тайтл — переключаю на Alloha', 'err'); setPlayerSource('kinobox', true, false); return; }
-    el.innerHTML = '<div class="player-fail-inline">Источник Kodik не найден</div>';
+    if (!tried.kinobox) {
+      tried.kinobox = 1;
+      tried.kodik = 1;
+      toast('Kodik не нашёл этот тайтл или выпуск — пробую Kinobox', 'err');
+      setPlayerSource('kinobox', true, false);
+      return;
+    }
+    el.innerHTML = '<div class="player-fail-inline">Kodik не нашёл этот тайтл или выпуск. Можно выбрать Kinobox, указать ID Кинопоиска вручную или открыть поиск на Кинопоиске.</div>';
     return;
   }
   st.kodikResults = results;
@@ -6565,7 +6735,7 @@ async function mountKodik() {
   const idx = Math.min(Math.max(0, wantIdx), results.length - 1);
   st.kodikPick = idx;
   const pick = results[idx];
-  if (pick.kinopoisk_id && !kpFor(m.id)) {
+  if (pick.kinopoisk_id && /^\d+$/.test(String(pick.kinopoisk_id)) && !kpFor(m.id)) {
     locCache[m.id] = { ...(locCache[m.id] || {}), kp: String(pick.kinopoisk_id), kpSrc:'kodik', mAt: locCache[m.id]?.mAt || Date.now() };
     store.write(K.loc, locCache);
     updatePlayerMeta();
@@ -6587,30 +6757,38 @@ async function mountKodik() {
       if (wrap && state.modal && state.modal.media.id === m.id) wrap.innerHTML = partsHTMLFor(state.modal.media);
     }
   }
-  let qs = [];
-  if (m.format !== 'MOVIE' || (pick && pick.type === 'anime-serial')) {
-    const seasons = (pick && pick.seasons) || {};
-    const keys = Object.keys(seasons).filter(k => /^\d+$/.test(k));
-    const catSeason = seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1;
-    const kSeason = keys.includes(String(catSeason)) ? String(catSeason) : (keys.find(k => k !== '0') || keys[0] || '1');
+  let qs = '';
+  const isSerialLink = /\/serial\//.test(String(pick.link || '')) || pick.type === 'anime-serial';
+  if (isSerialLink) {
+    const seasons = (pick && pick.seasons && typeof pick.seasons === 'object') ? pick.seasons : {};
+    const keys = Object.keys(seasons).filter(k => /^\d+$/.test(k)).sort((a, b) => Number(a) - Number(b));
+    const catSeason = seasonForPlayer(m) || 1;
+    let kSeason;
+    if (!keys.length) kSeason = String(catSeason);
+    else if (keys.includes(String(catSeason))) kSeason = String(catSeason);
+    else kSeason = keys.find(k => k !== '0') || keys[0] || '1';
     const epsObj = seasons[kSeason] && seasons[kSeason].episodes ? seasons[kSeason].episodes : null;
-    const maxEp = epsObj ? Object.keys(epsObj).length : 0;
+    const epNums = epsObj ? Object.keys(epsObj).map(Number).filter(n => Number.isFinite(n) && n > 0) : [];
+    const maxEp = epNums.length ? Math.max(...epNums) : 0;
     const ep = maxEp > 0 ? Math.max(1, Math.min(startEp, maxEp)) : startEp;
-    qs = [`season=${kSeason}&episode=${ep}`];
+    qs = `season=${encodeURIComponent(kSeason)}&episode=${encodeURIComponent(ep)}`;
   }
-  const url = httpsUrlOr(('https:' + pick.link).replace(/^https?:https?:/, 'https:') + (qs.length ? (pick.link.includes('?') ? '&' : '?') + qs.join('&') : ''));
+  let rawLink = String(pick.link || '').trim();
+  if (rawLink.startsWith('//')) rawLink = 'https:' + rawLink;
+  else rawLink = rawLink.replace(/^http:\/\//i, 'https://');
+  rawLink = rawLink.replace(/^https?:https?:/i, 'https:');
+  const url = httpsUrlOr(rawLink + (qs ? (rawLink.includes('?') ? '&' : '?') + qs : ''));
   if (!url) {
     el.innerHTML = '<div class="player-fail-inline">Плеер недоступен: источник вернул некорректную ссылку.</div>';
     return;
   }
   st.kodikLastEp = '';
-  el.innerHTML = `<iframe class="kodik-frame" src="${esc(url)}" title="Плеер Kodik" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
+  const frameTitle = isSeriesPart(m) ? (partHeadingFor(m) || titleOf(m)) : titleOf(m);
+  el.innerHTML = `<iframe class="kodik-frame" src="${esc(url)}" title="Плеер Kodik — ${esc(frameTitle)}" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
   const tr = pick.translation?.title || '';
+  const pickTitle = String(pick.title || '').replace(/\s+/g, ' ').trim();
   const counter = results.length > 1 ? ` · вариант ${idx + 1}/${results.length}${tr ? ' · ' + tr : ''}` : (tr ? ' · ' + tr : '');
-  const meta = $('.player-meta > span', $('#sheet'));
-  if (meta) {
-    meta.innerHTML = `Плеер Kodik · источник найден${esc(counter)}` + (kpFor(m.id) ? `<br><small>ID Кинопоиска: ${esc(kpFor(m.id))}</small>` : '');
-  }
+  setPlayerNote(`Плеер Kodik · ${esc(pickTitle || 'источник найден')}${esc(counter)}`);
 }
 
 function nextKodikSource() {
@@ -6627,97 +6805,294 @@ function nextKodikSource() {
   toast('Источник ' + (st.kodikPick + 1) + '/' + list.length + (pick?.translation?.title ? ': ' + pick.translation.title : ''));
 }
 
+function setPlayerNote(html) {
+  const st = state.modal;
+  if (!st) return;
+  st.playerNote = html || '';
+  updatePlayerMeta();
+}
+
 function updatePlayerMeta() {
   const st = state.modal;
   if (!st) return;
   const meta = $('.player-meta span', $('#sheet'));
   if (!meta) return;
   const ownKp = kpFor(st.media.id);
-  const kp = ownKp || (st.media.format === 'MOVIE' ? '' : franchiseKpFor(st.media.id));
+  const kp = ownKp || (isSeriesPart(st.media) ? franchiseKpFor(st.media.id) : '');
   const origin = kpIds[st.media.id] ? 'вручную' : (locCache[st.media.id]?.kp ? 'авто' : '');
+  let info;
   if (ownKp) {
     const url = `https://www.kinopoisk.ru/${st.media.format === 'MOVIE' ? 'film' : 'series'}/${kp}/`;
-    meta.innerHTML = `ID Кинопоиска: <b>${esc(kp)}</b>${origin ? ` · ${origin}` : ''} · <a class="kp-open" href="${esc(url)}" target="_blank" rel="noopener noreferrer">на Кинопоиске</a>`;
+    info = `ID Кинопоиска: <b>${esc(kp)}</b>${origin ? ` · ${origin}` : ''} · <a class="kp-open" href="${esc(url)}" target="_blank" rel="noopener noreferrer">на Кинопоиске</a>`;
   } else if (kp) {
-    meta.innerHTML = `Общий ID серии: <b>${esc(kp)}</b> · сезон выбирается в плеере · <a class="kp-open" href="https://www.kinopoisk.ru/series/${esc(kp)}/" target="_blank" rel="noopener noreferrer">на Кинопоиске</a>`;
+    info = `Общий ID серии: <b>${esc(kp)}</b> · сезон выбирается в плеере · <a class="kp-open" href="https://www.kinopoisk.ru/series/${esc(kp)}/" target="_blank" rel="noopener noreferrer">на Кинопоиске</a>`;
   } else {
-    meta.innerHTML = `ID не найден · подбор по названию · <a class="kp-open" href="${esc(kpSearchUrl(st.media))}" target="_blank" rel="noopener noreferrer">на Кинопоиске</a>`;
+    info = `ID не найден · подбор по названию · <a class="kp-open" href="${esc(kpSearchUrl(st.media))}" target="_blank" rel="noopener noreferrer">на Кинопоиске</a>`;
   }
+  // The note is what the active player says about itself (source, season, episode).
+  // Async detail/localization refreshes call updatePlayerMeta() and must not wipe it.
+  const note = st.playerNote || '';
+  meta.innerHTML = note ? `${note}<br><small>${info}</small>` : info;
   const edit = $('[data-mact="edit-kp"]', $('#sheet'));
   if (edit) edit.textContent = kp ? 'Изменить ID' : 'Указать ID';
-}
-
-const KINOBOX_HOSTS = ['https://gimobrimo.cfd/', 'https://gimobrimo.lol/'];
-function kinoboxCtor() {
-  try { if (typeof Kinobox === 'function') return Kinobox; } catch (e) {}
-  try { if (typeof KinoboxPlayer === 'function') return KinoboxPlayer; } catch (e) {}
-  return null;
-}
-function hasKinoboxCtor() { return !!kinoboxCtor(); }
-let kinoboxHostIdx = 0;
-let kinoboxBase = '';
-let kinoboxPromise = null;
-function addKinoboxCss(base) {
-  if (document.getElementById('kinobox_css')) return;
-  const link = document.createElement('link');
-  link.id = 'kinobox_css'; link.rel = 'stylesheet'; link.href = base + 'kinobox/kinobox.css';
-  document.head.appendChild(link);
-}
-function loadKinoboxOnce() {
-  if (hasKinoboxCtor()) return Promise.resolve(kinoboxBase || KINOBOX_HOSTS[1]);
-  if (kinoboxPromise) return kinoboxPromise;
-  kinoboxPromise = new Promise(resolve => {
-    let pending = KINOBOX_HOSTS.length;
-    let settled = false;
-    KINOBOX_HOSTS.forEach(hostRaw => {
-      const base = hostRaw.endsWith('/') ? hostRaw : hostRaw + '/';
-      const s = document.createElement('script');
-      let finished = false;
-      const done = (ok) => {
-        if (finished) return;
-        finished = true;
-        if (ok) {
-          if (!settled) { settled = true; kinoboxBase = base; kinoboxPromise = null; addKinoboxCss(base); resolve(base); }
-        } else {
-          s.remove();
-          pending -= 1;
-          if (!settled && pending <= 0) { settled = true; kinoboxPromise = null; resolve(''); }
-        }
-      };
-      s.src = base + 'kinobox/kinobox.js';
-      s.async = true;
-      s.onload = () => done(hasKinoboxCtor());
-      s.onerror = () => done(false);
-      setTimeout(() => done(false), 9000);
-      document.head.appendChild(s);
-    });
-  });
-  return kinoboxPromise;
 }
 
 function withSeasonEpisode(url, isSeries, seasonNo, ep) {
   if (!url || !isSeries) return url;
   try {
     const u = new URL(url, location.href);
-    if (!u.searchParams.has('season')) u.searchParams.set('season', String(seasonNo || 1));
-    if (!u.searchParams.has('episode')) u.searchParams.set('episode', String(ep || 1));
+    u.searchParams.set('season', String(seasonNo || 1));
+    u.searchParams.set('episode', String(ep || 1));
     return u.toString();
   } catch (e) { return url + (url.includes('?') ? '&' : '?') + 'season=' + encodeURIComponent(seasonNo || 1) + '&episode=' + encodeURIComponent(ep || 1); }
 }
+
+const KINOBOX_SOURCE_LABELS = { COLLAPS:'Collaps', KODIK:'Kodik (через Kinobox)', TURBO:'Turbo', ALLOHA:'Alloha' };
+const KINOBOX_SOURCE_RANK = { COLLAPS:0, KODIK:1, TURBO:2 };
+function kinoboxSourceRank(type) {
+  const rank = KINOBOX_SOURCE_RANK[String(type || '').toUpperCase()];
+  return rank === undefined ? 9 : rank;
+}
+function kinoboxSourceTitle(src) {
+  const bits = [src.label];
+  if (src.quality) bits.push(src.quality);
+  if (src.translation) bits.push(src.translation);
+  return bits.join(' · ');
+}
+// Which embed engine serves this URL — Datavex/domem share one payload format, so the
+// player can read its season/episode list and land on the right episode.
+function kinoboxEngineOf(url) {
+  const u = String(url || '');
+  if (/api\.datavex\.ws/i.test(u)) return 'datavex';
+  if (/api\.domem\.ws/i.test(u)) return 'domem';
+  return '';
+}
+// Kinobox index (gimobrimo mirror of kinobox.in): one Kinopoisk id -> several player
+// mirrors. Datavex/COLLAPS goes first (it is the one that actually opens anime seasons),
+// then Kodik by the Kinobox link, then Turbo. ALLOHA embeds are skipped: at the moment
+// of release they answer 404 for every checked Kinopoisk id.
+function kinoboxSources(list) {
+  const out = [];
+  const seen = new Set();
+  (Array.isArray(list) ? list : []).forEach((p, i) => {
+    if (!p || !p.iframeUrl) return;
+    const type = String(p.type || '').toUpperCase();
+    if (type === 'ALLOHA') return;
+    const url = httpsUrlOr(p.iframeUrl);
+    if (!url || seen.has(url)) return;
+    seen.add(url);
+    out.push({
+      type,
+      label: KINOBOX_SOURCE_LABELS[type] || type || 'Источник',
+      url,
+      engine: kinoboxEngineOf(url),
+      translation: p.translation && p.translation !== 'Не указано' ? String(p.translation) : '',
+      quality: p.quality ? String(p.quality) : '',
+      order: i
+    });
+  });
+  out.sort((a, b) => (kinoboxSourceRank(a.type) - kinoboxSourceRank(b.type)) || (a.order - b.order));
+  return out;
+}
 async function kinoboxIndexSources(kp) {
+  if (!kp) return [];
   const bases = ['https://gimobrimo.lol/kinobox/index.php?', 'https://gimobrimo.cfd/kinobox/index.php?'];
   const one = async (base) => {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 3500);
+    const timer = setTimeout(() => ctrl.abort(), 5000);
     try {
       const res = await fetch(base + 'kinopoisk=' + encodeURIComponent(kp), { headers: { Accept: 'application/json' }, signal: ctrl.signal });
       if (!res.ok) throw new Error('http ' + res.status);
       const j = await res.json();
-      if (!j || !Array.isArray(j.data) || !j.data.length) throw new Error('empty');
+      if (!j || j.success === false || !Array.isArray(j.data)) throw new Error('empty');
       return j.data;
     } finally { clearTimeout(timer); }
   };
   try { return await Promise.any(bases.map(one)); } catch (e) { return []; }
+}
+
+// --- Datavex / domem embed parsing -------------------------------------------------
+// The embed HTML carries `st: { ..., seasons: [ { season: 1, episodes: [ { episode: "1", ... } ] } ] }`.
+// Reading it lets us map a franchise part (e.g. «Сезон 3 · часть 2») onto the single
+// Kinopoisk series entry, where episodes are numbered continuously across the season.
+const kbxPayloadCache = new Map();
+const kbxPayloadFail = new Map();
+function kbxMatchBracket(src, openIdx) {
+  let depth = 0, q = '', esc = false;
+  for (let k = openIdx; k < src.length; k++) {
+    const c = src[k];
+    if (q) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === q) q = ''; continue; }
+    if (c === '"' || c === "'" || c === '`') { q = c; continue; }
+    if (c === '[' || c === '{') depth++;
+    else if (c === ']' || c === '}') { depth--; if (depth === 0) return k; }
+  }
+  return -1;
+}
+function kbxParseSeasons(html) {
+  const src = String(html || '');
+  const i = src.indexOf('seasons: [');
+  if (i < 0) return null;
+  const open = src.indexOf('[', i);
+  const end = kbxMatchBracket(src, open);
+  if (end < 0) return null;
+  const arr = src.slice(open + 1, end);
+  const out = [];
+  let p = 0;
+  while (p < arr.length) {
+    const b = arr.indexOf('{', p);
+    if (b < 0) break;
+    const e = kbxMatchBracket(arr, b);
+    if (e < 0) break;
+    const o = arr.slice(b, e + 1);
+    p = e + 1;
+    const sm = o.match(/["']?season["']?\s*:\s*["']?(\d+)/);
+    if (!sm) continue;
+    const blocked = /["']?blocked["']?\s*:\s*true/.test(o);
+    const nums = [];
+    const ei = o.search(/["']?episodes["']?\s*:\s*\[/);
+    if (ei >= 0) {
+      const eb = o.indexOf('[', ei);
+      const ee = kbxMatchBracket(o, eb);
+      const eps = ee > eb ? o.slice(eb, ee + 1) : '';
+      const re = /["']?episode["']?\s*:\s*["']?(\d+)["']?/g;
+      let m;
+      while ((m = re.exec(eps))) {
+        const n = Number(m[1]);
+        if (Number.isFinite(n) && n >= 0) nums.push(n);
+      }
+    }
+    out.push({ season: Number(sm[1]), blocked, episodes: [...new Set(nums)].sort((a, b) => a - b) });
+  }
+  return out.length ? out.sort((a, b) => a.season - b.season) : null;
+}
+function kbxLoadPayload(engine, kp, embedUrl) {
+  if (!engine || !kp) return Promise.resolve(null);
+  // Datavex embeds live under an internal movie id (not the Kinopoisk id), so when the
+  // caller already has the embed URL it is both the fetch source and the cache key.
+  const cleanUrl = embedUrl ? String(embedUrl).split('?')[0] : '';
+  const key = cleanUrl || (engine + ':' + kp);
+  if (kbxPayloadCache.has(key)) return kbxPayloadCache.get(key);
+  if (Date.now() - (kbxPayloadFail.get(key) || 0) < 60000) return Promise.resolve(null);
+  const url = cleanUrl || (engine === 'domem'
+    ? 'https://api.domem.ws/embed/kp/' + encodeURIComponent(kp)
+    : 'https://api.datavex.ws/embed/movie/' + encodeURIComponent(kp));
+  const p = (async () => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6500);
+    try {
+      const res = await fetch(url, { signal: ctrl.signal });
+      if (!res.ok) return null;
+      return kbxParseSeasons(await res.text());
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  })().then((val) => {
+    if (!val) { kbxPayloadCache.delete(key); kbxPayloadFail.set(key, Date.now()); }
+    return val;
+  });
+  kbxPayloadCache.set(key, p);
+  return p;
+}
+// One Kinopoisk entry covers a whole franchise season: «Сезон 3 · часть 2» is episodes
+// 13..22 of Kinopoisk season 3, «Финал · часть 2» is 17..28 of season 4, and the final
+// specials continue that same list. When every part of the season shares this Kinopoisk
+// id, the offset is the sum of the episodes of the earlier parts.
+function kbxEpisodeOffset(m, kp, seasonNo) {
+  const shared = franchiseSeriesKp(m.id);
+  if (!shared || String(shared) !== String(kp)) return 0;
+  const members = modalGroupMembers();
+  const sMap = seasonNumberMap(members);
+  const seasonSeries = franchiseSeriesList(members).filter(isSeriesPart)
+    .filter(x => (sMap.get(Number(x.id)) || defaultSeasonFor(x) || 1) === seasonNo);
+  if (!seasonSeries.length) return 0;
+  const cnt = (x) => Math.max(0, Number(x.episodes) || 0);
+  const selfIdx = seasonSeries.findIndex(x => Number(x.id) === Number(m.id));
+  const before = selfIdx > 0 ? seasonSeries.slice(0, selfIdx) : (selfIdx < 0 ? seasonSeries : []);
+  if (!before.length || before.some(x => !cnt(x))) return 0;
+  return before.reduce((n, x) => n + cnt(x), 0);
+}
+// Returns the on-screen episode (continuous franchise numbering), the shift used for
+// multi-part seasons and the episode value to put into the embed URL. Some sources
+// number a season from zero (0..12 instead of 1..13) — the payload tells us which.
+function kbxResolveTarget(m, kp, payload) {
+  if (!m || m.format === 'MOVIE') return { season: 0, episode: 0, offset: 0, query: 0 };
+  let season = seasonForPlayer(m) || 1;
+  const rawEp = episodeForPlayer(m);
+  let offset = kp ? kbxEpisodeOffset(m, kp, season) : 0;
+  let episode = rawEp + offset;
+  let zeroBased = false;
+  if (Array.isArray(payload) && payload.length) {
+    let sObj = payload.find(s => Number(s.season) === Number(season));
+    if (!sObj && payload.length === 1) {
+      sObj = payload[0];
+      season = Number(sObj.season) || 1;
+    }
+    if (sObj && sObj.episodes && sObj.episodes.length) {
+      const eps = sObj.episodes;
+      zeroBased = eps[0] === 0;
+      const max = eps[eps.length - 1] + (zeroBased ? 1 : 0);
+      if (episode > max) {
+        // The source has fewer episodes than this part starts at: keep the part-relative
+        // number and clamp to the last available episode instead of jumping to episode 1.
+        offset = offset ? Math.max(0, max - rawEp) : 0;
+        episode = rawEp + offset;
+        if (episode > max) episode = max;
+      }
+    }
+  }
+  const shown = Math.max(1, episode);
+  return { season, episode: shown, offset, query: zeroBased ? Math.max(0, shown - 1) : shown };
+}
+
+function renderKinoboxSourceSelect(list, idx) {
+  const sel = $('#kbSourceSelect');
+  const wrap = $('#kbSourceWrap');
+  if (!sel || !wrap) return;
+  if (!list || list.length < 2 || playerSource !== 'kinobox') { wrap.hidden = true; sel.innerHTML = ''; return; }
+  wrap.hidden = false;
+  sel.innerHTML = list.map((s, i) => `<option value="${i}"${i === idx ? ' selected' : ''}>${esc(kinoboxSourceTitle(s))}</option>`).join('');
+}
+async function paintKinoboxSource() {
+  const st = state.modal;
+  if (!st) return;
+  const el = $('#player-container');
+  if (!el) return;
+  const m = st.media;
+  const list = st.kbxList || [];
+  if (!list.length) return;
+  const idx = Math.max(0, Math.min(list.length - 1, Number(st.kbxIdx) || 0));
+  st.kbxIdx = idx;
+  const src = list[idx];
+  const episodic = m.format !== 'MOVIE';
+  const kp = st.kbxKp || '';
+  renderKinoboxSourceSelect(list, idx);
+  const epoch = (st.kbxPaint = (st.kbxPaint || 0) + 1);
+  const payload = src.engine && kp ? await kbxLoadPayload(src.engine, kp, src.url) : null;
+  if (state.modal !== st || playerSource !== 'kinobox' || !el.isConnected || st.kbxPaint !== epoch || (Number(st.kbxIdx) || 0) !== idx) return;
+  const tgt = kbxResolveTarget(m, kp, payload);
+  st.kbxTarget = tgt;
+  const iframeSrc = httpsUrlOr(withSeasonEpisode(src.url, episodic, tgt.season, tgt.query));
+  if (!iframeSrc) {
+    renderKinoboxSourceSelect([], 0);
+    el.innerHTML = '<div class="player-fail-inline">Плеер недоступен: источник вернул некорректную ссылку.</div>';
+    setPlayerNote('');
+    return;
+  }
+  const frameTitle = 'Плеер Kinobox — ' + (isSeriesPart(m) ? (partHeadingFor(m) || titleOf(m)) : titleOf(m));
+  el.innerHTML = `<iframe class="kinobox-frame" src="${esc(iframeSrc)}" title="${esc(frameTitle)}" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
+  setPlayerNote('Плеер Kinobox · ' + esc(kinoboxSourceTitle(src)) + (episodic ? ` · сезон ${tgt.season}, серия ${tgt.episode}` + (tgt.offset ? ` (в части — серия ${Math.max(1, tgt.episode - tgt.offset)})` : '') : '') + ' · нажмите ▶ внутри плеера');
+}
+function selectKinoboxSource(value) {
+  const st = state.modal;
+  if (!st || playerSource !== 'kinobox') return;
+  const list = st.kbxList || [];
+  const idx = Number(value);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= list.length) return;
+  st.kbxIdx = idx;
+  paintKinoboxSource();
+  toast('Источник Kinobox: ' + kinoboxSourceTitle(list[idx]));
 }
 async function mountKinobox() {
   stopCleanPlayer();
@@ -6726,45 +7101,48 @@ async function mountKinobox() {
   const el = $('#player-container');
   if (!el) return;
   const m = st.media;
-  // A film inside a franchise has its own Kinopoisk id: never reuse the series id
-  // for movies, otherwise Alloha opens another season of the TV show.
-  let kp = kpFor(m.id) || (m.format === 'MOVIE' ? '' : franchiseKpFor(m.id));
-  if (!kp) { try { kp = await searchKinopoiskId(m); } catch (e) {} }
-  if (!kp && m.format !== 'MOVIE') kp = franchiseKpFor(m.id);
-  if (state.modal !== st) return;
-  const isSeries = m.format !== 'MOVIE';
-  const seasonNo = isSeries ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : 0;
-  const nav = playerNav(m);
-  const ep = nav.explicit ? nav.episode : 1;
-  const mode = 'al:' + (kp || 'none') + ':' + seasonNo + ':' + ep;
-  if (st.kpMounted === mode && el.querySelector('iframe')) return;
-  st.kpMounted = mode;
   el.classList.remove('kinobox');
-  el.innerHTML = '<div class="player-fail-inline">Загружаем плеер Alloha…</div>';
-  let src = '';
-  if (kp) {
-    const list = await kinoboxIndexSources(kp);
-    if (!el.isConnected || state.modal !== st || st.kpMounted !== mode) return;
-    const pick = list.find(p => p && /api\.datavex\.ws\/embed\/movie\//i.test(String(p.iframeUrl || '')))
-      || list.find(p => p && /api\.domem\.ws\/embed\/kp\//i.test(String(p.iframeUrl || '')));
-    if (pick && pick.iframeUrl) src = String(pick.iframeUrl);
-    if (!src) src = 'https://api.domem.ws/embed/kp/' + encodeURIComponent(kp);
+  // Only TV seasons may borrow the shared Kinopoisk id of the franchise: a film,
+  // OVA or special has its own id, otherwise Kinobox opens another season of the show.
+  const kp = await resolvePlayerKp(m);
+  if (state.modal !== st || st.media.id !== m.id) return;
+  const seasonNo = m.format !== 'MOVIE' ? (seasonForPlayer(m) || 1) : 0;
+  const ep = episodeForPlayer(m);
+  const mode = 'kbx:' + (kp || 'none') + ':' + m.id + ':' + seasonNo + ':' + ep;
+  if (st.kpMounted === mode && el.querySelector('iframe') && (st.kbxList || []).length && st.kbxKp === (kp || '')) {
+    renderKinoboxSourceSelect(st.kbxList, st.kbxIdx || 0);
+    return;
   }
-  if (!src) {
+  st.kpMounted = mode;
+  st.kbxList = [];
+  st.kbxKp = kp || '';
+  st.kbxIdx = 0;
+  renderKinoboxSourceSelect([], 0);
+  el.innerHTML = '<div class="player-fail-inline">Загружаем Kinobox…</div>';
+  if (!kp) {
     const tried = st.playerFallback || (st.playerFallback = {});
-    if (!tried.kodik) { tried.kodik = 1; toast('Alloha не нашёл тайтл — включён Kodik', 'err'); setPlayerSource('kodik', true, false); return; }
-    el.innerHTML = '<div class="player-fail-inline">Alloha не нашёл источник для этого тайтла</div>';
+    if (!tried.kodik) {
+      tried.kodik = 1;
+      tried.kinobox = 1;
+      toast('Kinobox не нашёл ID Кинопоиска — включён Kodik', 'err');
+      setPlayerSource('kodik', true, false);
+      return;
+    }
+    el.innerHTML = '<div class="player-fail-inline">Kinobox работает по ID Кинопоиска. Нажмите «Указать ID» и вставьте номер или ссылку на Кинопоиск, либо откройте Kodik.</div>';
+    updatePlayerMeta();
     return;
   }
-  src = httpsUrlOr(withSeasonEpisode(src, isSeries, seasonNo, ep));
-  if (!src) {
-    el.innerHTML = '<div class="player-fail-inline">Плеер недоступен: источник вернул некорректную ссылку.</div>';
-    return;
+  let list = [];
+  try { list = await kinoboxIndexSources(kp); } catch (e) {}
+  if (!el.isConnected || state.modal !== st || st.kpMounted !== mode || st.media.id !== m.id) return;
+  let sources = kinoboxSources(list);
+  if (!sources.length) {
+    const domemUrl = 'https://api.domem.ws/embed/kp/' + encodeURIComponent(kp);
+    sources = [{ type:'DOMEM', label:'Domem (резерв)', url:domemUrl, engine:kinoboxEngineOf(domemUrl), translation:'', quality:'', order:0 }];
   }
-  el.innerHTML = `<iframe class="kinobox-frame" src="${esc(src)}" title="Плеер Alloha" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
-  updatePlayerMeta();
-  const meta = $('.player-meta > span', $('#sheet'));
-  if (meta) meta.innerHTML = 'Плеер Alloha · нажмите ▶ внутри плеера для запуска' + (kp ? `<br><small>ID Кинопоиска: ${esc(kp)}</small>` : '');
+  st.kbxList = sources;
+  st.kbxIdx = Math.max(0, Math.min(sources.length - 1, Number(st.kbxIdx) || 0));
+  await paintKinoboxSource();
 }
 async function mountFlixcdn() {
   stopCleanPlayer();
@@ -6773,33 +7151,36 @@ async function mountFlixcdn() {
   const el = $('#player-container');
   if (!el) return;
   const m = st.media;
-  let kp = kpFor(m.id) || (m.format === 'MOVIE' ? '' : franchiseKpFor(m.id));
-  if (!kp) { try { kp = await searchKinopoiskId(m); } catch (e) {} }
-  if (!kp && m.format !== 'MOVIE') kp = franchiseKpFor(m.id);
-  if (state.modal !== st) return;
+  const kp = await resolvePlayerKp(m);
+  if (state.modal !== st || st.media.id !== m.id) return;
   const isSeries = m.format !== 'MOVIE';
-  const seasonNo = isSeries ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : 0;
-  const nav = playerNav(m);
-  const ep = nav.explicit ? nav.episode : 1;
-  const mode = 'fx:' + (kp || '') + ':' + seasonNo + ':' + ep;
+  const seasonNo = isSeries ? (seasonForPlayer(m) || 1) : 0;
+  const ep = episodeForPlayer(m);
+  const mode = 'fx:' + (kp || '') + ':' + m.id + ':' + seasonNo + ':' + ep;
   if (st.kpMounted === mode && el.querySelector('iframe')) return;
   st.kpMounted = mode;
   el.classList.remove('kinobox');
+  renderKinoboxSourceSelect([], 0);
   if (!kp) {
-    el.innerHTML = '<div class="player-fail-inline">Flixcdn работает по ID Кинопоиска. Нажмите «Указать ID» и вставьте номер или ссылку на Кинопоиск.</div>';
+    el.innerHTML = '<div class="player-fail-inline">Flixcdn работает по ID Кинопоиска. Нажмите «Указать ID» и вставьте номер или ссылку на Кинопоиск, либо выберите Kodik.</div>';
     toast('Flixcdn: сначала укажите ID Кинопоиска', 'err');
     return;
   }
-  const src = httpsUrlOr(withSeasonEpisode('https://api.domem.ws/embed/kp/' + encodeURIComponent(kp), isSeries, seasonNo, ep));
+  el.innerHTML = '<div class="player-fail-inline">Загружаем Flixcdn…</div>';
+  const payload = await kbxLoadPayload('domem', kp);
+  if (!el.isConnected || state.modal !== st || st.kpMounted !== mode || st.media.id !== m.id) return;
+  const tgt = kbxResolveTarget(m, kp, payload);
+  st.kbxTarget = tgt;
+  const src = httpsUrlOr(withSeasonEpisode('https://api.domem.ws/embed/kp/' + encodeURIComponent(kp), isSeries, tgt.season, tgt.query));
   if (!src) {
     el.innerHTML = '<div class="player-fail-inline">Плеер недоступен: некорректная ссылка источника.</div>';
     return;
   }
-  el.innerHTML = `<iframe class="kinobox-frame" src="${esc(src)}" title="Плеер Flixcdn" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
-  updatePlayerMeta();
-  const meta = $('.player-meta > span', $('#sheet'));
-  if (meta) meta.innerHTML = 'Плеер Flixcdn · нажмите ▶ внутри плеера для запуска' + `<br><small>ID Кинопоиска: ${esc(kp)}</small>`;
+  const frameTitle = 'Плеер Flixcdn — ' + (isSeriesPart(m) ? (partHeadingFor(m) || titleOf(m)) : titleOf(m));
+  el.innerHTML = `<iframe class="kinobox-frame" src="${esc(src)}" title="${esc(frameTitle)}" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
+  setPlayerNote('Плеер Flixcdn · нажмите ▶ внутри плеера' + (isSeries ? ` · сезон ${tgt.season}, серия ${tgt.episode}` + (tgt.offset ? ` (в части — серия ${Math.max(1, tgt.episode - tgt.offset)})` : '') : ''));
 }
+
 const shikiDetailInFlight = new Set();
 async function enrichShikimori(id) {
   const key = Number(id);
@@ -7062,6 +7443,8 @@ async function switchPart(id) {
   } catch (e) {}
   st.editingKp = false;
   st.kpMounted = ''; st.kodikResults = null; st.kodikPick = null;
+  st.kbxList = []; st.kbxIdx = 0; st.kbxKp = ''; st.kbxTarget = null; st.kbxPaint = 0;
+  st.playerNote = '';
   st.playerFallback = null;
   st.detailLoaded = !!(m.description || m.isShikimori);
   st.dlOpen = false; st.dlForm = null;
@@ -7090,8 +7473,21 @@ function openPlayerTab() {
 
 function nextPlayerSource() {
   if (playerSource === 'kodik') return nextKodikSource();
+  if (playerSource === 'kinobox') {
+    const st = state.modal;
+    const list = (st && st.kbxList) || [];
+    if (list.length > 1) {
+      const idx = ((Number(st.kbxIdx) || 0) + 1) % list.length;
+      st.kbxIdx = idx;
+      paintKinoboxSource();
+      toast('Источник Kinobox ' + (idx + 1) + '/' + list.length + ': ' + kinoboxSourceTitle(list[idx]));
+      return;
+    }
+    toast('Других источников Kinobox нет — переключитесь на Kodik или Flixcdn', 'err');
+    return;
+  }
   if (playerSource === 'clean') { setPlayerSource('kodik'); return; }
-  toast(playerSource === 'flixcdn' ? 'У Flixcdn один источник — переключитесь на Kodik или Alloha' : 'У Alloha один источник — переключитесь на Kodik или Flixcdn', 'err');
+  toast('У Flixcdn один источник — переключитесь на Kodik или Kinobox', 'err');
 }
 
 let cleanHls = null;
@@ -7319,6 +7715,18 @@ function applyPlayerNav() {
   const el = $('#player-container');
   if (!el) return;
   el.dataset.params = `season=${season}&episode=${episode}`;
+  // Kinobox and Flixcdn remap the part episode onto the Kinopoisk series entry
+  // (season 3 part 2 -> episode 13), so let their own painters rebuild the iframe.
+  if (playerSource === 'kinobox') {
+    if ((st.kbxList || []).length) paintKinoboxSource();
+    else { st.kpMounted = ''; mountKinobox(); }
+    return;
+  }
+  if (playerSource === 'flixcdn') {
+    st.kpMounted = '';
+    mountFlixcdn();
+    return;
+  }
   const frame = el.querySelector('iframe');
   if (frame) {
     try {
@@ -7378,10 +7786,11 @@ function renderModal() {
 
   const partsHTML = isDl ? '' : partsHTMLFor(m);
 
-  const kp = isDl ? '' : (kpFor(m.id) || franchiseKpFor(m.id));
+  const kp = isDl ? '' : (kpFor(m.id) || (isSeriesPart(m) ? franchiseKpFor(m.id) : ''));
   const manualVisible = st.editingKp;
   const nav = isDl ? { season: 1, episode: 1, savedSeason: 0, savedEpisode: 0, explicit: false } : playerNav(m);
-  const pTabs = '<button type="button" class="p-tab" data-mact="ptab" data-p="kodik">Kodik</button><button type="button" class="p-tab" data-mact="ptab" data-p="kinobox">Alloha</button><button type="button" class="p-tab" data-mact="ptab" data-p="flixcdn">Flixcdn</button>';
+  const kbSource = '<span class="kb-source-wrap" id="kbSourceWrap" hidden title="Зеркало Kinobox: если один источник не открылся, выберите другой"><span class="kb-source-label">источник</span><select id="kbSourceSelect" class="kb-select" aria-label="Источник Kinobox"></select></span>';
+  const pTabs = '<button type="button" class="p-tab" data-mact="ptab" data-p="kodik">Kodik</button><button type="button" class="p-tab" data-mact="ptab" data-p="kinobox">Kinobox</button><button type="button" class="p-tab" data-mact="ptab" data-p="flixcdn">Flixcdn</button>' + kbSource;
   const playerHTML = isDl ? '' : `<div class="player">
     <div class="player-bar">
       <div class="p-ep-row"><span class="p-ep">Плеер</span>${pTabs}</div>
@@ -7390,7 +7799,7 @@ function renderModal() {
         <label class="p-nav-f">серия<input type="number" min="1" max="9999" step="1" value="${nav.savedEpisode || ''}" placeholder="авто" data-pnav="episode" aria-label="Серия"></label>
       </div>`}
     </div>
-    <div id="player-container" class="kinobox" data-kinopoisk="${kp ? esc(kp) : ''}" data-title="${esc(t)}" data-menu="list" data-params="${esc(playerParams(m))}"${manualVisible ? ' hidden' : ''}></div>
+    <div id="player-container" data-kinopoisk="${kp ? esc(kp) : ''}" data-params="${esc(playerParams(m))}"${manualVisible ? ' hidden' : ''}></div>
     <div class="player-manual" id="playerManual"${manualVisible ? '' : ' hidden'}>
       <div class="player-empty">
         <div class="player-icon">${ICON.film}</div>
@@ -7587,7 +7996,16 @@ function handleModalAct(act, el) {
     }
     return;
   }
-  if (act === 'ptab') { const src = el && el.dataset.p; if (src && src !== playerSource) { st.playerFallback = {}; setPlayerSource(src); } return; }
+  if (act === 'ptab') {
+    const src = el && el.dataset.p;
+    if (src && src !== playerSource) { st.playerFallback = {}; setPlayerSource(src); }
+    else if (src) {
+      // The tab may be active only because of auto-fallback (pref stayed on another player).
+      // A deliberate click on it makes the choice stick across parts.
+      try { if (store.read('aniverse.player.v1', 'kodik') !== src) store.write('aniverse.player.v1', src); } catch (e) {}
+    }
+    return;
+  }
   if (act === 'open-player') return openPlayerTab();
   if (act === 'dl-ep') {
     const rel = el && el.dataset.rel;
@@ -7720,6 +8138,7 @@ window.addEventListener('message', (e) => {
 
 document.addEventListener('change', (e) => {
   const target = e.target;
+  if (target && target.id === 'kbSourceSelect') { selectKinoboxSource(target.value); return; }
   if (target && target.closest && target.closest('[data-pnav]')) applyPlayerNav();
   if (target && target.id === 'dlSeason') {
     const st = state.modal;
