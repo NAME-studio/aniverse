@@ -4,7 +4,9 @@ const KODIK_PLAYER_ORIGIN = 'https://kodikplayer.com';
 const KODIK_REFERER = 'https://name-studio.github.io/';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
-const AD_HOST_RE = /(^|\.)(serving-sys\.ru|serving-sys\.com|buzzoola\.com|ufouxbwn\.com|vuegenesisvue\.com|trafficbass\.com|umwiba\.com|suprion\.ru|warthunder\.com|warthunder\.ru|googlesyndication\.com|doubleclick\.net|adfox\.ru|adfox\.yandex\.ru|yandexadexchange\.net|adriver\.ru|admitad\.com|ad\.mail\.ru|ads\.vk\.com|ad\.vk\.com|exoclick\.com|exosrv\.com|juicyads\.com|trafficjunky\.net|popads\.net|propellerads\.com|onclickads\.net)$/i;
+// Hosts that only ever serve ads/trackers inside the Kodik player (plus the
+// classic popunder/clickbait networks that kept leaking through in v0.4.49).
+const AD_HOST_RE = /(^|\.)(serving-sys\.ru|serving-sys\.com|buzzoola\.com|ufouxbwn\.com|vuegenesisvue\.com|trafficbass\.com|umwiba\.com|suprion\.ru|warthunder\.com|warthunder\.ru|googlesyndication\.com|doubleclick\.net|adfox\.ru|adfox\.yandex\.ru|yandexadexchange\.net|adriver\.ru|admitad\.com|ad\.mail\.ru|ads\.vk\.com|ad\.vk\.com|exoclick\.com|exosrv\.com|juicyads\.com|trafficjunky\.net|popads\.net|propellerads\.com|onclickads\.net|adskeeper\.com|adskeeper\.co\.uk|mgid\.com|marketgid\.com|marketgid\.ru|criteo\.com|criteo\.net|rlcdn\.com|adnxs\.com|taboola\.com|outbrain\.com|betweendigital\.com|otm-r\.com|relap\.io|smi2\.ru|smi2\.net|luxup\.ru|admixer\.net|gnezdo\.ru|directadvert\.ru|sape\.ru|yadro\.ru|mediasniper\.ru|clickadu\.com|hilltopads\.net|adcash\.com|adsterra\.com|bidgear\.com|bidvertiser\.com|revcontent\.com|zergnet\.com|mgid\.ru|buzzoola\.ru|an\.yandex\.ru)$/i;
 
 function isAdUrl(url) {
   try {
