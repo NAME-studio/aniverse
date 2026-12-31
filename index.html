@@ -2913,6 +2913,9 @@ body.player-live .topbar{backdrop-filter:none;-webkit-backdrop-filter:none}
 .sheet #partsWrap .parts-group-title::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.07)}
 .sheet #partsWrap .parts-group[data-group="main"] .parts-group-title{color:#c9b8ff}
 .sheet #partsWrap .parts-group[data-group="recap"] .parts-group-title{color:#e8b45e}
+.sheet #partsWrap .parts-group[data-group="reboot"] .parts-group-title{color:#f06a9e}
+.sheet #partsWrap .parts-group[data-group="special"] .parts-group-title,.sheet #partsWrap .parts-group[data-group="ova"] .parts-group-title{color:#7fd0ff}
+.sheet #partsWrap .parts-group[data-group="spin"] .parts-group-title{color:#b7a6ff}
 .sheet #partsWrap .parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .sheet .part-item{padding:11px 13px;border-radius:9px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.025);gap:8px;font-size:12.5px;color:#e5dff3;transition:background .16s,border-color .16s,color .16s}
 .sheet .part-item:hover{border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff}
@@ -3195,6 +3198,18 @@ body.player-live .topbar{backdrop-filter:none;-webkit-backdrop-filter:none}
   #hero .hero-media{transform:none}
   .card:hover{transform:none}
 }
+
+/* AnimeOn-inspired: random title button in the top bar */
+.topbar .top-random{flex:none}
+.topbar .top-random svg{width:18px;height:18px}
+
+/* Player watchdog: shown when the player host is blocked or does not load */
+.player-stuck{position:absolute;inset:0;z-index:6;display:grid;place-items:center;padding:18px;background:rgba(5,4,10,.9);border-radius:inherit}
+.player-stuck-card{max-width:440px;display:flex;flex-direction:column;gap:9px;text-align:center}
+.player-stuck-title{font-family:var(--font-display,inherit);font-size:17px;font-weight:800;color:#fff}
+.player-stuck-text{font-size:12.5px;line-height:1.55;color:#b9b3c9}
+.player-stuck-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:4px}
+.player-stuck-actions .btn{font-size:12px;padding:8px 13px}
 </style>
 </head>
 <body data-view="home">
@@ -3233,6 +3248,10 @@ body.player-live .topbar{backdrop-filter:none;-webkit-backdrop-filter:none}
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16"/></svg>
       <span>Скачать</span>
     </a>
+
+    <button class="icon-btn top-random" type="button" id="randomBtn" data-act="random" aria-label="Случайное аниме" title="Случайное аниме">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="m4 4 5 5"/></svg>
+    </button>
 
     <button class="icon-btn sync-open" type="button" id="syncOpen" data-sync="open" aria-label="Настройки" title="Настройки: источник, импорт и экспорт">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
@@ -5343,24 +5362,68 @@ async function hydrateFranchise(list) {
   extrasLoading = true;
   const epoch = state.epoch || 0;
   try {
-    let frontier = (list || []).slice();
     let touched = [];
+    // Walk relations of the WHOLE connected component of the requested titles, not
+    // only of the nodes fetched in this call: media restored from the detail cache
+    // (aniverse.media.v1) already carry their relations, so stopping at already
+    // known neighbours used to cut the chain (e.g. Evangelion 3.0 / 3.0+1.0 and the
+    // 2023 OVA never appeared after the card had been opened once).
+    const roots = new Set();
+    const collectRoots = () => {
+      roots.clear();
+      (list || []).forEach(m => { if (m && m.id) roots.add(ufFind(m.id)); });
+      if (state.modal && state.modal.media && state.modal.media.id) roots.add(ufFind(state.modal.media.id));
+    };
     // Deep franchises (e.g. Attack on Titan: 4 TV seasons + finale specials = 6+ hops)
     // need more than a few levels; the modal parts list refreshes after each level.
-    for (let depth = 0; depth < 10 && frontier.length; depth++) {
+    for (let depth = 0; depth < 12; depth++) {
+      collectRoots();
       const ids = new Set();
-      frontier.forEach(m => (m.relations?.edges || []).forEach(edge => {
-        if (!isFranchiseEdge(edge)) return;
-        const node = edge.node;
-        const id = Number(node.id);
-        if (!id || extraMedia.has(id) || state.items.some(x => x.id === id)) return;
-        ids.add(id);
-      }));
+      const strictIds = new Set();
+      const otherCand = new Map();
+      const scanned = new Set();
+      const consider = (m) => {
+        if (!m || !m.id || scanned.has(m.id)) return;
+        scanned.add(m.id);
+        if (!roots.has(ufFind(m.id))) return;
+        (m.relations?.edges || []).forEach(edge => {
+          if (!edge || !edge.node) return;
+          const node = edge.node;
+          const id = Number(node.id);
+          if (!id || extraMedia.has(id) || state.items.some(x => x.id === id)) return;
+          if (isFranchiseEdge(edge)) { ids.add(id); strictIds.add(id); return; }
+          // AniList links anniversary/recap specials as OTHER: accept them only if
+          // the fetched title shares a franchise word with the linking title.
+          const rt = String(edge.relationType || '').toUpperCase();
+          const fmt = String(node.format || '').toUpperCase();
+          if (rt === 'OTHER' && ['SPECIAL', 'OVA', 'ONA', 'MOVIE', 'TV_SHORT'].includes(fmt)) {
+            if (!otherCand.has(id)) otherCand.set(id, { src: m.id, tokens: franchiseTokensOf(m) });
+            ids.add(id);
+          }
+        });
+      };
+      (list || []).forEach(consider);
+      state.items.forEach(consider);
+      extraMedia.forEach(consider);
+      const hd = state.homeData;
+      if (hd) ['trending', 'top', 'fresh'].forEach(k => (Array.isArray(hd[k]) ? hd[k] : []).forEach(consider));
       if (!ids.size) break;
       const arr = [...ids].slice(0, 60);
       const data = await gql(Q_BY_IDS, { ids: arr }, { priority: 0 });
       if (epoch !== (state.epoch || 0)) return;
-      const media = (data.Page?.media || []).filter(Boolean).filter(m => m.status !== 'NOT_YET_RELEASED');
+      const media = (data.Page?.media || []).filter(Boolean).filter(m => m.status !== 'NOT_YET_RELEASED').filter(m => {
+        if (strictIds.has(m.id)) return true;
+        const cand = otherCand.get(m.id);
+        if (!cand || !cand.tokens || !cand.tokens.size) return true;
+        const ct = franchiseTokensOf(m);
+        return [...ct].some(t => cand.tokens.has(t));
+      });
+      // OTHER-linked specials were accepted by title: join them to the franchise
+      // explicitly, indexFranchise() itself only follows franchise relation types.
+      media.forEach(m => {
+        const cand = otherCand.get(m.id);
+        if (cand && !strictIds.has(m.id)) { try { ufUnion(cand.src, m.id); } catch (e) {} }
+      });
       const added = [];
       media.forEach(m => {
         if (!extraMedia.has(m.id)) { extraMedia.set(m.id, m); added.push(m); }
@@ -5368,7 +5431,6 @@ async function hydrateFranchise(list) {
       if (!added.length) break;
       touched = touched.concat(added);
       indexFranchise([...state.items, ...extraMedia.values()]);
-      frontier = added;
       // Show newly found seasons/films right away instead of waiting for the whole chain.
       if (state.modal) {
         const wrapNow = document.getElementById('partsWrap');
@@ -7327,7 +7389,10 @@ function stripFranchiseBase(full, bases) {
   for (const base of list) {
     if (!lowFull.startsWith(base.toLowerCase())) continue;
     let rest = String(full).slice(base.length).replace(/^[\s,:·.\-–—]+/, '').trim();
-    const noNum = rest.replace(/^\d+\s*[:.\-–—]\s*/, '').trim();
+    // Strip a leading list number («2: ...», «2. ...», «2 - ...») but never the
+    // integer part of a decimal edition number: «1.0: Ты (не) один» must stay
+    // «1.0: ...», not become «0: ...».
+    const noNum = rest.replace(/^\d+\s*[:.\-–—](?!\d)\s*/, '').trim();
     if (noNum.length >= 2) rest = noNum;
     if (rest.length >= 2) return rest;
   }
@@ -7470,12 +7535,26 @@ function buildPartsLayout(m, parts, seasonNumbers) {
     });
   });
 
-  const groups = { main: [], recap: [], ova: [], special: [], spin: [] };
+  // Rebuild / remake films retell or restart the story instead of continuing it
+  // (Evangelion Rebuild: 1.0–3.0+1.0, «Евангелион нового поколения»). They must not
+  // sit in «Основная история»: the main story is the TV series + its canon films
+  // (Evangelion: Season 1 + The End of Evangelion). Shorts attached to a reboot
+  // film (e.g. «Евангелион 3.0 (-46h)») go with the reboot shelf as well.
+  const KNOWN_REBOOT_IDS = new Set([2759, 3784, 3785, 3786]);
+  const REBOOT_TITLE_RE = /(rebuild\s+of|reconstruction|reimagining|перезапуск|переосмысл|евангелион[^|]*\b[123][.,]\d|evangelion[^|]*\b[123][.,]\d|evangelion\s+shin\s+movie|shin\s+evangelion\s+movie)/i;
+  const rebootMovieIds = new Set();
+  parts.forEach(x => {
+    if (!x || x.format !== 'MOVIE' || spinOffs.has(Number(x.id))) return;
+    const id = Number(x.id);
+    if (KNOWN_REBOOT_IDS.has(id) || REBOOT_TITLE_RE.test(normTitle(x))) rebootMovieIds.add(id);
+  });
+
+  const groups = { main: [], recap: [], reboot: [], ova: [], special: [], spin: [] };
   seriesList.slice().sort((a, b) => (seasonOf(a) - seasonOf(b)) || byYearId(a, b))
     .forEach(x => groups.main.push(x));
 
   const seenOther = new Set();
-  let filmRecapN = 0, filmN = 0, ovaN = 0, specialN = 0, spinN = 0;
+  let filmRecapN = 0, filmN = 0, rebootN = 0, ovaN = 0, specialN = 0, spinN = 0;
   parts.filter(Boolean).slice().sort(byYearId).forEach(x => {
     if (seriesIds.has(Number(x.id))) return;
     const dedupeKey = [titleOf(x), x.episodes || '', x.seasonYear || ''].join('|').toLowerCase();
@@ -7485,6 +7564,13 @@ function buildPartsLayout(m, parts, seasonNumbers) {
     const edges = (x.relations && x.relations.edges) || [];
     const rec = RECAP_RE.test(normTitle(x));
     if (fmt === 'MOVIE') {
+      const short = shortNameOf(x);
+      if (rebootMovieIds.has(Number(x.id))) {
+        rebootN++;
+        labels.set(x.id, short || `Фильм ${rebootN}`);
+        groups.reboot.push(x);
+        return;
+      }
       // Only a real recap/compilation film is marked as such: an explicit recap title,
       // or a SUMMARY/PARENT edge from the main TV season it retells (AoT recap films,
       // Eva: Death). An original film (Naruto/One Piece movies are SIDE_STORY of the TV)
@@ -7505,9 +7591,9 @@ function buildPartsLayout(m, parts, seasonNumbers) {
       const outStorySequel = edges.some(e => e && e.node && mainTvIds.has(Number(e.node.id))
         && ['PREQUEL', 'SEQUEL'].includes(String(e.relationType || '').toUpperCase()));
       const recap = rec || inc.has('SUMMARY') || inc.has('PARENT') || (outRecapLink && !tvSaysSide && !outStorySequel);
-      const short = shortNameOf(x);
       let label;
-      if (recap) { filmRecapN++; label = short ? `Фильм-рекап · ${short}` : `Фильм-рекап ${filmRecapN}`; }
+      // The group heading already says «Фильмы-рекапы», so items carry only their name.
+      if (recap) { filmRecapN++; label = short || `Рекап ${filmRecapN}`; }
       else { filmN++; label = short ? `Фильм · ${short}` : `Фильм ${filmN}`; }
       labels.set(x.id, label);
       // Recap/compilation films are a separate shelf: they retell the seasons
@@ -7520,6 +7606,17 @@ function buildPartsLayout(m, parts, seasonNumbers) {
       const short = shortNameOf(x);
       labels.set(x.id, short || `Спин-офф ${spinN}`);
       groups.spin.push(x);
+      return;
+    }
+    // Shorts that belong to a reboot film (the film is their PARENT / SIDE_STORY
+    // source) stay on the reboot shelf instead of floating in «Спецвыпуски».
+    const linkedReboot = edges.some(e => e && e.node && rebootMovieIds.has(Number(e.node.id))
+      && ['PARENT', 'SIDE_STORY', 'PREQUEL', 'SEQUEL'].includes(String(e.relationType || '').toUpperCase()));
+    if (linkedReboot) {
+      rebootN++;
+      const short = shortNameOf(x);
+      labels.set(x.id, short || `Спецвыпуск ${rebootN}`);
+      groups.reboot.push(x);
       return;
     }
     const dur = Number(x.duration) || 0;
@@ -7543,8 +7640,8 @@ function buildPartsLayout(m, parts, seasonNumbers) {
     groups.special.push(x);
   });
 
-  const groupOrder = ['main', 'recap', 'ova', 'special', 'spin'];
-  const groupTitles = { main: 'Основная история', recap: 'Фильмы-рекапы', ova: 'Сюжетные OVA', special: 'Спецвыпуски', spin: 'Спин-оффы' };
+  const groupOrder = ['main', 'recap', 'reboot', 'ova', 'special', 'spin'];
+  const groupTitles = { main: 'Основная история', recap: 'Фильмы-рекапы', reboot: 'Перезапуск (Rebuild)', ova: 'Сюжетные OVA', special: 'Спецвыпуски', spin: 'Спин-оффы' };
   const outGroups = groupOrder.filter(k => groups[k].length).map(k => ({ key: k, title: groupTitles[k], items: groups[k] }));
   const ordered = [].concat(...outGroups.map(g => g.items));
   const partLabel = (x) => labels.get(x.id) || (isSeriesPart(x) ? `Сезон ${seasonOf(x)}` : '');
@@ -7810,6 +7907,76 @@ function setPlayerLive(on) {
   try { document.body.classList.toggle('player-live', !!on); } catch (e) {}
 }
 
+// Watchdog for embedded players. The iframe is cross-origin, so a blocked or
+// unreachable host looks like an endless black box. We probe the host with a
+// no-cors request (the same network stack/adblocker rules apply) and wait for
+// the frame's load event; if the host is blocked or nothing loaded in 14 s the
+// player is treated as failed: Kodik falls back to Kinobox automatically and
+// the user gets clear buttons (new window / other source / retry).
+let playerGuardSeq = 0;
+let playerGuardTimer = 0;
+function clearPlayerGuard() {
+  playerGuardSeq++;
+  if (playerGuardTimer) { try { clearTimeout(playerGuardTimer); } catch (e) {} playerGuardTimer = 0; }
+}
+function playerOpenExternal(url) {
+  if (!url) return;
+  if (DESKTOP && DESKTOP.openExternal) { try { DESKTOP.openExternal(url); return; } catch (e) {} }
+  try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (e) {}
+}
+function showPlayerStuck(el, info) {
+  if (!el || !el.isConnected) return;
+  const old = el.querySelector('.player-stuck');
+  if (old) old.remove();
+  const name = info.source === 'kinobox' ? 'Kinobox' : (info.source === 'flixcdn' ? 'Flixcdn' : 'Kodik');
+  const other = info.source === 'kodik'
+    ? '<button type="button" class="btn btn-ghost" data-mact="stuck-kinobox">Включить Kinobox</button>'
+    : '<button type="button" class="btn btn-ghost" data-mact="stuck-kodik">Включить Kodik</button>';
+  const box = document.createElement('div');
+  box.className = 'player-stuck';
+  box.innerHTML = `<div class="player-stuck-card"><div class="player-stuck-title">Плеер ${name} не загрузился</div><div class="player-stuck-text">Источник не открылся: его может блокировать интернет-провайдер или расширение-блокировщик рекламы. Попробуйте другой источник или откройте плеер в новом окне.</div><div class="player-stuck-actions"><button type="button" class="btn btn-primary" data-mact="stuck-open">Открыть в новом окне</button>${other}<button type="button" class="btn btn-ghost" data-mact="stuck-retry">Повторить</button></div></div>`;
+  el.appendChild(box);
+  try { el.scrollIntoView({ block:'center', behavior:'smooth' }); } catch (e) {}
+  if (state.modal) state.modal.playerStuckUrl = info.url || '';
+}
+async function guardPlayerFrame(el, url, source) {
+  clearPlayerGuard();
+  const seq = playerGuardSeq;
+  const st = state.modal;
+  const frame = el && el.querySelector('iframe');
+  if (!frame || !st) return;
+  let host = '';
+  try { host = new URL(url, location.href).origin + '/'; } catch (e) {}
+  const probe = (async () => {
+    if (!host) return true;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 7000);
+    try {
+      await fetch(host, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+      return true;
+    } catch (e) { return false; }
+    finally { clearTimeout(timer); }
+  })();
+  const ok = await new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => { if (done) return; done = true; clearTimeout(playerGuardTimer); playerGuardTimer = 0; resolve(v); };
+    playerGuardTimer = setTimeout(() => finish(false), 14000);
+    frame.addEventListener('load', () => finish(true));
+    probe.then(hostOk => { if (!hostOk) finish(false); });
+  });
+  if (seq !== playerGuardSeq || !el.isConnected || state.modal !== st || !st.media) return;
+  if (ok) return;
+  const tried = st.playerFallback || (st.playerFallback = {});
+  if (source === 'kodik' && !tried.kinobox) {
+    tried.kodik = 1; tried.kinobox = 1;
+    toast('Kodik не открылся — переключаю на Kinobox', 'err');
+    setPlayerSource('kinobox', true, false);
+    return;
+  }
+  showPlayerStuck(el, { source, url });
+  toast('Плеер не загрузился — попробуйте другой источник', 'err');
+}
+
 function mountPlayer() {
   const st = state.modal;
   if (!st) return;
@@ -7817,6 +7984,7 @@ function mountPlayer() {
   const manual = $('#playerManual');
   if (!el) return;
   st.playerNote = '';
+  clearPlayerGuard();
   setPlayerLive(false);
   const showManual = !!st.editingKp;
   if (showManual && el) { stopCleanPlayer(); el.innerHTML = ''; }
@@ -7944,21 +8112,35 @@ async function mountKodik() {
   if (!el.isConnected || state.modal !== st || st.kpMounted !== mode || st.media.id !== m.id) return;
   if (!results.length) {
     if (!netOk) {
-      el.innerHTML = '<div class="player-fail-inline">Kodik не отвечает. Проверьте соединение или повторите позже.</div>';
-      toast('Kodik не отвечает — попробуйте перезагрузить плеер или выбрать Kinobox', 'err');
-      return;
+      // A single dropped request is common on flaky mobile networks: retry once
+      // before telling the user that Kodik is unreachable.
+      const tries = Number(st.kodikNetRetry) || 0;
+      if (tries < 1) {
+        st.kodikNetRetry = tries + 1;
+        el.innerHTML = '<div class="player-fail-inline">Kodik не отвечает — пробуем ещё раз…</div>';
+        setTimeout(() => {
+          if (state.modal === st && st.media && st.media.id === m.id && playerSource === 'kodik' && st.kpMounted === mode) {
+            st.kpMounted = '';
+            mountKodik();
+          }
+        }, 1200);
+        return;
+      }
+      st.kodikNetRetry = 0;
     }
     const tried = st.playerFallback || (st.playerFallback = {});
     if (!tried.kinobox) {
       tried.kinobox = 1;
       tried.kodik = 1;
-      toast('Kodik не нашёл этот тайтл или выпуск — пробую Kinobox', 'err');
+      toast(netOk ? 'Kodik не нашёл этот тайтл или выпуск — пробую Kinobox' : 'Kodik не отвечает — пробую Kinobox', 'err');
       setPlayerSource('kinobox', true, false);
       return;
     }
-    el.innerHTML = '<div class="player-fail-inline">Kodik не нашёл этот тайтл или выпуск. Можно выбрать Kinobox, указать ID Кинопоиска вручную или открыть поиск на Кинопоиске.</div>';
+    el.innerHTML = '<div class="player-fail-inline">' + (netOk ? 'Kodik не нашёл этот тайтл или выпуск. Можно выбрать Kinobox, указать ID Кинопоиска вручную или открыть поиск на Кинопоиске.' : 'Kodik не отвечает. Проверьте соединение или повторите позже.') + '</div>';
+    showPlayerStuck(el, { source:'kodik', url:'' });
     return;
   }
+  st.kodikNetRetry = 0;
   st.kodikResults = results;
   let wantIdx = (st.kodikPick === null || st.kodikPick === undefined) ? -1 : Number(st.kodikPick);
   if (!(wantIdx >= 0) && kodikVoice) {
@@ -8021,6 +8203,7 @@ async function mountKodik() {
   const frameTitle = isSeriesPart(m) ? (partHeadingFor(m) || titleOf(m)) : titleOf(m);
   el.innerHTML = `<iframe class="kodik-frame" src="${esc(url)}" title="Плеер Kodik — ${esc(frameTitle)}" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
   setPlayerLive(true);
+  guardPlayerFrame(el, url, 'kodik');
   const tr = pick.translation?.title || '';
   const pickTitle = String(pick.title || '').replace(/\s+/g, ' ').trim();
   const counter = results.length > 1 ? ` · вариант ${idx + 1}/${results.length}${tr ? ' · ' + tr : ''}` : (tr ? ' · ' + tr : '');
@@ -8319,6 +8502,7 @@ async function paintKinoboxSource() {
   const frameTitle = 'Плеер Kinobox — ' + (isSeriesPart(m) ? (partHeadingFor(m) || titleOf(m)) : titleOf(m));
   el.innerHTML = `<iframe class="kinobox-frame" src="${esc(iframeSrc)}" title="${esc(frameTitle)}" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
   setPlayerLive(true);
+  guardPlayerFrame(el, iframeSrc, 'kinobox');
   setPlayerNote('Плеер Kinobox · ' + esc(kinoboxSourceTitle(src)) + (episodic ? ` · сезон ${tgt.season}, серия ${tgt.episode}` + (tgt.offset ? ` (в части — серия ${Math.max(1, tgt.episode - tgt.offset)})` : '') : '') + ' · нажмите ▶ внутри плеера');
 }
 function selectKinoboxSource(value) {
@@ -8416,6 +8600,7 @@ async function mountFlixcdn() {
   const frameTitle = 'Плеер Flixcdn — ' + (isSeriesPart(m) ? (partHeadingFor(m) || titleOf(m)) : titleOf(m));
   el.innerHTML = `<iframe class="kinobox-frame" src="${esc(src)}" title="${esc(frameTitle)}" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
   setPlayerLive(true);
+  guardPlayerFrame(el, src, 'flixcdn');
   setPlayerNote('Плеер Flixcdn · нажмите ▶ внутри плеера' + (isSeries ? ` · сезон ${tgt.season}, серия ${tgt.episode}` + (tgt.offset ? ` (в части — серия ${Math.max(1, tgt.episode - tgt.offset)})` : '') : ''));
 }
 
@@ -8654,6 +8839,7 @@ async function openModal(id) {
 
 function closeModal() {
   const overlay = $('#overlay');
+  clearPlayerGuard();
   stopCleanPlayer();
   setPlayerLive(false);
   const frame = $('#player-container iframe');
@@ -8729,6 +8915,27 @@ async function switchPart(id) {
   prefetchLocalization([m]).then(() => {
     if (state.modal && state.modal.media.id === m.id) applyLocalizationToModal();
   });
+}
+
+function openRandomTitle() {
+  const seen = new Set();
+  const pool = [];
+  const add = (x) => {
+    if (!x || !x.id || seen.has(Number(x.id))) return;
+    if (x.status === 'NOT_YET_RELEASED' || isPromo(x)) return;
+    if (typeof isHentaiAllowed === 'function' && !isHentaiAllowed(x)) return;
+    seen.add(Number(x.id));
+    pool.push(x);
+  };
+  (state.items || []).forEach(add);
+  (state.hero || []).forEach(add);
+  const hd = state.homeData;
+  if (hd) ['trending', 'top', 'fresh'].forEach(k => (Array.isArray(hd[k]) ? hd[k] : []).forEach(add));
+  extraMedia.forEach(add);
+  if (!pool.length) { toast('Каталог ещё загружается — попробуйте через пару секунд', 'err'); return; }
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  toast('Случайное аниме: ' + titleOf(pick));
+  openModal(pick.id);
 }
 
 function openPlayerTab() {
@@ -9280,6 +9487,19 @@ function handleModalAct(act, el) {
     return;
   }
   if (act === 'open-player') return openPlayerTab();
+  if (act === 'stuck-open') { playerOpenExternal(st.playerStuckUrl || (document.querySelector('#player-container iframe')?.src || '')); return; }
+  if (act === 'stuck-kinobox') { st.playerFallback = { ...(st.playerFallback || {}), kinobox: 1, kodik: 1 }; setPlayerSource('kinobox', true, false); return; }
+  if (act === 'stuck-kodik') { st.playerFallback = { ...(st.playerFallback || {}), kodik: 1 }; setPlayerSource('kodik', true, false); return; }
+  if (act === 'stuck-retry') {
+    const elc = $('#player-container');
+    const sk = elc && elc.querySelector('.player-stuck');
+    if (sk) sk.remove();
+    const f = elc && elc.querySelector('iframe');
+    if (f) {
+      try { const u = new URL(f.src); u.searchParams.set('_r', String(Date.now())); f.src = u.toString(); guardPlayerFrame(elc, u.toString(), playerSource === 'kinobox' ? 'kinobox' : (playerSource === 'flixcdn' ? 'flixcdn' : 'kodik')); } catch (e) {}
+    } else { st.kpMounted = ''; mountPlayer(); }
+    return;
+  }
   if (act === 'dl-ep') {
     const rel = el && el.dataset.rel;
     if (rel) dlPlayInSheet(rel);
@@ -9541,6 +9761,7 @@ document.addEventListener('click', (e) => {
     else if (action === 'go-catalog') { setView('catalog'); }
     else if (action === 'clear-search') { state.q = ''; const si = $('#searchInput'); if (si) si.value = ''; toggleSearchUI(); refresh(); }
     else if (action === 'retry') { state.anilistDown = false; anilistDownAt = 0; hideOffline(); setConn('loading'); renderSkeletons(); refresh(); }
+    else if (action === 'random') openRandomTitle();
     else if (action === 'recent-clear') {
       recent = [];
       store.write('aniverse.recent.v2', recent);
