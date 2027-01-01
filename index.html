@@ -475,6 +475,7 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
   .overlay{padding:10px}
 }
 @media (max-width:620px){
+  .toasts{right:10px;left:10px;bottom:82px;max-width:none;align-items:stretch}
   .brand-mark{width:38px;height:38px}
   .brand-text strong{font-size:16px}
   .nav{order:2;width:100%;margin-left:0}
@@ -3194,6 +3195,36 @@ body.player-live .topbar{backdrop-filter:none;-webkit-backdrop-filter:none}
   .sheet .sheet-title{font-size:19px}
   #hero .hero-title{font-size:25px !important}
 }
+/* 0.4.52 mobile: logo pinned left, random + settings grouped right, and the
+   hero shows real artwork (AnimeOn-style) instead of a blurred portrait wash. */
+@media (max-width:620px){
+  .topbar-inner{padding:8px 12px;gap:8px;min-height:0}
+  .brand{order:1;margin-right:auto;gap:8px}
+  .topbar .top-download{order:2;margin-left:0;width:36px;height:36px;padding:0 !important;justify-content:center}
+  .topbar .top-random{order:3;margin-left:0;width:36px;height:36px;border-radius:10px}
+  .topbar .icon-btn.sync-open{order:4;margin-left:0;width:36px;height:36px;border-radius:10px}
+  body.in-desktop .topbar .top-random{order:3;margin-left:0}
+  body.in-desktop .topbar .icon-btn.sync-open{order:4;margin-left:0}
+  .search{order:5;flex:1 1 100%;max-width:none;min-width:0}
+  .nav{order:5}
+  #hero .hero-card.is-portrait{min-height:420px !important;border-color:rgba(255,255,255,.12)}
+  #hero .hero-card.is-portrait .hero-media{
+    filter:saturate(108%) contrast(1.03) brightness(.9) !important;
+    transform:none !important;
+    background-size:cover !important;
+    background-position:50% 20% !important;
+    background-repeat:no-repeat !important;
+  }
+  #hero .hero-card.is-portrait .hero-media::after{
+    background:
+      linear-gradient(180deg,rgba(8,8,12,.62) 0%,rgba(8,8,12,.12) 24%,rgba(8,8,12,.26) 44%,rgba(8,8,12,.84) 68%,rgba(8,8,12,.975) 90%,#08080c 100%) !important;
+  }
+  #hero .hero-card.is-portrait .hero-body{padding:26px 16px 18px;position:relative;z-index:3}
+  #hero .hero-card.is-portrait .hero-title{font-size:28px !important;line-height:1.03 !important;text-shadow:0 6px 26px rgba(0,0,0,.7)}
+  #hero .hero-card.is-portrait .hero-desc{color:#d8d3e6;text-shadow:0 2px 12px rgba(0,0,0,.65)}
+  #hero .hero-card.is-portrait .hero-actions .btn-primary{box-shadow:0 14px 32px -12px rgba(233,80,140,.9),inset 0 1px 0 rgba(255,255,255,.24)}
+  #hero .hero-chip{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+}
 @media (prefers-reduced-motion:reduce){
   #hero .hero-media{transform:none}
   .card:hover{transform:none}
@@ -3665,12 +3696,16 @@ function malIdOfMedia(m) {
 function fastShikiCover(mal, width) {
   const id = Number(mal) || 0;
   if (!id) return '';
-  return 'https://shikimori.one/system/animes/original/' + id + '.jpg';
+  // shikimori.one/system/... is unreachable on some ISPs and newer titles 404
+  // there. Once the Shikimori API path is cached, serve it through the proxy.
+  try {
+    const c = getCoverPathCache();
+    if (c && c[id]) return c[id];
+  } catch (e) {}
+  return '';
 }
-// Shikimori's poster files on shikimori.one are stable JPEGs and load directly
-// without the CDN URL rotation (and occasional ORB blocks) of the API image
-// paths. The API path stays in rawExtra as a last-resort fallback for the few
-// entries that have no original file.
+// Poster paths come from the Shikimori API (sakura.shikimori.site/api); the old
+// direct shikimori.one/system URL is only a cache-backed last resort.
 function shikiDirectCover(id) {
   return fastShikiCover(id, 300);
 }
@@ -3710,7 +3745,7 @@ function queueShikiCover(mal, cb) {
       fetch('https://sakura.shikimori.site/api/animes/' + cur.id, { headers:{ Accept:'application/json' }, signal: ctrl.signal })
         .then(r => r.ok ? r.json() : null)
         .then(j => {
-          const path = j && j.image && (j.image.original || j.image.preview);
+          const path = j && j.image && (j.image.original || j.image.main || j.image.preview);
           const base = path ? (/^https?:/i.test(path) ? path : 'https://sakura.shikimori.site' + path) : '';
           finish(base);
         })
@@ -3720,17 +3755,26 @@ function queueShikiCover(mal, cb) {
   };
   drain();
 }
+function shikiSafeCover(url, width = 300) {
+  const u = String(url || '');
+  return /\.webp(\?|$)/i.test(u) ? IMG_PROXY(u, width || 300, 82) : u;
+}
 function fastCoverUrl(m, src, width) {
   const s = String(src || '');
   if (!s) return '';
   if (/^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/|\/|app:|file:)/i.test(s)) return s;
+  if (/\.webp(\?|$)/i.test(s)) return shikiSafeCover(s, width || 300);
   if ((settings.shikimori || (m && m.isShikimori)) && (Number(width) || 300) <= 300) {
     // Prefer the API original path: newer Shikimori titles no longer have the
     // legacy /system/animes/original/<id>.jpg file and it 404s.
     const apiOrig = m && m.coverImage && m.coverImage.rawExtra;
     if (apiOrig) return apiOrig;
     const mal = malIdOfMedia(m);
-    if (mal) return shikiDirectCover(mal);
+    if (mal) {
+      const cached = shikiDirectCover(mal);
+      if (cached) return cached;
+    }
+    return s;
   }
   return s;
 }
@@ -3739,17 +3783,22 @@ function coverImg(src, opts = {}) {
   const raw = String(src);
   const isLocal = /^(http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/|\/|app:|file:)/i.test(raw);
   const isProxy = /^https:\/\/(wsrv\.nl|images\.weserv\.nl)\//i.test(raw);
+  let proxyOrig = '';
+  if (isProxy) {
+    try { const u = new URL(raw); const q = u.searchParams.get('url') || ''; if (q) proxyOrig = /^https?:\/\//i.test(q) ? q : 'https://' + q; } catch (e) {}
+  }
   const shikiHost = /(^|\/\/)([^/]*\.)?(shikimori\.(co|site|one|io|me)|sakura\.shikimori\.site)\//i.test(raw);
   const isAniListCdn = /anilistcdn\.media|s4\.anilist\.co/i.test(raw);
   const width = opts.width || 300;
   const fb = opts.fallback || '';
-  // Shikimori images load directly first; wsrv/weserv stay as fallbacks so a
-  // blocked or slow image proxy never leaves cards without posters.
+  // Direct URLs first (AniList CDN fails fast with ERR_CONNECTION_RESET and
+  // sakura posters load directly in ~0.5 s); wsrv/weserv are only fallbacks —
+  // some browsers reset connections to those proxies.
   const initial = raw;
   // Proxy fallbacks are prepared for every remote host (AniList CDN included):
   // the direct URL stays the initial src, proxies are only used after a failure.
   const proxy = (!isProxy && !isLocal) ? IMG_PROXY(raw, width, shikiHost ? 80 : 82) : '';
-  const proxy2 = (!isProxy && !isLocal) ? IMG_PROXY2(raw, width, shikiHost ? 80 : 82) : '';
+  const proxy2 = !isLocal ? (proxyOrig ? IMG_PROXY2(proxyOrig, width, 82) : ((!isProxy) ? IMG_PROXY2(raw, width, shikiHost ? 80 : 82) : '')) : '';
   const attrs = [
     `src="${esc(initial)}"`,
     opts.cls ? `class="${esc(opts.cls)}"` : '',
@@ -3763,8 +3812,9 @@ function coverImg(src, opts = {}) {
     opts.mal ? `data-mal="${esc(opts.mal)}"` : '',
     proxy ? `data-proxy="${esc(proxy)}"` : '',
     proxy2 ? `data-proxy2="${esc(proxy2)}"` : '',
+    (isAniListCdn && window.__aliCdnDown && (Date.now() - window.__aliCdnDown < 1800000)) ? 'data-ali-fast="1"' : '',
     'onerror="__imgErr(this)"',
-    'onload="this.dataset.errStep=9"',
+    'onload="__imgOk(this)"',
     `data-watch-at="${Date.now()}"`
   ].filter(Boolean).join(' ');
   return `<img ${attrs}>`;
@@ -3788,12 +3838,28 @@ window.__coverByMal = function(img) {
       const path = j && j.image && (j.image.original || j.image.preview);
       if (!path) throw new Error('noimg');
       const base = /^https?:/i.test(path) ? path : 'https://sakura.shikimori.site' + path;
+      try { const c = getCoverPathCache(); c[mal] = base; localStorage.setItem('aniverse.covers.v1', JSON.stringify(c)); } catch (e) {}
       img.dataset.malDone = '1';
       img.onerror = function() { this.onerror = null; this.src = IMG_PROXY(base, 300, 80); };
       img.src = base;
     })
     .catch(() => { img.dataset.malBusy = '0'; img.dataset.malDone = '1'; img.style.display = 'none'; })
     .finally(() => clearTimeout(timer));
+};
+window.__imgOk = function(img) {
+  if (!img) return;
+  img.dataset.errStep = '9';
+  img.dataset.watchAt = String(Date.now());
+  delete img.dataset.dead;
+  delete img.dataset.retryAt;
+  const src = img.currentSrc || img.src || '';
+  if (!src) return;
+  try {
+    if (img.closest && img.closest('.sheet-poster')) {
+      const bg = document.querySelector('#sheet .sheet-banner .bg');
+      if (bg) bg.style.backgroundImage = "url('" + String(src).replace(/'/g, '%27') + "')";
+    }
+  } catch (e) {}
 };
 window.__imgWatch = function() {
   if (window.__imgWatchTimer) clearInterval(window.__imgWatchTimer);
@@ -3815,6 +3881,7 @@ window.__imgWatch = function() {
       delete img.dataset.shikiTried;
       delete img.dataset.apiQueued;
       delete img.dataset.inView;
+      delete img.dataset.aliFast;
       img.style.display = '';
       img.setAttribute('onerror', '__imgErr(this)');
       const host = img.dataset.srcHost || img.getAttribute('src') || '';
@@ -3840,7 +3907,19 @@ window.__imgWatch = function() {
         } catch (e) {}
       }
       if (img.dataset.errStep === '2' && img.dataset.apiQueued) return;
-      if (Date.now() - Number(img.dataset.watchAt || 0) > 6500) {
+      const stepNow = Number(img.dataset.errStep || 0);
+      const aliNow = /anilistcdn\.media|s4\.anilist\.co/i.test(img.dataset.srcHost || '');
+      // AniList's image CDN hangs on some ISPs instead of failing fast: switch to
+      // the Shikimori poster after 1.8 s (0.25 s for cards rendered once the CDN
+      // is already known to be down) instead of waiting 6.5 s.
+      const aliKnownDown = !!(window.__aliCdnDown && Date.now() - window.__aliCdnDown < 1800000);
+      if (aliNow && stepNow <= 1 && aliKnownDown) {
+        img.dataset.watchAt = String(Date.now());
+        window.__imgErr(img);
+        return;
+      }
+      const limitMs = (aliNow && stepNow <= 1) ? (img.dataset.aliFast === '1' ? 260 : 1800) : 6500;
+      if (Date.now() - Number(img.dataset.watchAt || 0) > limitMs) {
         img.dataset.watchAt = String(Date.now());
         window.__imgErr(img);
       }
@@ -3864,18 +3943,19 @@ window.__imgErr = function(img) {
   const startMal = () => {
     if (!mal || img.dataset.shikiTried) { kill(); return; }
     img.dataset.shikiTried = '1';
-    const fast = fastShikiCover(mal, 300);
-    if (fast) { next(2, fast); return; }
     img.dataset.errStep = '2'; img.dataset.watchAt = String(Date.now());
     if (img.dataset.apiQueued) return;
     img.dataset.apiQueued = '1';
     queueShikiCover(mal, base => {
       if (!base) { kill(); return; }
       img.dataset.shikiBase = base;
-      next(3, base);
+      next(3, shikiSafeCover(base, 300));
     });
   };
   if (step === 0) {
+    // wsrv/weserv reject AniList's CDN domain and the retry URL hits the same
+    // host: skip straight to the Shikimori API poster instead.
+    if (isAniList) { window.__aliCdnDown = Date.now(); startMal(); return; }
     if (img.dataset.fallback) { next(1, img.dataset.fallback); return; }
     if (img.dataset.proxy) { next(6, img.dataset.proxy); return; }
     if (img.dataset.proxy2) { next(7, img.dataset.proxy2); return; }
@@ -3883,6 +3963,7 @@ window.__imgErr = function(img) {
     kill(); return;
   }
   if (step === 1) {
+    if (isAniList) { window.__aliCdnDown = Date.now(); startMal(); return; }
     if (img.dataset.proxy) { next(6, img.dataset.proxy); return; }
     if (img.dataset.proxy2) { next(7, img.dataset.proxy2); return; }
     if (mal) { startMal(); return; }
@@ -3904,7 +3985,7 @@ window.__imgErr = function(img) {
     queueShikiCover(mal, base => {
       if (!base) { kill(); return; }
       img.dataset.shikiBase = base;
-      next(3, base);
+      next(3, shikiSafeCover(base, 300));
     });
     return;
   }
@@ -5485,7 +5566,17 @@ function alDrain() {
     if (wait) await new Promise(r => setTimeout(r, wait));
     alLastAt = Date.now();
   };
-  run().then(() => item.task()).then(v => item.resolve(v), e => item.reject(e)).finally(() => {
+  const failBurst = (e) => {
+    const kind = e && e.kind;
+    if (kind !== 'network' && kind !== 'timeout' && kind !== 'rate') return;
+    while (alPending.length) {
+      const it = alPending.shift();
+      const err = new Error((e && e.message) || 'network');
+      err.kind = kind;
+      it.reject(err);
+    }
+  };
+  run().then(() => item.task()).then(v => item.resolve(v), e => { item.reject(e); failBurst(e); }).finally(() => {
     alRunning = false;
     if (alPending.length) alDrain();
   });
@@ -5499,7 +5590,7 @@ function alSchedule(task, priority = 0) {
 }
 async function gql(query, variables, opts = {}) {
   const active = !settings.shikimori || state.dataSource === 'anilist' || !state.dataSource;
-  const ms = active ? 3500 : 5000;
+  const ms = active ? 3000 : 5000;
   const bridge = window.aniverseDesktop;
   const task = async () => {
     if (settings.shikimori && state.dataSource !== 'anilist') { const err = new Error('disabled'); err.kind = 'client'; throw err; }
@@ -5620,7 +5711,7 @@ function shikiPosterOf(p, id) {
   const apiOrig = shikiAbs(p && p.originalUrl) || shikiAbs(p && p.mainUrl) || shikiAbs(p && p.previewUrl);
   const prev = apiOrig || shikiAbs(p && p.mainUrl) || shikiAbs(p && p.previewUrl);
   const thumb = apiOrig || prev;
-  const orig = shikiDirectCover(id) || apiOrig;
+  const orig = apiOrig || shikiDirectCover(id);
   return { extraLarge: orig, large: orig || prev, medium: orig || thumb, rawExtra: apiOrig, rawLarge: prev, rawMedium: thumb, color: null };
 }
 function mapShikimoriItem(it) {
@@ -6896,11 +6987,43 @@ function renderHero(items) {
       </span>
     </button>`;
   }).join('')}</div>` : ''}`);
+  ensureHeroCover(m, heroCover);
   if (!m.isLocal && !RU[m.id]?.d && !locCache[m.id]?.d) {
     ensureDescription(m).then(() => {
       if (locCache[m.id]?.d && !state.modal && state.hero[state.heroIdx]?.id === m.id) renderHero();
     });
   }
+}
+function ensureHeroCover(m, url) {
+  if (!m || !url || /^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/|\/|app:|file:|data:)/i.test(url)) return;
+  if (/^https:\/\/(wsrv\.nl|images\.weserv\.nl)\//i.test(url)) return;
+  const token = m.id + '|' + url;
+  if (ensureHeroCover.last === token) return;
+  ensureHeroCover.last = token;
+  const applyShiki = () => {
+    const mal = malIdOfMedia(m);
+    if (!mal) return;
+    queueShikiCover(mal, base => {
+      if (!base) return;
+      if (!state.hero[state.heroIdx] || state.hero[state.heroIdx].id !== m.id) return;
+      const prox = IMG_PROXY(base, 900, 82);
+      const card = document.querySelector('#hero .hero-card');
+      if (!card) return;
+      const media = card.querySelector('.hero-media');
+      if (media) media.style.backgroundImage = "url('" + prox.replace(/'/g, '%27') + "')";
+      const poster = card.querySelector('.hero-poster');
+      if (poster) poster.style.setProperty('--poster', "url('" + prox.replace(/'/g, '%27') + "')");
+    });
+  };
+  const isAli = /anilistcdn\.media|s4\.anilist\.co/i.test(url);
+  if (isAli && window.__aliCdnDown && (Date.now() - window.__aliCdnDown < 1800000)) { applyShiki(); return; }
+  const probe = new Image();
+  let settled = false;
+  const fail = () => { if (settled) return; settled = true; applyShiki(); };
+  probe.onload = () => { settled = true; };
+  probe.onerror = fail;
+  probe.src = url;
+  setTimeout(() => { if (!settled && !probe.naturalWidth) fail(); }, 1900);
 }
 
 let heroLoading = false;
@@ -7486,7 +7609,10 @@ function buildPartsLayout(m, parts, seasonNumbers) {
       let label = regular.length > 1 ? `Сезон ${n} · часть ${i + 1}` : `Сезон ${n}`;
       if (bucket.length === 1) {
         const short = shortNameOf(x);
-        const generic = !short || /сезон|season|часть|part|финал|final/i.test(short) || franchiseNameKeys.has(nameKey(short));
+        const baseShort = nameKey(stripSeasonSuffix(short || ''));
+        const generic = !short || /сезон|season|часть|part|финал|final/i.test(short)
+          || franchiseNameKeys.has(nameKey(short))
+          || (!!baseShort && franchiseNameKeys.has(baseShort));
         if (!generic && short.length <= 30 && !label.includes(short)) label += ` · ${short}`;
       }
       labels.set(x.id, label);
@@ -7554,7 +7680,7 @@ function buildPartsLayout(m, parts, seasonNumbers) {
     .forEach(x => groups.main.push(x));
 
   const seenOther = new Set();
-  let filmRecapN = 0, filmN = 0, rebootN = 0, ovaN = 0, specialN = 0, spinN = 0;
+  let filmRecapN = 0, filmN = 0, rebootN = 0, ovaN = 0, specialN = 0, spinN = 0, mainOnaN = 0;
   parts.filter(Boolean).slice().sort(byYearId).forEach(x => {
     if (seriesIds.has(Number(x.id))) return;
     const dedupeKey = [titleOf(x), x.episodes || '', x.seasonYear || ''].join('|').toLowerCase();
@@ -7623,6 +7749,17 @@ function buildPartsLayout(m, parts, seasonNumbers) {
     const epsN = Number(x.episodes) || 0;
     const shortRuntime = dur > 0 && dur <= 12;
     const short = shortNameOf(x);
+    // Full-length streaming series released as ONA (Cyberpunk: Edgerunners,
+    // Pluto, Devil May Cry…) are the main story, not «Сюжетные OVA».
+    if (fmt === 'ONA' && !rec && !shortRuntime && epsN >= 4 && !CHIBI_RE.test(normTitle(x))) {
+      mainOnaN++;
+      const baseN = nameKey(baseTitleOf(x));
+      const shortN = nameKey(short);
+      const repeatsBase = !short || (!!baseN && (shortN === baseN || shortN.startsWith(baseN + ' ')));
+      labels.set(x.id, repeatsBase ? `Сезон ${mainOnaN}` : short);
+      groups.main.push(x);
+      return;
+    }
     if (fmt === 'OVA' || fmt === 'ONA') {
       const linkStory = edges.some(e => e && e.node && partIds.has(Number(e.node.id))
         && ['SIDE_STORY', 'PREQUEL', 'SEQUEL', 'FULL_STORY', 'PARENT'].includes(String(e.relationType || '').toUpperCase()));
@@ -7690,6 +7827,13 @@ function partHeadingFor(m) {
   const norm = (v) => String(v || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
   const nb = norm(base), nlbl = norm(label);
   if (!nlbl || nb.includes(nlbl)) return base;
+  if (label.includes(' · ')) {
+    const head = label.split(' · ')[0].trim();
+    const tail = label.slice(label.indexOf(' · ') + 3).trim();
+    const ntail = norm(tail);
+    if (ntail && (ntail === nb || norm(stripSeasonSuffix(tail)) === nb || nb.includes(ntail))) label = head;
+  }
+  if (!label) return base;
   if (isSeriesPart(m)) return base + ' — ' + label;
   const otherTitles = members.filter(x => x.id !== m.id).map(x => norm(titleOf(x)));
   if (otherTitles.includes(nb)) return base + ' — ' + label;
@@ -9937,9 +10081,31 @@ function applySyncPayload(data) {
     const p = cleanSyncEntry(raw, id);
     if (!p) return;
     if (p.updatedAt != null) delete p.titleRu;
+    // Progress entries are {episode, season, updatedAt}: cleanSyncEntry only
+    // whitelists library fields, so copy these two explicitly (clamped).
+    const rawProg = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const intIn = (v, lo, hi) => {
+      if (v == null || v === '') return null;
+      const n = Number(v);
+      if (!Number.isFinite(n)) return null;
+      return Math.max(lo, Math.min(hi, Math.floor(n)));
+    };
+    const epIn = intIn(rawProg.episode, 0, 9999);
+    if (epIn != null) p.episode = epIn;
+    const snIn = intIn(rawProg.season, 0, 99);
+    if (snIn != null) p.season = snIn;
     const c = curProg[id];
     if (!c) { curProg[id] = { ...p }; return; }
-    curProg[id] = (p.updatedAt || 0) > (c.updatedAt || 0) ? { ...c, ...p } : { ...p, ...c };
+    const pAt = Number(p.updatedAt) || 0, cAt = Number(c.updatedAt) || 0;
+    if (pAt > cAt) { curProg[id] = { ...c, ...p }; return; }
+    if (pAt < cAt) { curProg[id] = { ...p, ...c }; return; }
+    // Same timestamp: deterministic tie-break so both devices converge (and
+    // existing corrupted entries where the newer timestamp carried a stale
+    // episode heal to the further episode).
+    const cEp = Number(c.episode) || 0, pEp = Number(p.episode) || 0;
+    const cSn = Number(c.season) || 0, pSn = Number(p.season) || 0;
+    const pWins = pEp !== cEp ? pEp > cEp : (pSn !== cSn ? pSn > cSn : false);
+    curProg[id] = pWins ? { ...c, ...p } : { ...p, ...c };
   });
   const localRecentAt = Number(store.read('aniverse.recentAt.v1', 0)) || 0;
   const remoteRecentAt = Number(data.recentAt) || 0;
