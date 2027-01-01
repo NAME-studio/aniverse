@@ -3723,7 +3723,7 @@ function queueShikiCover(mal, cb) {
   const id = Number(mal) || 0;
   if (!id) { cb(''); return; }
   const cache = getCoverPathCache();
-  if (cache[id]) { cb(cache[id]); return; }
+  if (cache[id] && !/\.webp(\?|$)/i.test(cache[id])) { cb(cache[id]); return; }
   const queued = coverPathJobs.find(j => j.id === id);
   if (queued) { queued.cbs.push(cb); return; }
   const job = { id, cbs: [cb] };
@@ -3744,9 +3744,25 @@ function queueShikiCover(mal, cb) {
       const timer = setTimeout(() => ctrl.abort(), 5000);
       fetch('https://sakura.shikimori.site/api/animes/' + cur.id, { headers:{ Accept:'application/json' }, signal: ctrl.signal })
         .then(r => r.ok ? r.json() : null)
-        .then(j => {
+        .then(async j => {
           const path = j && j.image && (j.image.original || j.image.main || j.image.preview);
-          const base = path ? (/^https?:/i.test(path) ? path : 'https://sakura.shikimori.site' + path) : '';
+          let base = path ? (/^https?:/i.test(path) ? path : 'https://sakura.shikimori.site' + path) : '';
+          if (base && /\.webp(\?|$)/i.test(base)) {
+            try {
+              const body = new URLSearchParams({ token: '56a768d08f43091901c44b54fe970049', shikimori_id: String(cur.id), limit: '1', with_material_data: 'true' });
+              const c2 = new AbortController();
+              const t2 = setTimeout(() => c2.abort(), 5000);
+              const kr = await fetch('https://kodik-api.com/search', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: c2.signal });
+              clearTimeout(t2);
+              if (kr.ok) {
+                const kj = await kr.json();
+                const md = (kj && kj.results && kj.results[0] && kj.results[0].material_data) || {};
+                const pu = md.poster_url || md.anime_poster_url || '';
+                if (pu && /^https?:\/\//i.test(pu) && !/\.webp(\?|$)/i.test(pu)) base = pu;
+              }
+            } catch (e) {}
+            if (/\.webp(\?|$)/i.test(base)) base = IMG_PROXY(base, 300, 82);
+          }
           finish(base);
         })
         .catch(() => finish(''))
@@ -3757,13 +3773,20 @@ function queueShikiCover(mal, cb) {
 }
 function shikiSafeCover(url, width = 300) {
   const u = String(url || '');
+  if (/^https:\/\/(wsrv\.nl|images\.weserv\.nl)\//i.test(u)) return u;
   return /\.webp(\?|$)/i.test(u) ? IMG_PROXY(u, width || 300, 82) : u;
 }
 function fastCoverUrl(m, src, width) {
   const s = String(src || '');
   if (!s) return '';
   if (/^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/|\/|app:|file:)/i.test(s)) return s;
-  if (/\.webp(\?|$)/i.test(s)) return shikiSafeCover(s, width || 300);
+  if (/\.webp(\?|$)/i.test(s)) {
+    const mal = malIdOfMedia(m);
+    if (mal) {
+      try { const c = getCoverPathCache(); if (c[mal] && !/\.webp(\?|$)/i.test(c[mal])) return c[mal]; } catch (e) {}
+    }
+    return s;
+  }
   if ((settings.shikimori || (m && m.isShikimori)) && (Number(width) || 300) <= 300) {
     // Prefer the API original path: newer Shikimori titles no longer have the
     // legacy /system/animes/original/<id>.jpg file and it 404s.
@@ -3909,6 +3932,7 @@ window.__imgWatch = function() {
       if (img.dataset.errStep === '2' && img.dataset.apiQueued) return;
       const stepNow = Number(img.dataset.errStep || 0);
       const aliNow = /anilistcdn\.media|s4\.anilist\.co/i.test(img.dataset.srcHost || '');
+      const webpNow = /\.webp(\?|$)/i.test(img.dataset.srcHost || '');
       // AniList's image CDN hangs on some ISPs instead of failing fast: switch to
       // the Shikimori poster after 1.8 s (0.25 s for cards rendered once the CDN
       // is already known to be down) instead of waiting 6.5 s.
@@ -3918,7 +3942,7 @@ window.__imgWatch = function() {
         window.__imgErr(img);
         return;
       }
-      const limitMs = (aliNow && stepNow <= 1) ? (img.dataset.aliFast === '1' ? 260 : 1800) : 6500;
+      const limitMs = webpNow ? 500 : ((aliNow && stepNow <= 1) ? (img.dataset.aliFast === '1' ? 260 : 1800) : 6500);
       if (Date.now() - Number(img.dataset.watchAt || 0) > limitMs) {
         img.dataset.watchAt = String(Date.now());
         window.__imgErr(img);
@@ -3953,6 +3977,9 @@ window.__imgErr = function(img) {
     });
   };
   if (step === 0) {
+    // Shikimori's .webp files are served as text/plain -> browser blocks them.
+    // Resolve a JPEG poster via Kodik instead of waiting on dead image proxies.
+    if (/\.webp(\?|$)/i.test(img.dataset.srcHost || '')) { startMal(); return; }
     // wsrv/weserv reject AniList's CDN domain and the retry URL hits the same
     // host: skip straight to the Shikimori API poster instead.
     if (isAniList) { window.__aliCdnDown = Date.now(); startMal(); return; }
@@ -7006,7 +7033,7 @@ function ensureHeroCover(m, url) {
     queueShikiCover(mal, base => {
       if (!base) return;
       if (!state.hero[state.heroIdx] || state.hero[state.heroIdx].id !== m.id) return;
-      const prox = IMG_PROXY(base, 900, 82);
+      const prox = /\.webp(\?|$)/i.test(base) ? IMG_PROXY(base, 900, 82) : base;
       const card = document.querySelector('#hero .hero-card');
       if (!card) return;
       const media = card.querySelector('.hero-media');
@@ -7016,6 +7043,7 @@ function ensureHeroCover(m, url) {
     });
   };
   const isAli = /anilistcdn\.media|s4\.anilist\.co/i.test(url);
+  if (/\.webp(\?|$)/i.test(url)) { applyShiki(); return; }
   if (isAli && window.__aliCdnDown && (Date.now() - window.__aliCdnDown < 1800000)) { applyShiki(); return; }
   const probe = new Image();
   let settled = false;
