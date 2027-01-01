@@ -3423,7 +3423,7 @@ body.player-live .topbar{backdrop-filter:none;-webkit-backdrop-filter:none}
         </div>
         <button class="switch" id="shikiToggle" type="button" role="switch" aria-checked="false" aria-label="Включить Shikimori" data-settings="toggle-shikimori"><i></i></button>
       </div>
-      <p class="settings-note" id="shikiNote">Выключен — используется только AniList. Переключение на Shikimori — только вручную; при недоступности AniList показывается ошибка и кнопка «Повторить».</p>
+      <p class="settings-note" id="shikiNote">Выключен — используется AniList. Если AniList не отвечает при загрузке, сайт один раз переключится на Shikimori и не будет возвращаться обратно сам.</p>
       <p class="settings-note" id="aliProbeNote"></p>
     </div>
     <div class="settings-block">
@@ -4165,7 +4165,7 @@ const settings = { shikimori: !!rawSettings.shikimori, manual: !!rawSettings.man
 let autoShikimori = false;
 const legacyAutoShiki = settings.shikimori && !settings.manual;
 if (legacyAutoShiki) settings.shikimori = false;
-function saveSettings() { store.write(SETTINGS_KEY, { shikimori: !!settings.shikimori, manual: true, hideHentai: !!settings.hideHentai }); }
+function saveSettings() { store.write(SETTINGS_KEY, { shikimori: autoShikimori ? false : !!settings.shikimori, manual: autoShikimori ? false : !!settings.manual, hideHentai: !!settings.hideHentai }); }
 if (legacyAutoShiki) saveSettings();
 let srcHintTimer = null;
 let aliHadError = false;
@@ -7141,6 +7141,7 @@ async function loadPage(append, silent) {
     state.page = page;
     state.hasNext = !!data.Page?.pageInfo?.hasNextPage;
     state.offline = false;
+    if (probeReturning) { probeReturning = false; toast('AniList снова отвечает — мы вернулись на AniList'); }
     state.loadedQuery = state.q.trim();
     if (!append || page === 1) store.write(K.cache, { at:Date.now(), items:state.items.slice(0, 30) });
     state.emptyHint = '';
@@ -7167,12 +7168,27 @@ async function loadPage(append, silent) {
     applyAnimeTitlesToCache();
     hydrateFranchise(media);
   } catch (err) {
+    const probeFailed = probeReturning;
+    probeReturning = false;
     if ((state.epoch || 0) !== loadEpoch || settings.shikimori) return;
     const kind = err && err.kind;
     const offlineMsg = kind === 'rate'
       ? 'AniList временно ограничил частоту запросов. Попробуйте ещё раз через минуту.'
       : 'AniList временно недоступен. Проверьте интернет-соединение и попробуйте ещё раз.';
     if (kind === 'rate' || kind === 'client') {
+      if (!append && !settings.shikimori) {
+        autoShikimori = true;
+        settings.shikimori = true;
+        settings.manual = true;
+        updateSettingsUI();
+        clearSrcHint();
+        hideOffline();
+        state.offline = false;
+        state.hasNext = true;
+        toast(probeFailed ? 'AniList не ответил — возвращаемся на Shikimori' : 'AniList не отвечает — каталог загружается с Shikimori', 'err');
+        state.pendingRefresh = true;
+        return;
+      }
       toast(offlineMsg, 'err');
       if (!append) {
         state.offline = true;
@@ -7186,6 +7202,20 @@ async function loadPage(append, silent) {
       return;
     }
     aliHadError = true;
+    if (!append && !settings.shikimori) {
+      autoShikimori = true;
+      settings.shikimori = true;
+      settings.manual = true;
+      setTimeout(() => { if (settings.shikimori && autoShikimori) probeAniList(); }, 15000);
+      updateSettingsUI();
+      clearSrcHint();
+      hideOffline();
+      state.offline = false;
+      state.hasNext = true;
+      toast(probeFailed ? 'AniList не ответил — возвращаемся на Shikimori' : 'AniList не отвечает — каталог загружается с Shikimori', 'err');
+      state.pendingRefresh = true;
+      return;
+    }
     if (!append) {
       clearSrcHint();
       setConn('offline');
@@ -7194,11 +7224,22 @@ async function loadPage(append, silent) {
       } else {
         state.offline = true;
         state.hasNext = false;
-        showOffline('AniList не загрузился', 'Показаны сохранённые тайтлы. Источник не переключается автоматически — нажмите «Повторить».', 'Нажмите «Повторить», чтобы загрузить свежие данные');
+        showOffline('AniList не загрузился', 'Показаны сохранённые тайтлы. Можно повторить попытку — приложение не переключает каталог само.', 'Нажмите «Повторить», чтобы загрузить свежие данные');
         renderGrid();
         scheduleOfflineRetry();
       }
     } else {
+      if (!settings.shikimori) {
+        autoShikimori = true;
+        settings.shikimori = true;
+        settings.manual = true;
+        updateSettingsUI();
+        clearSrcHint();
+        hideOffline();
+        state.pendingRefresh = true;
+        toast('AniList не отвечает — каталог продолжает загрузку с Shikimori', 'err');
+        return;
+      }
       toast('Не удалось подгрузить ещё тайтлы. Попробуйте ещё раз чуть позже.', 'err');
       if (kind === 'rate') setTimeout(() => { if (state.view === 'catalog' && state.hasNext && !state.loading && !state.offline) loadPage(true); }, 4000);
     }
@@ -10840,9 +10881,9 @@ function updateSettingsUI() {
     toggle.setAttribute('aria-label', settings.shikimori ? 'Выключить Shikimori' : 'Включить Shikimori');
   }
   if (note) {
-    note.textContent = settings.shikimori
-      ? 'Включён — используется Shikimori, AniList отключён. Переключение обратно — только вручную.'
-      : 'Выключен — используется только AniList. Переключение на Shikimori — только вручную.';
+    note.textContent = autoShikimori
+      ? 'Shikimori включён автоматически: AniList не ответил при загрузке. Обратного автопереключения нет — вернуть AniList можно вручную.'
+      : (settings.shikimori ? 'Включён — используется Shikimori, AniList отключён.' : 'Выключен — используется только AniList.');
     note.className = 'settings-note' + (settings.shikimori ? ' ok' : '');
   }
   if (probe) {
