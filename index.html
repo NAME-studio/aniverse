@@ -8043,10 +8043,8 @@ function kodikTranslationKey(pick) {
   if (!tr) return '';
   return (tr.id != null ? String(tr.id) : '') + '|' + String(tr.title || '');
 }
-let playerSource = store.read('aniverse.player.v1', 'kodik');
-if (playerSource === 'alloha') playerSource = 'kinobox';
-if (!['clean', 'kodik', 'kinobox', 'flixcdn'].includes(playerSource)) playerSource = 'kodik';
-if (playerSource === 'clean') playerSource = 'kodik';
+let playerSource = 'clean';
+try { store.write('aniverse.player.v1', 'clean'); } catch (e) {}
 
 function updatePlayerTabs() {
   $$('[data-mact="ptab"]', $('#sheet')).forEach(b => {
@@ -8059,17 +8057,12 @@ function updatePlayerTabs() {
 }
 
 function setPlayerSource(src, silent, persist = true) {
-  if (!['clean', 'kodik', 'kinobox', 'flixcdn'].includes(src)) return;
-  playerSource = src;
-  if (persist !== false) {
-    store.write('aniverse.player.v1', src);
-    if (state.modal) state.modal.playerFallback = null;
-  }
-  if (state.modal) state.modal.kpMounted = '';
-  if (DESKTOP && playerSource === 'clean') { playerSource = 'kodik'; store.write('aniverse.player.v1', 'kodik'); }
+  playerSource = 'clean';
+  try { store.write('aniverse.player.v1', 'clean'); } catch (e) {}
+  if (state.modal) { state.modal.kpMounted = ''; state.modal.playerFallback = null; }
   updatePlayerTabs();
   mountPlayer();
-  if (!silent) toast(src === 'kodik' ? 'Включён плеер Kodik' : (src === 'flixcdn' ? 'Включён плеер Flixcdn' : 'Включён плеер Kinobox'));
+  if (!silent) toast('Включён плеер без рекламы');
 }
 
 // While a video element/iframe is mounted the page switches to a lighter paint
@@ -8101,9 +8094,7 @@ function showPlayerStuck(el, info) {
   const old = el.querySelector('.player-stuck');
   if (old) old.remove();
   const name = info.source === 'kinobox' ? 'Kinobox' : (info.source === 'flixcdn' ? 'Flixcdn' : 'Kodik');
-  const other = info.source === 'kodik'
-    ? '<button type="button" class="btn btn-ghost" data-mact="stuck-kinobox">Включить Kinobox</button>'
-    : '<button type="button" class="btn btn-ghost" data-mact="stuck-kodik">Включить Kodik</button>';
+  const other = '';
   const box = document.createElement('div');
   box.className = 'player-stuck';
   box.innerHTML = `<div class="player-stuck-card"><div class="player-stuck-title">Плеер ${name} не загрузился</div><div class="player-stuck-text">Источник не открылся: его может блокировать интернет-провайдер или расширение-блокировщик рекламы. Попробуйте другой источник или откройте плеер в новом окне.</div><div class="player-stuck-actions"><button type="button" class="btn btn-primary" data-mact="stuck-open">Открыть в новом окне</button>${other}<button type="button" class="btn btn-ghost" data-mact="stuck-retry">Повторить</button></div></div>`;
@@ -8165,10 +8156,7 @@ function mountPlayer() {
   updatePlayerMeta();
   updatePlayerTabs();
   if (showManual) return;
-  if (playerSource === 'clean' && !DESKTOP) mountCleanPlayer();
-  else if (playerSource === 'kinobox') mountKinobox();
-  else if (playerSource === 'flixcdn') mountFlixcdn();
-  else mountKodik();
+  mountCleanPlayer();
 }
 
 const kodikApiCache = new Map();
@@ -8176,7 +8164,6 @@ const KODIK_API_TTL = 10 * 60 * 1000;
 async function mountKodik() {
   stopCleanPlayer();
   setPlayerLive(false);
-  if (DESKTOP && playerSource === 'clean') playerSource = 'kodik';
   const st = state.modal;
   if (!st) return;
   const el = $('#player-container');
@@ -9002,8 +8989,7 @@ async function openModal(id) {
       if (playerSource === 'kinobox' || playerSource === 'clean') mountPlayer();
       else updatePlayerMeta();
     } else if (!kpFor(m.id) && playerSource === 'clean' && !state.modal.editingKp) {
-      setPlayerSource('kodik', true);
-      toast('Для этого тайтла нет ID Кинопоиска — включён Kodik');
+      updatePlayerMeta();
     }
   });
   ensureRussianTitles(groupTitles);
@@ -9132,7 +9118,7 @@ function nextPlayerSource() {
     toast('Других источников Kinobox нет — переключитесь на Kodik или Flixcdn', 'err');
     return;
   }
-  if (playerSource === 'clean') { setPlayerSource('kodik'); return; }
+  if (playerSource === 'clean') { toast('Используется только плеер без рекламы'); return; }
   toast('У Flixcdn один источник — переключитесь на Kodik или Kinobox', 'err');
 }
 
@@ -9180,124 +9166,53 @@ function datavexSeasons(html) {
 }
 async function mountCleanPlayer() {
   stopCleanPlayer();
+  setPlayerLive(false);
   const st = state.modal;
   if (!st) return;
   const el = $('#player-container');
   if (!el) return;
   const m = st.media;
-  const kp = kpFor(m.id) || franchiseKpFor(m.id);
-  const isSeries = isSeriesPart(m);
+  let kp = kpFor(m.id) || franchiseKpFor(m.id);
+  if (!kp) { try { kp = await resolvePlayerKp(m); } catch (e) {} }
+  if (state.modal !== st || st.media.id !== m.id) return;
+  const isSeries = m.format !== 'MOVIE';
   const seasonNo = isSeries ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : 0;
   const nav = playerNav(m);
   const ep = nav.explicit ? nav.episode : 1;
-  const mode = 'clean:' + m.id + ':' + (kp || '') + ':' + seasonNo + ':' + ep;
-  if (st.kpMounted === mode && el.querySelector('video,iframe')) return;
+  const mode = 'clean:' + (kp || 'none') + ':' + m.id + ':' + seasonNo + ':' + ep;
+  if (st.kpMounted === mode && el.querySelector('iframe')) return;
   st.kpMounted = mode;
   el.classList.remove('kinobox');
   const meta = $('.player-meta > span', $('#sheet'));
-  const fail = (text, toastText) => {
-    el.innerHTML = '<div class="player-fail-inline">' + esc(text) + '</div>';
-    if (toastText) toast(toastText, 'err');
-  };
   el.innerHTML = '<div class="player-fail-inline">Загружаем плеер без рекламы…</div>';
   if (meta) meta.textContent = 'Плеер без рекламы · ищем источник';
-  let html = '', fetchOk = false;
-  try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 6000);
-    let embedUrl = '';
-    try {
-      const q = kp ? 'kinopoisk=' + encodeURIComponent(kp) : 'title=' + encodeURIComponent(isSeriesPart(m) ? baseTitleOf(m) : titleOf(m));
-      const kr = await fetch('https://gimobrimo.lol/kinobox/index.php?' + q, { headers: { Accept: 'application/json' }, signal: ctrl.signal });
-      if (kr.ok) {
-        const kj = await kr.json();
-        const list = Array.isArray(kj && kj.data) ? kj.data : [];
-        const dv = list.find(p => p && /api\.datavex\.ws\/embed\/movie\//i.test(String(p.iframeUrl || '')))
-          || list.find(p => p && /COLLAPS/i.test(String(p.type || '')) && p.iframeUrl);
-        if (dv && /^https:\/\/api\.datavex\.ws\/embed\/movie\//i.test(String(dv.iframeUrl))) embedUrl = String(dv.iframeUrl);
-      }
-    } catch (e) {}
-    if (!embedUrl && kp) embedUrl = 'https://api.datavex.ws/embed/movie/' + encodeURIComponent(kp);
-    if (!embedUrl) throw new Error('no-source');
-    const res = await fetch(embedUrl, { headers: { Accept: 'text/html' }, signal: ctrl.signal });
-    if (res.ok) { html = await res.text(); fetchOk = true; }
-  } catch (e) {}
-  if (!el.isConnected || state.modal !== st || st.kpMounted !== mode) return;
-  if (!fetchOk) {
-    if (state.modal !== st || st.kpMounted !== mode) return;
-    toast('Плеер без рекламы недоступен для этого тайтла — включён Kodik');
-    setPlayerSource('kodik', true);
-    return;
+  let src = '';
+  if (kp) {
+    let list = [];
+    try { list = await kinoboxIndexSources(kp); } catch (e) {}
+    if (state.modal !== st || st.media.id !== m.id || st.kpMounted !== mode) return;
+    const pick = (Array.isArray(list) ? list : []).find(p => p && /api\.datavex\.ws\/embed\/movie\//i.test(String(p.iframeUrl || '')));
+    if (pick && pick.iframeUrl) src = httpsUrlOr(String(pick.iframeUrl)) || '';
+    if (!src) src = 'https://api.domem.ws/embed/kp/' + encodeURIComponent(kp);
   }
-  const seasons = datavexSeasons(html) || [];
-  let pickSeason = seasons.find(s => s && Number(s.season) === Number(seasonNo) && Array.isArray(s.episodes) && s.episodes.length);
-  if (!pickSeason) pickSeason = seasons.find(s => s && Array.isArray(s.episodes) && s.episodes.length);
-  let epi = null;
-  if (pickSeason) {
-    const list = pickSeason.episodes;
-    epi = list.find(e => e && Number(e.episode) === Number(ep)) || list[Math.min(Math.max(0, Number(ep) - 1), list.length - 1)];
-  }
-  if (!epi || !epi.hls) {
-    if (state.modal !== st || st.kpMounted !== mode) return;
-    toast('В источнике без рекламы нет этой серии — включён Kodik');
-    setPlayerSource('kodik', true);
-    return;
-  }
-  const src = httpsUrlOr(String(epi.hls).replace(/&amp;/g, '&'));
   if (!src) {
-    if (state.modal !== st || st.kpMounted !== mode) return;
-    toast('В источнике без рекламы некорректная ссылка на поток — включён Kodik', 'err');
-    setPlayerSource('kodik', true);
+    el.innerHTML = '<div class="player-fail-inline">Для этого тайтла нет ID Кинопоиска. Нажмите «Изменить ID» и укажите ссылку Кинопоиска.</div>';
+    if (meta) meta.textContent = 'Плеер без рекламы · нужен ID Кинопоиска';
     return;
   }
-  st.cleanSrc = src;
-  const poster = String(epi.poster || coverOf(m) || '');
-  el.innerHTML = '<video class="clean-video" id="cleanVideo" controls playsinline preload="metadata" poster="' + esc(poster) + '"></video>';
+  if (isSeries) {
+    try {
+      const u = new URL(src);
+      if (!u.searchParams.has('season')) u.searchParams.set('season', String(seasonNo || 1));
+      if (!u.searchParams.has('episode')) u.searchParams.set('episode', String(ep || 1));
+      src = u.toString();
+    } catch (e) {}
+  }
+  el.innerHTML = `<iframe class="kinobox-frame" src="${esc(src)}" title="Плеер без рекламы" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin"></iframe>`;
   setPlayerLive(true);
-  const video = $('#cleanVideo', el);
-  if (!video) return;
-  const onFatal = () => {
-    if (state.modal !== st || st.kpMounted !== mode) return;
-    stopCleanPlayer();
-    toast('Плеер без рекламы не смог воспроизвести поток — включён Kodik', 'err');
-    setPlayerSource('kodik', true);
-  };
-  let played = false;
-  const startNative = async () => {
-    if (played) return; played = true;
-    const HlsCtor = await loadHlsJs();
-    if (!el.isConnected || state.modal !== st || st.kpMounted !== mode) return;
-    if (HlsCtor && HlsCtor.isSupported && HlsCtor.isSupported()) {
-      const hls = new HlsCtor({ enableWorker: true });
-      cleanHls = hls;
-      let retried = false;
-      hls.on(HlsCtor.Events.ERROR, (ev, data) => {
-        if (!data || !data.fatal) return;
-        if (!retried && data.type === HlsCtor.ErrorTypes.NETWORK_ERROR) { retried = true; try { hls.startLoad(); return; } catch (e) {} }
-        onFatal();
-      });
-      hls.on(HlsCtor.Events.MANIFEST_PARSED, () => {
-        try {
-          if (hls.audioTracks && hls.audioTracks.length > 1) {
-            const idx = hls.audioTracks.findIndex(t => /rus|ru/i.test(String((t && t.lang) || '') + ' ' + String((t && t.name) || '')));
-            if (idx >= 0) hls.audioTrack = idx;
-          }
-        } catch (e) {}
-        try { video.play().catch(() => {}); } catch (e) {}
-      });
-      hls.loadSource(src);
-      hls.attachMedia(video);
-    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = src;
-      try { video.play().catch(() => {}); } catch (e) {}
-    } else {
-      onFatal();
-    }
-  };
-  startNative();
-  const labels = epi.audio && Array.isArray(epi.audio.names) ? epi.audio.names.filter(Boolean) : [];
-  const seasonLabel = isSeries ? ('Сезон ' + ((pickSeason && pickSeason.season) || seasonNo) + ' · серия ' + (epi.episode != null ? epi.episode : ep)) : 'Фильм';
-  if (meta) meta.innerHTML = 'Плеер без рекламы · datavex · ' + esc(seasonLabel) + (labels.length ? '<br><small>' + esc(labels.join(' · ')) + '</small>' : '') + '<br><small>ID Кинопоиска: ' + esc(kp) + '</small>';
+  updatePlayerMeta();
+  if (meta) meta.innerHTML = 'Плеер без рекламы · нажмите ▶ внутри плеера' + (kp ? `<br><small>ID Кинопоиска: ${esc(kp)}</small>` : '');
+  guardPlayerFrame(el, src, 'clean');
 }
 function saveKp() {
   const st = state.modal;
@@ -9436,8 +9351,8 @@ function renderModal() {
   const kp = isDl ? '' : (kpFor(m.id) || (isSeriesPart(m) ? franchiseKpFor(m.id) : ''));
   const manualVisible = st.editingKp;
   const nav = isDl ? { season: 1, episode: 1, savedSeason: 0, savedEpisode: 0, explicit: false } : playerNav(m);
-  const kbSource = '<span class="kb-source-wrap" id="kbSourceWrap" hidden title="Зеркало Kinobox: если один источник не открылся, выберите другой"><span class="kb-source-label">источник</span><select id="kbSourceSelect" class="kb-select" aria-label="Источник Kinobox"></select></span>';
-  const pTabs = '<button type="button" class="p-tab" data-mact="ptab" data-p="kodik">Kodik</button><button type="button" class="p-tab" data-mact="ptab" data-p="kinobox">Kinobox</button><button type="button" class="p-tab" data-mact="ptab" data-p="flixcdn">Flixcdn</button>' + kbSource;
+  const kbSource = '';
+  const pTabs = '<span class="p-tab is-on">Без рекламы</span>';
   const playerHTML = isDl ? '' : `<div class="player">
     <div class="player-bar">
       <div class="p-ep-row"><span class="p-ep">Плеер</span>${pTabs}</div>
