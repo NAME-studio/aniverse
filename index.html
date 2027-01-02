@@ -391,7 +391,6 @@ body[data-view="favorites"] .mobile-filter,body[data-view="watched"] .mobile-fil
 .kb-select:focus{border-color:rgba(139,92,246,.75);box-shadow:0 0 0 3px rgba(139,92,246,.14)}
 .kodik-frame{display:block;width:100%;height:100%;border:0;background:#000}
 .kinobox-frame{display:block;width:100%;height:100%;border:0;background:#000}
-.clean-video{display:block;width:100%;height:100%;border:0;background:#000;object-fit:contain}
 #player-container .kinobox__menu{display:none!important}#player-container{position:relative;width:100%;aspect-ratio:16/9;min-height:200px;background:#05040a;overflow:hidden}
 #player-container[hidden]{display:none}
 .player-manual{background:#05040a}
@@ -8043,9 +8042,11 @@ function kodikTranslationKey(pick) {
   if (!tr) return '';
   return (tr.id != null ? String(tr.id) : '') + '|' + String(tr.title || '');
 }
-let playerSource = store.read('aniverse.player.v1', 'clean');
+let playerSource = store.read('aniverse.player.v1', 'kodik');
 if (playerSource === 'alloha') playerSource = 'kinobox';
-if (!['clean', 'kodik', 'kinobox', 'flixcdn'].includes(playerSource)) playerSource = 'clean';
+if (playerSource === 'clean') playerSource = 'kodik';
+if (!['kodik', 'kinobox', 'flixcdn'].includes(playerSource)) playerSource = 'kodik';
+try { if (store.read('aniverse.player.v1', '') === 'clean') store.write('aniverse.player.v1', 'kodik'); } catch (e) {}
 
 function updatePlayerTabs() {
   $$('[data-mact="ptab"]', $('#sheet')).forEach(b => {
@@ -8058,7 +8059,7 @@ function updatePlayerTabs() {
 }
 
 function setPlayerSource(src, silent, persist = true) {
-  if (!['clean', 'kodik', 'kinobox', 'flixcdn'].includes(src)) return;
+  if (!['kodik', 'kinobox', 'flixcdn'].includes(src)) return;
   playerSource = src;
   if (persist !== false) {
     store.write('aniverse.player.v1', src);
@@ -8067,7 +8068,7 @@ function setPlayerSource(src, silent, persist = true) {
   if (state.modal) state.modal.kpMounted = '';
   updatePlayerTabs();
   mountPlayer();
-  if (!silent) toast(src === 'clean' ? 'Включён плеер без рекламы' : (src === 'kodik' ? 'Включён плеер Kodik' : (src === 'flixcdn' ? 'Включён плеер Flixcdn' : 'Включён плеер Kinobox')));
+  if (!silent) toast(src === 'kodik' ? 'Включён плеер Kodik' : (src === 'flixcdn' ? 'Включён плеер Flixcdn' : 'Включён плеер Kinobox'));
 }
 
 // While a video element/iframe is mounted the page switches to a lighter paint
@@ -8163,8 +8164,7 @@ function mountPlayer() {
   updatePlayerMeta();
   updatePlayerTabs();
   if (showManual) return;
-  if (playerSource === 'clean') mountCleanPlayer();
-  else if (playerSource === 'kinobox') mountKinobox();
+  if (playerSource === 'kinobox') mountKinobox();
   else if (playerSource === 'flixcdn') mountFlixcdn();
   else mountKodik();
 }
@@ -8368,6 +8368,12 @@ async function mountKodik() {
     el.innerHTML = '<div class="player-fail-inline">Плеер недоступен: источник вернул некорректную ссылку.</div>';
     return;
   }
+  try {
+    const u0 = new URL(url);
+    st.kodikSeason = isSeriesLink ? (Number(u0.searchParams.get('season')) || 1) : 0;
+    st.kodikEpisode = isSeriesLink ? (Number(u0.searchParams.get('episode')) || 1) : 0;
+    st.kodikEndGuard = 0;
+  } catch (e) {}
   st.kodikLastEp = '';
   const frameTitle = isSeriesPart(m) ? (partHeadingFor(m) || titleOf(m)) : titleOf(m);
   el.innerHTML = `<iframe class="kodik-frame" src="${esc(url)}" title="Плеер Kodik — ${esc(frameTitle)}" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
@@ -8727,8 +8733,8 @@ async function mountKinobox() {
   if (!el.isConnected || state.modal !== st || st.kpMounted !== mode || st.media.id !== m.id) return;
   let sources = kinoboxSources(list);
   if (!sources.length) {
-    const domemUrl = 'https://api.domem.ws/embed/kp/' + encodeURIComponent(kp);
-    sources = [{ type:'DOMEM', label:'Domem (резерв)', url:domemUrl, engine:kinoboxEngineOf(domemUrl), translation:'', quality:'', order:0 }];
+    const fallbackUrl = 'https://api.datavex.ws/embed/kp/' + encodeURIComponent(kp);
+    sources = [{ type:'DATAVEX', label:'Datavex (резерв)', url:fallbackUrl, engine:kinoboxEngineOf(fallbackUrl), translation:'', quality:'', order:0 }];
   }
   st.kbxList = sources;
   st.kbxIdx = Math.max(0, Math.min(sources.length - 1, Number(st.kbxIdx) || 0));
@@ -8965,7 +8971,7 @@ async function openModal(id) {
     if (keptPlayer) state.modal.keepPlayerNode = keptPlayer;
     renderModal();
     state.modal.keepPlayerNode = null;
-    if ((gotMal || upgradeMal) && (playerSource === 'kodik' || playerSource === 'clean') && !state.modal.editingKp) {
+    if ((gotMal || upgradeMal) && playerSource === 'kodik' && !state.modal.editingKp) {
       state.modal.kpMounted = '';
       mountPlayer();
     }
@@ -8996,10 +9002,8 @@ async function openModal(id) {
     if (!state.modal || state.modal.media.id !== m.id) return;
     ensureDescription(state.modal.media);
     if (!hadKp && kpFor(m.id) && !state.modal.editingKp) {
-      if (playerSource === 'kinobox' || playerSource === 'clean') mountPlayer();
+      if (playerSource === 'kinobox') mountPlayer();
       else updatePlayerMeta();
-    } else if (!kpFor(m.id) && playerSource === 'clean' && !state.modal.editingKp) {
-      updatePlayerMeta();
     }
   });
   ensureRussianTitles(groupTitles);
@@ -9107,7 +9111,6 @@ function openRandomTitle() {
 }
 
 function openPlayerTab() {
-  if (playerSource === 'clean') { toast('Встроенный плеер работает только внутри приложения', 'err'); return; }
   const src = httpsUrlOr(document.querySelector('#player-container iframe')?.src || '');
   if (!src) { toast('Плеер ещё не загрузился', 'err'); return; }
   window.open(src, '_blank', 'noopener,noreferrer');
@@ -9128,102 +9131,10 @@ function nextPlayerSource() {
     toast('Других источников Kinobox нет — переключитесь на Kodik или Flixcdn', 'err');
     return;
   }
-  if (playerSource === 'clean') { setPlayerSource('kodik'); return; }
   toast('У Flixcdn один источник — переключитесь на Kodik или Kinobox', 'err');
 }
 
-let cleanHls = null;
-function stopCleanPlayer() {
-  if (cleanHls) { try { cleanHls.destroy(); } catch (e) {} cleanHls = null; }
-  const v = document.querySelector('#player-container video.clean-video');
-  if (v) { try { v.pause(); } catch (e) {} }
-}
-let hlsLoaderPromise = null;
-function loadHlsJs() {
-  try { if (window.Hls) return Promise.resolve(window.Hls); } catch (e) {}
-  if (hlsLoaderPromise) return hlsLoaderPromise;
-  hlsLoaderPromise = new Promise(resolve => {
-    let done = false;
-    const finish = (ok) => { if (done) return; done = true; resolve(ok ? (window.Hls || null) : null); };
-    const s = document.createElement('script');
-    try { s.src = new URL('vendor/hls.min.js', document.baseURI).href; } catch (e) { s.src = 'vendor/hls.min.js'; }
-    s.async = true;
-    s.onload = () => finish(!!window.Hls);
-    s.onerror = () => finish(false);
-    setTimeout(() => finish(!!window.Hls), 12000);
-    document.head.appendChild(s);
-  });
-  return hlsLoaderPromise;
-}
-function datavexSeasons(html) {
-  const at = html.indexOf('seasons:');
-  if (at < 0) return null;
-  const i = html.indexOf('[', at);
-  if (i < 0) return null;
-  let depth = 0, inStr = false, esc = false, end = -1;
-  for (let j = i; j < html.length; j++) {
-    const ch = html[j];
-    if (inStr) {
-      if (esc) esc = false;
-      else if (ch === '\\') esc = true;
-      else if (ch === '"') inStr = false;
-    } else if (ch === '"') inStr = true;
-    else if (ch === '[') depth++;
-    else if (ch === ']') { depth--; if (depth === 0) { end = j; break; } }
-  }
-  if (end < 0) return null;
-  try { const arr = JSON.parse(html.slice(i, end + 1)); return Array.isArray(arr) ? arr : null; } catch (e) { return null; }
-}
-async function mountCleanPlayer() {
-  stopCleanPlayer();
-  setPlayerLive(false);
-  const st = state.modal;
-  if (!st) return;
-  const el = $('#player-container');
-  if (!el) return;
-  const m = st.media;
-  let kp = kpFor(m.id) || franchiseKpFor(m.id);
-  if (!kp) { try { kp = await resolvePlayerKp(m); } catch (e) {} }
-  if (state.modal !== st || st.media.id !== m.id) return;
-  const isSeries = m.format !== 'MOVIE';
-  const seasonNo = isSeries ? (seasonNumberMap(modalGroupMembers()).get(m.id) || defaultSeasonFor(m) || 1) : 0;
-  const nav = playerNav(m);
-  const ep = nav.explicit ? nav.episode : 1;
-  const mode = 'clean:' + (kp || 'none') + ':' + m.id + ':' + seasonNo + ':' + ep;
-  if (st.kpMounted === mode && el.querySelector('iframe')) return;
-  st.kpMounted = mode;
-  el.classList.remove('kinobox');
-  const meta = $('.player-meta > span', $('#sheet'));
-  el.innerHTML = '<div class="player-fail-inline">Загружаем плеер без рекламы…</div>';
-  if (meta) meta.textContent = 'Плеер без рекламы · ищем источник';
-  let src = '';
-  if (kp) {
-    let list = [];
-    try { list = await kinoboxIndexSources(kp); } catch (e) {}
-    if (state.modal !== st || st.media.id !== m.id || st.kpMounted !== mode) return;
-    const pick = (Array.isArray(list) ? list : []).find(p => p && /api\.datavex\.ws\/embed\/movie\//i.test(String(p.iframeUrl || '')));
-    if (pick && pick.iframeUrl) src = httpsUrlOr(String(pick.iframeUrl)) || '';
-    if (!src) src = 'https://api.domem.ws/embed/kp/' + encodeURIComponent(kp);
-  }
-  if (!src) {
-    el.innerHTML = '<div class="player-fail-inline">Для этого тайтла нет ID Кинопоиска. Нажмите «Изменить ID» и укажите ссылку Кинопоиска.</div>';
-    if (meta) meta.textContent = 'Плеер без рекламы · нужен ID Кинопоиска';
-    return;
-  }
-  if (isSeries) {
-    try {
-      const u = new URL(src);
-      if (!u.searchParams.has('season')) u.searchParams.set('season', String(seasonNo || 1));
-      if (!u.searchParams.has('episode')) u.searchParams.set('episode', String(ep || 1));
-      src = u.toString();
-    } catch (e) {}
-  }
-  el.innerHTML = `<iframe class="kinobox-frame" src="${esc(src)}" title="Плеер без рекламы" width="100%" height="100%" frameborder="0" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin"></iframe>`;
-  setPlayerLive(true);
-  updatePlayerMeta();
-  if (meta) meta.innerHTML = 'Плеер без рекламы · нажмите ▶ внутри плеера' + (kp ? `<br><small>ID Кинопоиска: ${esc(kp)}</small>` : '');
-  guardPlayerFrame(el, src, 'clean');
-}
+function stopCleanPlayer() {}
 function saveKp() {
   const st = state.modal;
   if (!st) return;
@@ -9362,7 +9273,7 @@ function renderModal() {
   const manualVisible = st.editingKp;
   const nav = isDl ? { season: 1, episode: 1, savedSeason: 0, savedEpisode: 0, explicit: false } : playerNav(m);
   const kbSource = '<span class="kb-source-wrap" id="kbSourceWrap" hidden title="Зеркало Kinobox: если один источник не открылся, выберите другой"><span class="kb-source-label">источник</span><select id="kbSourceSelect" class="kb-select" aria-label="Источник Kinobox"></select></span>';
-  const pTabs = '<button type="button" class="p-tab" data-mact="ptab" data-p="clean">Без рекламы</button><button type="button" class="p-tab" data-mact="ptab" data-p="kodik">Kodik</button><button type="button" class="p-tab" data-mact="ptab" data-p="kinobox">Kinobox</button><button type="button" class="p-tab" data-mact="ptab" data-p="flixcdn">Flixcdn</button>' + kbSource;
+  const pTabs = '<button type="button" class="p-tab" data-mact="ptab" data-p="kodik">Kodik</button><button type="button" class="p-tab" data-mact="ptab" data-p="kinobox">Kinobox</button><button type="button" class="p-tab" data-mact="ptab" data-p="flixcdn">Flixcdn</button>' + kbSource;
   const playerHTML = isDl ? '' : `<div class="player">
     <div class="player-bar">
       <div class="p-ep-row"><span class="p-ep">Плеер</span>${pTabs}</div>
@@ -9681,6 +9592,87 @@ function closeFilters() {
   document.body.classList.remove('filters-open');
   $('#filtersBackdrop').hidden = true;
 }
+
+function kodikAutoNext() {
+  const st = state.modal;
+  if (!st || playerSource !== 'kodik') return;
+  const m = st.media;
+  if (!isSeriesPart(m)) return;
+  const now = Date.now();
+  if (st.kodikEndGuard && now - st.kodikEndGuard < 2500) return;
+  st.kodikEndGuard = now;
+  const season = Number(st.kodikSeason) || seasonForPlayer(m) || 1;
+  const ep = Number(st.kodikEpisode) || episodeForPlayer(m) || 1;
+  const total = Number(m.episodes) || 0;
+  if (total && ep >= total) {
+    const series = franchiseSeriesList(modalGroupMembers()).filter(isSeriesPart);
+    const idx = series.findIndex(x => Number(x.id) === Number(m.id));
+    const next = idx >= 0 ? series[idx + 1] : null;
+    if (next) { toast('Следующая серия: ' + titleOf(next)); switchPart(next.id); }
+    return;
+  }
+  const nextEp = ep + 1;
+  const frame = document.querySelector('#player-container iframe');
+  if (!frame || !frame.contentWindow) return;
+  st.kodikSeason = season;
+  st.kodikEpisode = nextEp;
+  try {
+    frame.contentWindow.postMessage({ key:'kodik_player_api', value:{ method:'change_episode', season, episode: nextEp, without_reload: true } }, '*');
+  } catch (e) { return; }
+  saveProgress({ season, episode: nextEp });
+  setPlayerNote('Плеер Kodik · серия ' + nextEp + ' · автопереход');
+  toast('Следующая серия — ' + nextEp + (st.pipActive ? ' · PiP остаётся' : ''));
+  setTimeout(() => { try { if (frame.isConnected && frame.contentWindow) frame.contentWindow.postMessage({ key:'kodik_player_api', value:{ method:'play' } }, '*'); } catch (e) {} }, 900);
+}
+
+window.addEventListener('message', (e) => {
+  let host = '';
+  try { host = new URL(e.origin).hostname; } catch (err) { return; }
+  const st = state.modal;
+  if (!st) return;
+  const frame = document.querySelector('#player-container iframe');
+  if (!frame || !e.source || e.source !== frame.contentWindow) return;
+  const data = e.data;
+  if (!data || typeof data !== 'object') return;
+  if (/(^|\.)kodikplayer\.com$/i.test(host)) {
+    if (playerSource !== 'kodik') return;
+    if (data.key === 'kodik_player_enter_pip') { st.pipActive = true; return; }
+    if (data.key === 'kodik_player_exit_pip') { st.pipActive = false; return; }
+    if (data.key === 'kodik_player_current_episode' && data.value) {
+      const se = Number(data.value.season) || 0;
+      const ep = Number(data.value.episode) || 0;
+      if (se) st.kodikSeason = se;
+      if (ep) st.kodikEpisode = ep;
+      return;
+    }
+    if (data.key === 'kodik_player_video_ended') { kodikAutoNext(); return; }
+  }
+  if (/^([a-z0-9-]+\.)?(domem|datavex)\.ws$/i.test(host)) {
+    if (data.event === 'confirmAd') {
+      try { e.source.postMessage({ event: 'adFree', free: true }, '*'); } catch (err) {}
+      return;
+    }
+    if (data.event === 'changeEpisode') {
+      const ep = Number(data.episode) || 0;
+      if (ep <= 0 || playerSource === 'kodik') return;
+      const m = st.media;
+      const catalogSeason = isSeriesPart(m) ? (seasonNumberMap(modalGroupMembers()).get(m.id) || (progress[m.id] || {}).season || 1) : 0;
+      const prev = progress[m.id] || {};
+      if (Number(prev.episode) !== ep || (catalogSeason && Number(prev.season) !== catalogSeason)) {
+        progress[m.id] = { ...prev, episode: ep, ...(catalogSeason ? { season: catalogSeason } : {}), updatedAt: Date.now() };
+        store.write(K.progress, progress);
+        if (typeof cloudTouch === 'function') cloudTouch();
+        renderRecent();
+        updateCounts();
+        if (state.view === 'catalog') updateCard(m.id);
+      }
+      const ef = $('[data-pnav="episode"]', $('#sheet'));
+      if (ef) ef.value = ep;
+      const sf = $('[data-pnav="season"]', $('#sheet'));
+      if (sf && catalogSeason) sf.value = catalogSeason;
+    }
+  }
+});
 
 window.addEventListener('message', (e) => {
   let originHost = '';
